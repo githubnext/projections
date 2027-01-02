@@ -18,6 +18,8 @@ axum = "0.8"
 clap = { version = "4", features = ["derive"] }
 flate2 = "1"
 globset = "0.4"
+# The type of an Inspector request body over its limit, which axum wraps.
+http-body-util = "0.1"
 libc = "0.2"
 # Writes --apng; tests also read images with it.
 png = "0.17"

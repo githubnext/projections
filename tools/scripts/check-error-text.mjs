@@ -18,6 +18,17 @@ const said = String.raw`(?:stderr|stdout|message|messages|said|reason|err|error|
 /** A way of finding words in a string. */
 const jsFinds = String.raw`(?:includes|startsWith|endsWith|match|matchAll|search|indexOf|lastIndexOf)`
 const rustFinds = String.raw`(?:contains|starts_with|ends_with|strip_prefix|strip_suffix|find|rfind)`
+/**
+ * What is only ever words, compared whole: a message or a process's output. Not `reason` or `error`, which are often
+ * codes, whose comparison with a literal is what decision 0234 asks for.
+ */
+const shown = String.raw`(?:stderr|stdout|message)`
+/** A string literal with words in it (not `''`, which only asks whether there are any), and the trimming a comparison may apply first. */
+const jsLiteral = String.raw`(?:'[^']+'|"[^"]+"|\x60[^\x60$]+\x60)`
+/** Not the operand of `typeof`, whose comparison is with a type's name. */
+const notTypeof = String.raw`(?<!typeof\s+[\w.?]*)`
+const jsTrimmed = String.raw`(?:\s*(?:\?\.|\.)\s*trim(?:Start|End)?\(\))?`
+const rustTrimmed = String.raw`(?:\s*\.\s*trim(?:_start|_end)?\(\))?`
 
 /** The patterns that read words, by the files they apply to, each with what it finds. */
 export const rules = [
@@ -42,6 +53,22 @@ export const rules = [
     what: "matches the words of an error's Display",
   },
   {
+    files: /\.[cm]?[jt]sx?$/u,
+    pattern: new RegExp(
+      String.raw`${notTypeof}\b${shown}${jsTrimmed}\s*[!=]==?\s*${jsLiteral}|${jsLiteral}\s*[!=]==?\s*[\w.?]*\b${shown}\b`,
+      'u',
+    ),
+    what: 'compares a message or what a process printed with words',
+  },
+  {
+    files: /\.rs$/u,
+    pattern: new RegExp(
+      String.raw`(?:\b${shown}|\.to_string\(\))${rustTrimmed}\s*[!=]=\s*"[^"]|"[^"]*[^"\\]"\s*[!=]=\s*[\w.]*(?:\b${shown}\b|\.to_string\(\))`,
+      'u',
+    ),
+    what: "compares a message, what a process printed or an error's Display with words",
+  },
+  {
     files: /(?:\.ya?ml|\.sh)$/u,
     pattern: /==\s*\*"[^"]*"\*/u,
     what: "matches a command's output by a substring",
@@ -52,10 +79,50 @@ export const rules = [
 const skipped =
   /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/check-error-text\.mjs$/u
 
-/** A Rust file's lines before its test module (`#[cfg(test)]`), which tests follow. */
-const beforeTests = lines => {
-  const at = lines.findIndex(line => /^\s*#\[cfg\(test\)\]/u.test(line))
-  return at < 0 ? lines : lines.slice(0, at)
+/** An attribute line, such as `#[cfg(test)]` or `#[allow(…)]`. */
+const attribute = /^\s*#\[/u
+/** How much deeper in braces `line` leaves its code (strings and comments aren't told apart). */
+const depth = line => (line.match(/\{/gu)?.length ?? 0) - (line.match(/\}/gu)?.length ?? 0)
+
+/**
+ * The index after the item `#[cfg(test)]` at `start` marks in `lines`: past its other attributes, then one line (`mod
+ * tests;`) or, when that line opens a brace, through the line that closes it.
+ */
+const afterTestItem = (lines, start) => {
+  let index = start + 1
+  while (index < lines.length && attribute.test(lines[index])) index += 1
+  let open = 0
+  for (; index < lines.length; index += 1) {
+    open += depth(lines[index])
+    if (open <= 0) break
+  }
+  return index + 1
+}
+
+/** A Rust file's lines with each test-only item (`#[cfg(test)]`, a test module included) blanked, so lines keep their numbers. */
+const withoutTests = lines => {
+  const kept = [...lines]
+  for (let index = 0; index < kept.length; index += 1) {
+    if (!/^\s*#\[cfg\(test\)\]/u.test(kept[index])) continue
+    const end = afterTestItem(kept, index)
+    kept.fill('', index, end)
+    index = end - 1
+  }
+  return kept
+}
+
+/**
+ * `lines` as statements a chain may span: a line that continues a method chain (`.includes(…)`, `?.startsWith(…)`) is
+ * joined to the one before, at that one's line number.
+ */
+const statements = lines => {
+  const joined = []
+  for (const [index, text] of lines.entries()) {
+    const previous = joined.at(-1)
+    if (previous && /^\s*\??\./u.test(text)) previous.text += text.trim()
+    else joined.push({line: index + 1, text})
+  }
+  return joined
 }
 
 /**
@@ -70,10 +137,10 @@ export function findings(files, read) {
     const applying = rules.filter(rule => rule.files.test(path))
     if (!applying.length) continue
     const all = read(path).split('\n')
-    const lines = path.endsWith('.rs') ? beforeTests(all) : all
-    for (const [index, text] of lines.entries()) {
+    const lines = path.endsWith('.rs') ? withoutTests(all) : all
+    for (const {line, text} of statements(lines)) {
       const rule = applying.find(candidate => candidate.pattern.test(text))
-      if (rule) found.push({path, line: index + 1, text: text.trim(), what: rule.what})
+      if (rule) found.push({path, line, text: text.trim(), what: rule.what})
     }
   }
   return found

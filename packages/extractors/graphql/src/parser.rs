@@ -3,11 +3,12 @@
 //! skipped and counted.
 
 use crate::constants::MAX_NESTING;
+use crate::failure::{SyntaxError, at_line};
 use crate::lexer::{Lexed, Token, lex};
 use crate::syntax::{
     Definition, DirectiveDefinition, Document, EnumValue, Field, InputValue, Location, SchemaDefinition, TypeDefinition, TypeKind, TypeRef,
 };
-use anyhow::{Result, bail};
+use anyhow::Result;
 use projections_extractor_sdk::{Diagnostic, fail};
 
 /// The definitions of the GraphQL document `source`, read from `file`. A syntax error fails at the file and line.
@@ -29,16 +30,11 @@ pub fn parse(file: &str, source: &str) -> Result<Document> {
     })
 }
 
-/// The failure of `file`'s syntax `error`, as the lexer and parser say it (`line 3: expected …`), at its line.
+/// The failure of `file`'s syntax `error`, at the line its [`SyntaxError`] names.
 fn syntax(file: &str, error: &anyhow::Error) -> anyhow::Error {
-    let message = format!("{error:#}");
-    let located = message
-        .strip_prefix("line ")
-        .and_then(|rest| rest.split_once(": "))
-        .and_then(|(line, rest)| Some((line.parse::<u64>().ok()?, rest)));
-    let first = match located {
-        Some((line, rest)) => Diagnostic::new(rest).at(file, Some(line)),
-        None => Diagnostic::new(message.as_str()).at(file, None),
+    let first = match error.downcast_ref::<SyntaxError>() {
+        Some(located) => Diagnostic::new(located.message.as_str()).at(file, Some(located.line as u64)),
+        None => Diagnostic::new(format!("{error:#}")).at(file, None),
     };
     fail(
         "A GraphQL file doesn't parse: fix its syntax, or leave it out with inputs.exclude",
@@ -83,7 +79,7 @@ impl Parser<'_> {
             Some(Token::Int(text) | Token::Float(text)) => format!("`{text}`"),
             Some(Token::String(_)) => "a string".to_owned(),
         };
-        bail!("line {}: expected {expected}, found {found}", self.line())
+        Err(at_line(self.line(), format!("expected {expected}, found {found}")))
     }
 
     fn bump(&mut self) -> Option<Token> {
@@ -163,14 +159,14 @@ impl Parser<'_> {
         let extend = keyword == "extend";
         let keyword = if extend { self.name()? } else { keyword };
         if extend && description.is_some() {
-            bail!("line {}: an extension can't have a description", at.line);
+            return Err(at_line(at.line, "an extension can't have a description"));
         }
         match keyword.as_str() {
             "schema" => self.schema(extend, description, at).map(Definition::Schema),
             "directive" if !extend => self.directive_definition(description, at).map(Definition::Directive),
             other => match TypeKind::of_keyword(other) {
                 Some(kind) => self.type_definition(kind, extend, description, at).map(Definition::Type),
-                None => bail!("line {}: expected a definition, found `{other}`", at.line),
+                None => Err(at_line(at.line, format!("expected a definition, found `{other}`"))),
             },
         }
     }
@@ -332,7 +328,7 @@ impl Parser<'_> {
     pub(crate) fn nest(&mut self) -> Result<()> {
         self.depth += 1;
         if self.depth > MAX_NESTING {
-            bail!("line {}: nested more than {MAX_NESTING} levels deep", self.line());
+            return Err(at_line(self.line(), format!("nested more than {MAX_NESTING} levels deep")));
         }
         Ok(())
     }

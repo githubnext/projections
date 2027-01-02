@@ -17,17 +17,17 @@ allow:
     kind: third-party
     reason: >-
       Playwright says a page's renderer process crashed only in its error's message, with no code or class for it; the drawing is retried.
+  - path: packages/cli/src/reference.rs
+    match: 'about.to_string() == "Print this message or the help of the given subcommand(s)"'
+    kind: third-party
+    reason: >-
+      Tells the `help` subcommand clap generates from a command of the CLI's own named `help`: clap marks it only by its name and its about text.
   - path: packages/cli/src/rules_api/located.rs
     match: 'message.strip_prefix("Line ")'
     kind: follow-up
     reason: >-
       The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
   - path: packages/cli/src/runtime/capture/materialize.rs
-    match: 'assert!(error.to_string().contains('
-    kind: test
-    reason: >-
-      A test's assertion on the message a person reads.
-  - path: packages/cli/src/runtime/revision.rs
     match: 'assert!(error.to_string().contains('
     kind: test
     reason: >-
@@ -42,6 +42,16 @@ allow:
     kind: display
     reason: >-
       Chooses whether a sentence needs a stop before the next one: it formats words and decides nothing.
+  - path: packages/cli/src/runtime/revision.rs
+    match: 'assert!(error.to_string().contains('
+    kind: test
+    reason: >-
+      A test's assertion on the message a person reads.
+  - path: packages/cli/src/runtime/shared.rs
+    match: 'message.rfind(start)'
+    kind: display
+    reason: >-
+      Shortens a diagnostic for a pull request comment, keeping an envelope's suffix whole; it decides only what a person reads.
   - path: packages/cli/src/runtime/stale_outputs.rs
     match: 'message.starts_with(COMMIT)'
     kind: third-party
@@ -67,16 +77,16 @@ allow:
     kind: follow-up
     reason: >-
       The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
-  - path: packages/comparators/rules/yaml/src/suite/mod.rs
-    match: 'message.strip_prefix("Line ")'
-    kind: follow-up
-    reason: >-
-      The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
   - path: packages/comparators/rules/yaml/src/suite/evaluate.rs
     match: 'message.contains(expected.as_str())'
     kind: wording-under-test
     reason: >-
       A rules test's `expected` message, which its author wrote, is matched against the message a rule gave: the test asserts wording by design.
+  - path: packages/comparators/rules/yaml/src/suite/mod.rs
+    match: 'message.strip_prefix("Line ")'
+    kind: follow-up
+    reason: >-
+      The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
   - path: packages/engine/js/src/worker.ts
     match: "!('digest' in message)"
     kind: not-a-message
@@ -182,6 +192,16 @@ allow:
     kind: third-party
     reason: >-
       The starlark crate's evaluator gives its step and heap limits no error kind, only a message.
+  - path: packages/extractors/typescript-public-api/src/typescript.ts
+    match: "error.message === 'Maximum call stack size exceeded'"
+    kind: third-party
+    reason: >-
+      V8 says the stack ran out only in a RangeError's message, with no code; the extractor then says how to shorten the chains.
+  - path: packages/extractors/typescript-support/src/lib.rs
+    match: 'stderr.contains("JavaScript heap out of memory")'
+    kind: third-party
+    reason: >-
+      Node says a helper ran out of heap only in its stderr, exiting as any crash does; the error then says how to give it more.
   - path: packages/extractors/typescript-support/src/nestjs/application.ts
     match: 'does not provide an export named'
     kind: third-party
@@ -247,6 +267,11 @@ allow:
     kind: third-party
     reason: >-
       Chromium's network error names (`net::ERR_…`) are codes, which Playwright gives only inside the message.
+  - path: packages/sdk/conformance/driver.mjs
+    match: "testCase.message === 'request'"
+    kind: not-a-message
+    reason: >-
+      A round-trip case's `message` names the protocol message it round-trips (a request), not words for a person.
   - path: packages/sdk/src/extractor/failure.ts
     match: 'said.includes(words)'
     kind: display
@@ -262,6 +287,11 @@ allow:
     kind: display
     reason: >-
       Leaves out a cause's message that an error repeats, so a summary says each once: it composes words and decides nothing.
+  - path: packages/sdk/src/extractor/report.ts
+    match: "shared.stdout === 'extraction'"
+    kind: not-a-message
+    reason: >-
+      `shared.stdout` records which document the SDK wrote to stdout, not what stdout says.
   - path: packages/sdk/src/extractor/tool-runner.ts
     match: 'stderr.startsWith(OMITTED)'
     kind: marker

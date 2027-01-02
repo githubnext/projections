@@ -18,12 +18,38 @@ test('code that matches the words of a message or of what a process printed is f
   )
 })
 
+test('a chain split across lines, and a comparison of words in either order, are found', () => {
+  const hits = found({
+    'src/chain.ts': "const exists = error.message\n  .includes('already exists')\n",
+    'src/chain.rs': 'let changed = error\n    .to_string()\n    .contains("changed since");\n',
+    'src/equal.ts': "if (error.message === 'Maximum call stack size exceeded') deep()\nif ('cancelled' !== result.stderr.trim()) go()\n",
+    'src/equal.rs': 'if error.to_string() == "cancelled" {}\nif "done" != output.stdout {}\n',
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    ['src/chain.ts:1', 'src/chain.rs:1', 'src/equal.ts:1', 'src/equal.ts:2', 'src/equal.rs:1', 'src/equal.rs:2'],
+  )
+})
+
+test('code after a test-only item in a Rust file is still checked', () => {
+  const hits = found({
+    'src/words.rs': '#[cfg(test)]\nmod tests;\n\nfn gone(stderr: &str) -> bool {\n    stderr.contains("HTTP 404")\n}\n',
+    'src/between.rs':
+      '#[cfg(test)]\n#[allow(dead_code)]\nfn helper() {\n    let _ = stderr.contains("x");\n}\n\nfn real() -> bool { stderr.contains("y") }\n',
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    ['src/words.rs:5', 'src/between.rs:7'],
+  )
+})
+
 test("tests, a Rust file's test module and code that reads fields are left alone", () => {
   const hits = found({
     'src/lib.test.mjs': "assert.ok(error.message.includes('wording a person reads'))\n",
     'packages/cli/tests/run.rs': 'assert!(error.to_string().contains("x"));\n',
     'src/tested.rs': 'fn f() {}\n#[cfg(test)]\nmod tests {\n    fn t() { assert!(error.to_string().contains("x")); }\n}\n',
     'src/fields.ts': "if (report.code === 'NOT_COMPARABLE' && report.part === 'definition') redefine()\n",
+    'src/codes.ts': "if (failure.reason === 'stale' || error === 'EPIPE') retry()\n",
   })
   assert.deepEqual(hits, [])
 })

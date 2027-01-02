@@ -157,6 +157,12 @@ class ExistsTest < Minitest::Test
   def test_an_anchor_beside_the_project_is_checked_against_the_declared_scope_where_it_leads
     scoped = request("scope" => %w[web shared/config])
     assert scoped.subject_exists?("../shared/config/routes.rb")
+    # One rooted once its leading `./` is dropped is refused.
+    assert_raises(ArgumentError) { scoped.subject_exists?(".//config/routes.rb") }
+    # So is one with a NUL, even in a step a `..` drops.
+    assert_raises(ArgumentError) { scoped.subject_exists?("bad\0/../config/routes.rb") }
+    # Alternatives are resolved as a single glob anchor is.
+    assert scoped.subject_matches_any?([".//config/*.rb"])
     error = assert_raises(ArgumentError) { request("scope" => ["web"]).subject_exists?("../shared/config/routes.rb") }
     assert_equal 'The anchor "shared/config/routes.rb" is outside the declared scope (web); declare it in the ' \
                  "definition's scope", error.message

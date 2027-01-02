@@ -278,9 +278,8 @@ module GitHubNext
       # is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left
       # out, and it is an error only when every one is.
       def subject_matches_any?(patterns)
-        alternatives = patterns.map do |pattern|
-          pattern.is_a?(String) ? Paths.without_trailing_slashes(pattern.sub(%r{\A(?:\./)+}, "")) : pattern
-        end
+        # Each as written: `subject_matches?` resolves it, as the glob a built-in selects with.
+        alternatives = patterns
         reachable = alternatives.select do |pattern|
           @subject.outside_scope(pattern, @subject.glob_anchor(pattern), glob: true).nil?
         end

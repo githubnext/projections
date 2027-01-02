@@ -50,10 +50,12 @@ module GitHubNext
       end
 
       # The anchor `name`, as `anchor` gave it, as a repository-relative path, read by its text: `.` steps drop and each
-      # `..` climbs one folder, out of the project if it must; one that climbs above the repository is an error.
+      # `..` climbs one folder, out of the project if it must; one that climbs above the repository, is rooted once its
+      # leading `./` is dropped (`.//a`), or holds a NUL (even in a step a `..` drops), is an error.
       def anchor_path(anchor, name)
         path = Paths.lexical("#{@project}/#{name}")
-        raise ArgumentError, outside_project(anchor) if path == ".." || path.start_with?("../")
+        leaves = name.start_with?("/") || name.include?("\0") || path == ".." || path.start_with?("../")
+        raise ArgumentError, outside_project(anchor) if leaves
 
         path
       end

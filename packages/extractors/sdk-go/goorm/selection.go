@@ -28,8 +28,12 @@ func inRepository(request *extractor.Request, name string, given []string) ([]st
 		if err != nil {
 			return nil, invalidPaths(name, err.Error())
 		}
-		// Join cleans the path, and names the repository's root "".
-		resolved = append(resolved, pathpkg.Join(request.Project(), declared))
+		// Join cleans the path; the repository's root is "" (Join gives "." when `..` climbs to it from the project).
+		joined := pathpkg.Join(request.Project(), declared)
+		if joined == "." {
+			joined = ""
+		}
+		resolved = append(resolved, joined)
 	}
 	return resolved, nil
 }

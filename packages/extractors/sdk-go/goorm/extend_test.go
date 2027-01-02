@@ -327,14 +327,14 @@ func TestADeclaredPathWithDotStepsSelectsWhatItsAnchorNames(t *testing.T) {
 }
 
 func TestADeclaredPathThatClimbsBackIntoANestedProjectSelectsItsSources(t *testing.T) {
-	root := t.TempDir()
+	directory := t.TempDir()
 	files := map[string]string{}
 	for name, text := range renamedUsers() {
 		files["app/"+name] = text
 	}
-	writeFiles(t, root, files)
+	writeFiles(t, directory, files)
 	entities := func(inputs map[string]any) (any, error) {
-		r := request(t, root, inputs)
+		r := request(t, directory, inputs)
 		r.Repository.Project = "app"
 		extraction, err := goorm.Extract(r, goorm.Default)
 		if err != nil {
@@ -345,6 +345,10 @@ func TestADeclaredPathThatClimbsBackIntoANestedProjectSelectsItsSources(t *testi
 	plain, err := entities(map[string]any{"paths": []any{"cmd", "models"}})
 	if err != nil || len(plain.([]any)) == 0 {
 		t.Fatalf("entities %v (%v)", plain, err)
+	}
+	root, err := entities(map[string]any{"paths": []any{".."}})
+	if err != nil || !reflect.DeepEqual(root, plain) {
+		t.Errorf("the repository's root: entities %v (%v), want %v", root, err, plain)
 	}
 	climbing, err := entities(map[string]any{"paths": []any{"cmd", "../app/models"}, "exclude": []any{"../app/models/none"}})
 	if err != nil || !reflect.DeepEqual(climbing, plain) {

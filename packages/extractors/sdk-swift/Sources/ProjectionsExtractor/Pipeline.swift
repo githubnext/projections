@@ -101,6 +101,12 @@ public struct Pipeline<Context> {
     ///
     /// - Throws: ``ProtocolError`` when two stages have one name.
     public init(_ stages: [Stage<Context>]) throws {
+        try Pipeline.unique(stages)
+        self.stages = stages
+    }
+
+    /// Throws ``ProtocolError`` when two of `stages` have one name.
+    private static func unique(_ stages: [Stage<Context>]) throws {
         var seen = Set<ExactString>()
         for stage in stages where !seen.insert(ExactString(stage.name)).inserted {
             throw ProtocolError(
@@ -110,7 +116,6 @@ public struct Pipeline<Context> {
                 )
             )
         }
-        self.stages = stages
     }
 
     /// The stages' names, in order.
@@ -153,12 +158,15 @@ public struct Pipeline<Context> {
     /// This pipeline with `stage` in place of the stage `name`. A guarantee `stage` gives without a check keeps every
     /// check the stage it replaces declares of it, each of which must hold.
     ///
-    /// - Throws: ``ProtocolError`` when it has no stage `name`, `stage` doesn't give each guarantee the stage it
-    ///   replaces gave, or `stage` has the name of another it has.
+    /// - Throws: ``ProtocolError`` when it has no stage `name`, `stage` has the name of another it has, or `stage`
+    ///   doesn't give each guarantee the stage it replaces gave: the composition's own failure first.
     public func replacing(_ name: String, with stage: Stage<Context>) throws -> Pipeline {
         var composed = stages
         let at = try index(of: name, "in place of")
-        composed[at] = try stage.keeping(composed[at])
+        let replaced = composed[at]
+        composed[at] = stage
+        try Pipeline.unique(composed)
+        composed[at] = try stage.keeping(replaced)
         return try Pipeline(composed)
     }
 

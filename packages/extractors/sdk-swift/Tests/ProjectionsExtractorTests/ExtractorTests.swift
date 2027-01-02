@@ -214,6 +214,14 @@ struct SchemaError: Error, CustomStringConvertible {
         }
     }
 
+    @Test func aReplacementThatDuplicatesANameFailsForTheNameBeforeTheGuaranteeItDrops() throws {
+        let stripped = Guarantee<[String]>("typescript-public-api", "internal-stripped")
+        let pipeline = try Pipeline<[String]>([Stage("strip") { _ in }.gives(stripped), Stage("report") { _ in }])
+        #expect(throws: ProtocolError("the pipeline has two stages named `report`; its stages are report, report")) {
+            try pipeline.replacing("strip", with: Stage("report") { _ in })
+        }
+    }
+
     @Test func aStageRunOnItsOwnChecksWhatItGives() {
         let stripped = Guarantee<[String]>("typescript-public-api", "internal-stripped")
             .checked { names in !names.contains { $0.hasPrefix("_") } }

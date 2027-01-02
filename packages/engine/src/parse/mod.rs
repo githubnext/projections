@@ -9,6 +9,7 @@ mod attribution;
 mod comparison;
 mod datum;
 mod encode;
+mod epoch;
 mod extraction;
 mod facts;
 pub(crate) mod fields;
@@ -25,6 +26,7 @@ pub use api::{
     parse_json, semantic, validate_comparison, vary,
 };
 pub use attribution::{attribution, attribution_json};
+pub(crate) use epoch::{of as epoch_of, read as epoch};
 pub(crate) use fields::{choice, object};
 pub use json::DeferredJson;
 pub use messages::{message_args, message_catalog, message_json};

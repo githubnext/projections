@@ -82,7 +82,7 @@ fn side<'a>(document: &'a Value, path: &str) -> Result<Side<'a>, Failure> {
         id: string(&document["projection"]["id"], "/projection/id")?,
         definition: extraction_definition(definition),
         digest: string(&document["provenance"]["definitionDigest"], "/provenance/definitionDigest")?,
-        epoch: crate::epochs::of(&document["extraction"], &format!("{path}/extraction"))?,
+        epoch: crate::parse::epoch_of(&document["extraction"], &format!("{path}/extraction"))?,
     })
 }
 

@@ -3,34 +3,14 @@
 //! extraction records it (`epoch`, 1 when absent), and two epochs are never
 //! compared: [`crate::pairing`] reports a pair of documents from different
 //! epochs, and [`check`] refuses two extractions whose epochs differ, wherever a
-//! comparison is made or checked.
+//! comparison is made or checked. The JSON boundary reads the field
+//! (`crate::parse::epoch`).
 
 use crate::model::Extraction;
 use crate::{Failure, fail};
-use serde_json::Value;
 
 /// The largest epoch: JavaScript's largest safe integer, so every host reads it exactly.
 pub const MAX_EPOCH: u64 = (1 << 53) - 1;
-
-/// An extraction's `epoch` field, at `path`: a positive integer, at most [`MAX_EPOCH`], however the JSON writes it
-/// (`2`, `2.0` or `2e0`, as JSON Schema's `integer` allows).
-pub(crate) fn read(value: &Value, path: &str) -> Result<u64, Failure> {
-    // Through its decimal form rather than `as u64`: wasm2js can't compile the JavaScript Engine's float-to-integer
-    // conversion. Only a whole, nonnegative number's form (Rust never writes an exponent) parses as a `u64`.
-    let whole = |number: f64| number.to_string().parse().ok();
-    value
-        .as_u64()
-        .or_else(|| value.as_f64().and_then(whole))
-        .filter(|epoch| (1..=MAX_EPOCH).contains(epoch))
-        .ok_or_else(|| fail("invalid-epoch", path, "Expected an epoch: a positive integer"))
-}
-
-/// The epoch of the raw extraction at `path`: its `epoch`, or 1 when it has none.
-pub(crate) fn of(extraction: &Value, path: &str) -> Result<u64, Failure> {
-    extraction
-        .get("epoch")
-        .map_or(Ok(1), |epoch| read(epoch, &crate::pointer(path, "epoch")))
-}
 
 /// The side to extract again when two epochs differ: the one with the lower
 /// epoch, the older reading, since an extractor's epoch only increases. `None`

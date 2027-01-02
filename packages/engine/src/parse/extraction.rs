@@ -75,7 +75,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     .unwrap_or_default();
     let mut extraction = Extraction {
         protocol_version,
-        epoch: optional(value, "epoch", path, crate::epochs::read)?.unwrap_or(1),
+        epoch: optional(value, "epoch", path, super::epoch)?.unwrap_or(1),
         producer: optional(value, "producer", path, producer)?,
         schema,
         fluency: optional(value, "fluency", path, |value, path| {

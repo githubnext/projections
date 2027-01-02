@@ -3,7 +3,7 @@
 //!
 //! The module exports `azure`: the stage names (`azure.CONTAINMENT` is [`STAGE_CONTAINMENT`], and so on), a factory
 //! for each stage (`azure.resources(secret_words = ["pin"])`) and `azure.defaults(options)`, the built-in's pipeline. A
-//! script's stage goes after the containment stage and gets the shared graph context ([`GraphContext`]): it reads the
+//! script's stage goes after the containment stage and gets the shared graph context ([`GraphContext`](projections_extractor_starlark::GraphContext)): it reads the
 //! resources, their values with the properties that hold a secret already replaced, and the relationships drawn so far,
 //! the references included; sets values of its own; removes a resource with what it contains and every relationship to
 //! them, which the later stages then leave out too; adds entities and relationships; and reports warnings. Which
@@ -21,8 +21,8 @@ use crate::{Database, Options, Secrets, WhatIf, back_references, extract, option
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, UNNAMESPACED, builtin_stage, compose, new_pipeline,
-    runs_as_defined, to_json,
+    Binding, Composed, DrawnValues, GraphHost, GraphRules, Runtime, UNNAMESPACED, builtin_stage, compose, new_pipeline, runs_as_defined,
+    to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -126,7 +126,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                     if drawn {
                         recorded.record(entities);
                     }
-                    let mut host = GraphHost {
+                    let host = GraphHost {
                         entities,
                         relationships,
                         runtime: &runtime,
@@ -134,8 +134,9 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                         drawn,
                         rules: &RULES,
                         recorded: Some(&recorded),
+                        lookup: &projections_extractor_starlark::Lookup::default(),
                     };
-                    runtime.run_stage(&stage, &run, GraphContext, &mut host)
+                    host.run(&run)
                 })
             }))
         }

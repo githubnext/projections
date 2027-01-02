@@ -272,6 +272,9 @@ first release:
 - **Immutable releases:** enable immutable releases so published tags and assets
   can't be modified after the fact.
 
+The release's jobs that hold a credential run no code from the repository, with
+three accepted kinds of exception ([privileged jobs](privileged-jobs.md)).
+
 ## Cutting a release
 
 A release is cut on a `release/<version>` branch from a known good commit, so
@@ -339,12 +342,14 @@ squash-merges ([merging](merging.md)).
    | `githubnext_projections*-<version>-py3-none-any.whl`, `.tar.gz` | the Python extractor SDK and the built-ins' libraries, which teams install with pip |
    | `githubnext-projections-<version>.gem`                          | the Ruby extractor SDK, which teams install from the release                        |
 
-   Every asset receives an attestation in the approved job, and dist also
-   attests its archives as they are built. Every asset except the installers
-   also gets a `.sha256` file (dist generates the installers in a separate job
-   without checksums, and each installer embeds its archives' SHA-256 hashes to
-   verify downloads). Each `.sha256` file, and `sha256.sum`, which lists them
-   all, is in `sha256sum`'s format, `<hex>  <file>` lines that
+   Every asset receives an attestation in the approved job. dist's build-time
+   attestations (by `release.yml`, before the approval) keep the build job's
+   token read-only but aren't the approval, so verification, as in the install
+   guide, pins `release-approval.yml@refs/tags/<tag>`. Every asset except the
+   installers also gets a `.sha256` file (dist generates the installers in a
+   separate job without checksums, and each installer embeds its archives'
+   SHA-256 hashes to verify downloads). Each `.sha256` file, and `sha256.sum`,
+   which lists them all, is in `sha256sum`'s format, `<hex>  <file>` lines that
    `shasum -a 256 --check` reads without warnings: dist marks its lines binary
    and leaves a blank line after the last, so before the approval attests the
    release's assets, release-approval's checksum jobs rewrite dist's files
@@ -454,6 +459,19 @@ squash-merges ([merging](merging.md)).
    once it's configured ([the Swift mirror](swift-mirror.md)), and — for stable
    releases — advance the major-version tag (`v0`) that
    `uses: githubnext/projections@v0` tracks.
+
+   Before each workflow that acts on the tag does so, a `provenance` job
+   (`.github/actions/release-provenance`,
+   `tools/scripts/release-provenance.mjs`) checks that the tag's commit is on
+   the default branch or a `release/*` branch, and that the `release`
+   environment has a successful deployment of that tag at that commit: **Release
+   approval / Approve and attest** approved it. Otherwise that workflow's job
+   fails and it publishes nothing. Schemas on GitHub Pages (`schemas-pages.yml`)
+   has no such job: it builds on the default branch from the published releases,
+   not from the tag. The check catches mistakes, such as a publish started by
+   hand for the wrong tag. It isn't a security boundary: it runs from the
+   workflow files at the tag's own commit, so the environments' protection rules
+   are what guard a publish.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

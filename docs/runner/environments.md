@@ -107,7 +107,7 @@ failure of it names them. A lockfile may pin what an extractor reads unless:
   `package-lock.json` for `dotnet-public-api` (a custom extractor may read any,
   whatever its program); or
 - it is outside the extraction's `execution.scope`, neither at, above nor inside
-  one of its paths.
+  one of its paths, a glob's being those it matches in the commit.
 
 The copy or workspace a borrowing extraction runs in gets a `node_modules` of
 its own in each directory that holds its files, and above, where your working

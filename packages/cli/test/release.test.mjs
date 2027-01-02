@@ -63,7 +63,11 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'ci'), '"github"')
   assert.equal(setting(toml, 'packages'), '["projections-cli"]')
   assert.equal(setting(toml, 'source-tarball'), 'false', 'A source tarball would publish the whole repository')
+  // dist attests the CLI archives in build-local-artifacts, which is what gives that job its read-only token: with
+  // attestations off, or moved to another phase, dist drops the job's permissions block (see the generated workflow's
+  // test below).
   assert.equal(setting(toml, 'github-attestations'), 'true')
+  assert.equal(setting(toml, 'github-attestations-phase'), undefined)
   assert.equal(setting(toml, 'github-release'), '"announce"')
   // release-approval.yml drafts the release with notes read from a file; dist's create step reads them from the
   // environment, which long notes put over Linux's 128 KiB limit (v0.3.5).
@@ -121,34 +125,39 @@ test('the generated workflow pins every action and announces only after every pr
   assert.match(announce.run, /gh release upload "\$\{\{ needs\.plan\.outputs\.tag \}\}" artifacts\/\*/u)
   assert.match(announce.run, /gh release edit "\$\{\{ needs\.plan\.outputs\.tag \}\}" .*--draft=false/u)
   assert.deepEqual(release.jobs['custom-release-proof'].permissions, {contents: 'read'})
-  // dist attests the CLI archives as it builds them, so its build jobs' token is read-only.
+  // build-local-artifacts runs cargo, build scripts and npm builds with GH_TOKEN set, so its token must stay read-only.
+  // dist writes this block only because the job attests the archives (github-attestations in dist-workspace.toml);
+  // without it the job inherits the top-level contents: write, and dist ignores [dist.github-custom-job-permissions]
+  // for its own jobs. The other jobs dist owns inherit the top-level permissions, which mustn't widen.
   assert.deepEqual(release.jobs['build-local-artifacts'].permissions, {attestations: 'write', contents: 'read', 'id-token': 'write'})
+  assert.deepEqual(release.permissions, {contents: 'write'})
+  for (const job of ['plan', 'build-global-artifacts', 'host', 'announce']) assert.equal(release.jobs[job].permissions, undefined, job)
   // The JSON Schemas and the npm and NuGet packages are published only once the release is announced. The npm and NuGet
   // jobs dispatch publish-npm.yml and publish-nuget.yml at the release's tag, so each registry's trusted publishing sees
   // that workflow rather than release.yml, and the schemas site dispatches schemas-pages.yml on the default branch, the
   // only one the github-pages environment allows.
   for (const [job, permissions] of [
     ['custom-schemas-pages', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write', pages: 'write'}],
-    ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-packagist', {actions: 'write', attestations: 'read', contents: 'read'}],
-    ['custom-publish-hex', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-pypi', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-rubygems', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-schemas', {actions: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-npm', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-packagist', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read'}],
+    ['custom-publish-hex', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-pypi', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
+    ['custom-publish-rubygems', {actions: 'write', attestations: 'read', contents: 'read', deployments: 'read', 'id-token': 'write'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
   }
   // The major version tag moves after the release is announced, with a deploy key rather than the workflow's token.
   assert.deepEqual(release.jobs['custom-move-major-tag'].needs, ['plan', 'announce'])
-  assert.deepEqual(release.jobs['custom-move-major-tag'].permissions, {contents: 'read'})
+  assert.deepEqual(release.jobs['custom-move-major-tag'].permissions, {contents: 'read', deployments: 'read'})
   // The Go module's tag is created once the release is announced, with the workflow's token, which starts no workflow.
   assert.deepEqual(release.jobs['custom-tag-go-module'].needs, ['plan', 'announce'])
-  assert.deepEqual(release.jobs['custom-tag-go-module'].permissions, {contents: 'write'})
+  assert.deepEqual(release.jobs['custom-tag-go-module'].permissions, {contents: 'write', deployments: 'read'})
   // The Swift mirror is synced once the release is announced, with a deploy key rather than the workflow's token.
   assert.deepEqual(release.jobs['custom-sync-swift-mirror'].needs, ['plan', 'announce'])
-  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].permissions, {attestations: 'read', contents: 'read'})
+  assert.deepEqual(release.jobs['custom-sync-swift-mirror'].permissions, {attestations: 'read', contents: 'read', deployments: 'read'})
 })
 
 test("a release tags the Go module with its version, under the module's directory, through the API", async () => {
@@ -625,6 +634,19 @@ test('npm publishing, once configured, needs a protected npm environment', async
   assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
   assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'npm', TAGS: 'v*.*.*'})
   await assertEnvironmentCheck(t, protection.run, 'npm')
+})
+
+test('schema publishing, once configured, needs a protected schemas environment before anything is staged', async t => {
+  const {configured, stage} = (await workflow('publish-schemas.yml')).jobs
+  // GitHub would create a missing environment unprotected, and the Azure federated credential trusts the environment.
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'schemas', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'schemas')
+  // A failed check fails the configured job, so the job that stages the files to publish never runs.
+  assert.equal(stage.needs, 'configured')
+  assert.equal(stage.if, "needs.configured.outputs.ready == 'true'")
 })
 
 test('npm publishing packs every npm package the release attaches, each after those it requires, and publishes the tarballs', async () => {

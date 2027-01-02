@@ -195,8 +195,12 @@ configured, it simply logs a notice and exits cleanly.
 
 #### GitHub
 
-1. Create an environment named `schemas` and restrict its deployments to release
-   tags (selected tags such as `v*`) so only releases can publish.
+1. Create an environment named `schemas`, before the federated credential above
+   trusts it: GitHub creates an environment a job names that doesn't exist,
+   without protection. Give it at least one required reviewer, and restrict its
+   deployments to selected tags with the one rule `v*.*.*`, so only releases can
+   publish. **Publish schemas** checks both and publishes nothing until they
+   hold, as the other publish workflows do.
 2. Add the following repository variables under Settings → Secrets and variables
    → Actions → Variables (none of these are secrets):
 

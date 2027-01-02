@@ -77,9 +77,10 @@ on a path under `root`
 `result()` serializes the extraction for you. Pass entities and relationships
 either as lists where each entry has an `id`, or as dicts keyed by ID. It
 defaults to the general `graph/v0` schema unless you pass `schema="..."`, and
-accepts optional `metadata`, `volatile`, and `missing_inputs`. Before writing
-output, it sorts items by ID, checks required fields, and fails with a clear
-error if anything is missing.
+accepts optional `metadata`, `volatile`, `presentation` (see
+[fields shown but not compared](#fields-shown-but-not-compared)), and
+`missing_inputs`. Before writing output, it sorts items by ID, checks required
+fields, and fails with a clear error if anything is missing.
 
 If you want to run the script directly from your shell while debugging, pipe in
 a request, with Projections' copy of the module on `PYTHONPATH` unless the
@@ -316,6 +317,36 @@ early, `projections check` warns about count-, list-, and line-like `data`
 fields in custom extractor output unless the definition reads them or marks them
 `volatile`, and `projections explore --sweep -p <id> --trust` flags any
 projection that changes on nearly every recent commit.
+
+### Fields shown but not compared
+
+Some fields are there to be read, not judged: a function's docstring beside its
+structured signature, a declaration as its language writes it, or a flag's
+free-text description. Any edit to an item's `data` marks it modified, so a
+reworded description shows up as a change. To keep showing such a field without
+counting its edits, list it in the extraction's `presentation`. With each flag's
+`description` in its `data`:
+
+```python
+result(
+    entities=entities,
+    relationships=relationships,
+    presentation=[{"field": "description", "kinds": ["flag"]}],
+)
+```
+
+Now a reworded description isn't a change, while a new `default` still is, and
+viewers still show the description as written. Each entry names one whole
+top-level `data` field, never a path inside one, with optional `kinds` (every
+kind when omitted) and `collection` (`entities` by default). A field counts as
+presentation only when both revisions declare it, and it can't also be
+`volatile` or be a field the schema defines: schemas mark their own, such as
+`api/v0`'s `written`. Keep the facts a projection should judge in structured
+fields, and if a reworded description is news for your projection, leave it as
+ordinary data. In JavaScript, pass `presentation` in `result()`'s object. See
+[presentation data](../contracts/extractions.md#presentation-data) for the full
+rules and [special values](../concepts/special-values.md) for how presentation
+differs from volatile values.
 
 ## 5. Make it correct in place
 

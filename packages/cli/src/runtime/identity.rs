@@ -7,7 +7,10 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::{Runner, determinism, document::Origin, effective_scope, placement::Placement, revision::Revision, utc_now};
+use super::{
+    Runner, constants::SCOPE_RESOLUTION, determinism, document::Origin, effective_scope, placement::Placement, revision::Revision,
+    scope::Entry, utc_now,
+};
 use crate::{artifact, extractors};
 
 impl Runner {
@@ -135,8 +138,9 @@ impl Runner {
     /// the cache key: the prepare steps' keys at a commit when they run
     /// (trusted), the runner's own install of its Node packages when it runs
     /// (trusted, and a lockfile governing the extraction, which concerns it, differs: as placement decides), else the
-    /// working tree's lockfiles it borrows. The steps come from the environment
-    /// file in `program` (the definition revision).
+    /// working tree's lockfiles it borrows, with those concerning it that differ from the commit's: they decide whether
+    /// the run is exact or approximate, so commits whose scopes hold the same files but whose lockfiles in reach differ
+    /// never share one. The steps come from the environment file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);
@@ -155,10 +159,12 @@ impl Runner {
             let prepared: Vec<Value> = selected.iter().map(|step| json!([step.id, keys.get(&step.id)])).collect();
             return Ok(json!({"prepared": prepared}));
         }
+        // The lockfiles concerning it that differ from the working tree's: whether it installs, or borrows exactly.
+        let differing = self.borrowed_lockfiles_for(examined, definition)?;
         // Held fixed, it borrows the working tree's packages rather than install its own.
         if self.trust
             && !self.holds_extractor()
-            && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles_for(examined, definition)?)
+            && let Some(install) = self.node_install(examined, definition, &differing)
         {
             let keys = self.prepare_keys(examined, &install.environment)?;
             return Ok(json!({"installed": keys}));
@@ -167,7 +173,7 @@ impl Runner {
         let lockfiles = self.working_lockfiles()?;
         // What the run reads through them: a linked lockfile's target's content, not its link.
         let ids = crate::environment::contents(self, &root, &lockfiles.iter().collect::<Vec<_>>())?;
-        Ok(json!({"borrowed": ids}))
+        Ok(json!({"borrowed": ids, "differing": differing}))
     }
 
     /// The tree an extraction is keyed by: the scope's subtrees when the scope
@@ -236,7 +242,7 @@ impl Runner {
     }
 
     /// Whether `projections check` verified this definition's scope: a run
-    /// limited to the scope matched a full one.
+    /// limited to the scope matched a full one ([`vouches`]).
     fn scope_verified(&self, definition: &Value, digest: &str) -> Result<bool> {
         let Some(scope) = effective_scope(definition) else {
             return Ok(false);
@@ -245,7 +251,7 @@ impl Runner {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or(Value::Null);
-        Ok(recorded[digest]["scope"] == json!(scope))
+        Ok(vouches(&recorded[digest], &scope))
     }
 
     /// Verifies projection `id`'s scope in the working tree: extracts it in
@@ -328,7 +334,7 @@ impl Runner {
                 .filter(Value::is_object)
                 .unwrap_or_else(|| json!({}));
             if verified {
-                recorded[&key] = json!({"scope": scope, "at": utc_now()});
+                recorded[&key] = record(&scope);
             } else if let Some(recorded) = recorded.as_object_mut() {
                 recorded.remove(&key);
             }
@@ -406,6 +412,18 @@ impl Runner {
 /// What [`Runner::verify_scope`] found: the scope, how the scoped run differed, and the lent packages linked to
 /// source outside it.
 pub type ScopeVerification = (Vec<String>, crate::determinism::Variation, Vec<String>);
+
+/// What `projections check` records of a scope it verified: the scope, how the runner resolved it
+/// ([`SCOPE_RESOLUTION`]) and when.
+fn record(scope: &[Entry]) -> Value {
+    json!({"scope": scope, "resolution": SCOPE_RESOLUTION, "at": utc_now()})
+}
+
+/// Whether `recorded`, what `check` recorded for a definition, vouches for its `scope`: it verified that scope, as
+/// this runner resolves it. A record without a resolution predates recording one.
+fn vouches(recorded: &Value, scope: &[Entry]) -> bool {
+    recorded["scope"] == json!(scope) && recorded["resolution"] == json!(SCOPE_RESOLUTION)
+}
 
 #[cfg(test)]
 mod tests;

@@ -25,6 +25,7 @@ const icons: Record<string, string> = {
   explore: '$(search)',
   sweep: '$(history)',
   check: '$(pass)',
+  test: '$(beaker)',
   prepare: '$(package)',
   run_comparator_tests: '$(beaker)',
   describe_part: '$(book)',

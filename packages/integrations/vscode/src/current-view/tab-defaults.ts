@@ -25,7 +25,7 @@ export function tabView(facts: TabFacts): Record<string, unknown> {
 }
 
 /** The tools whose omitted projection (and revisions) come from the projection tab the person is looking at. */
-const viewDefaulted = new Set(['compare', 'check', 'open_projection', 'set_part', 'screenshot', 'describe_part'])
+const viewDefaulted = new Set(['compare', 'check', 'test', 'open_projection', 'set_part', 'screenshot', 'describe_part'])
 
 /**
  * Whether a tool takes anything from the tab the person is looking at. A saved document is its own projection, and

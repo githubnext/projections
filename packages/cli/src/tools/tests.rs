@@ -36,12 +36,17 @@ fn every_tool_is_described_with_a_valid_schema_and_hints() {
             assert!(property.get("type").is_some(), "{}.{name}", tool.name);
         }
         // Writes preview first: each takes a confirm token, and nothing else
-        // does. A tool that only runs repository code (prepare) changes the
-        // checkout's ignored files without a preview.
+        // does. A tool that only runs repository code (prepare, and test, which
+        // builds a custom renderer) changes the checkout's ignored files without
+        // a preview.
         let writes = tool.trust == Trust::Write || tool.trust == Trust::Onboarding;
         assert_eq!(properties.contains_key("confirm"), writes, "{}", tool.name);
         assert!(!writes || !tool.read_only, "{}", tool.name);
-        assert!(tool.read_only || writes || tool.name == "prepare", "{}", tool.name);
+        assert!(
+            tool.read_only || writes || ["prepare", "test"].contains(&tool.name),
+            "{}",
+            tool.name
+        );
         let listed = tool.json();
         assert_eq!(listed["annotations"]["readOnlyHint"], tool.read_only);
         assert_eq!(listed["annotations"]["destructiveHint"], tool.destructive);
@@ -478,6 +483,12 @@ fn omitted_projections_and_revisions_come_from_the_viewer_and_say_so() {
     let (input, note) = with_view_defaults("check", json!({}), Some(&view)).unwrap();
     assert_eq!(input["projections"], json!(["map"]));
     assert!(note.unwrap().starts_with("Checked the projection the viewer shows (map)"));
+    // An explicit empty selection stays empty: every projection, not the view's.
+    let (input, _) = with_view_defaults("test", json!({"projections": []}), Some(&view)).unwrap();
+    assert_eq!(input["projections"], json!([]));
+    let (input, note) = with_view_defaults("test", json!({}), Some(&view)).unwrap();
+    assert_eq!(input["projections"], json!(["map"]));
+    assert!(note.unwrap().ends_with("name projections to test others."));
     let (_, note) = with_view_defaults("describe_part", json!({"part": "renderer"}), Some(&view)).unwrap();
     assert!(note.unwrap().contains("uses the renderer graph"));
     assert!(with_view_defaults("compare", json!({}), None).is_err());

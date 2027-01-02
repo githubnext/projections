@@ -1,4 +1,4 @@
-//! Tools that check projections, run comparator tests and prepare the environment.
+//! Tools that check and test projections, run comparator tests and prepare the environment.
 
 use std::{fmt::Write as _, time::Duration};
 
@@ -67,70 +67,109 @@ pub(super) async fn prepare(service: &Service, input: &Value) -> Answer {
     Ok(Outcome::new(summary, report.clone()))
 }
 
-pub(super) async fn check(service: &Service, input: &Value) -> Answer {
-    let runner = service.runner().without_trials();
-    let strings = |key: &str| -> Vec<String> {
-        input[key]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|item| item.as_str().map(str::to_owned))
-            .collect()
-    };
-    let ids = strings("projections");
+/// The strings of `input[key]`, an array.
+pub(super) fn strings(input: &Value, key: &str) -> Vec<String> {
+    input[key]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// Runs `options` for the `check` or `test` tool and summarizes the report: each projection's steps, with a failed
+/// run as the tool's error.
+pub(super) async fn run(runner: &crate::runtime::Runner, options: crate::check::Options) -> Answer {
     let cancel = runner.cancel.clone();
     let _cancel = OnDrop(Some(move || cancel.store(true, std::sync::atomic::Ordering::SeqCst)));
-    if input["render"] != true && !(strings("scenarios").is_empty() && strings("checks").is_empty()) {
-        return Err(Failure::from(
-            "scenarios and checks narrow the renderer checks, which run only with render: pass render: true",
-        ));
-    }
-    let options = crate::check::Options {
-        ids,
-        render: input["render"] == true,
-        scenarios: strings("scenarios"),
-        only: strings("checks"),
-        browser: None,
-        sandbox: crate::browser::Sandbox::from_environment(),
-        png: None,
-        from: None,
-        timeout: Some(Duration::from_secs(60)),
-        cancel: runner.cancel.clone(),
-        update: false,
-        coverage: false,
-        parity: None,
-        strict_determinism: false,
-        mode: crate::check::Mode::Check,
-        execution: Vec::new(),
-    };
-    let report = crate::check::check(&runner, options).await?;
+    let report = crate::check::check(runner, options).await?;
+    let steps = |steps: &Value| -> Vec<Value> { steps.as_array().into_iter().flatten().map(summarized).collect() };
     let projections: Vec<Value> = report["projections"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|projection| {
-            let steps: Vec<Value> = projection["steps"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|step| {
-                    let mut value = json!({"id": step["id"], "title": step["title"], "status": step["status"], "message": step["message"]});
-                    if let Some(rerun) = step.get("rerun") {
-                        value["rerun"] = rerun.clone();
-                    }
-                    // A structural rules step's findings at their places, for an editor's problems.
-                    if let Some(problems) = step.get("problems") {
-                        value["problems"] = problems.clone();
-                    }
-                    value
-                })
-                .collect();
-            json!({"id": projection["id"], "title": projection["title"], "ok": projection["ok"], "steps": steps})
-        })
+        .map(|projection| json!({"id": projection["id"], "title": projection["title"], "ok": projection["ok"], "steps": steps(&projection["steps"])}))
         .collect();
-    let mut outcome = Outcome::new(crate::check::text(&report), json!({"ok": report["ok"], "projections": projections}));
+    let mut structured = json!({"ok": report["ok"], "projections": projections});
+    if let Some(kinds) = report.get("kinds") {
+        structured["kinds"] = kinds.clone();
+    }
+    if let Some(suites) = report.get("suites") {
+        structured["suites"] = json!(steps(suites));
+    }
+    let mut outcome = Outcome::new(crate::check::text(&report), structured);
     outcome.error = report["ok"] != true;
     Ok(outcome)
+}
+
+/// A step as the tools report it: its status and message, a failed scenario's rerun, the test command a moving step
+/// runs under, a rules step's findings at their places (for an editor's problems), and a comparator tests step's file,
+/// diagnostics, cases and coverage.
+fn summarized(step: &Value) -> Value {
+    let mut value = json!({"id": step["id"], "title": step["title"], "status": step["status"], "message": step["message"]});
+    for key in ["rerun", "moving", "problems", "coverage", "file", "diagnostics"] {
+        if let Some(field) = step.get(key) {
+            value[key] = field.clone();
+        }
+    }
+    // A comparator tests step's cases, each its name, status and why it failed or was skipped.
+    if let Some(cases) = step["cases"].as_array() {
+        value["cases"] = cases
+            .iter()
+            .map(|case| json!({"name": case["name"], "status": case["status"], "message": case["message"]}))
+            .collect();
+    }
+    value
+}
+
+/// The options both tools start from: the projections asked for, and for the check tool, 60 seconds per renderer
+/// scenario; the test tool's renderer checks take the measured budget `projections test` gives them.
+pub(super) fn options(runner: &crate::runtime::Runner, input: &Value, mode: crate::check::Mode, render: bool) -> crate::check::Options {
+    let timeout = match mode {
+        crate::check::Mode::Test(_) => None,
+        _ => Some(Duration::from_secs(60)),
+    };
+    crate::check::Options {
+        ids: strings(input, "projections"),
+        render,
+        scenarios: strings(input, "scenarios"),
+        only: strings(input, "checks"),
+        browser: None,
+        sandbox: crate::browser::Sandbox::from_environment(),
+        png: None,
+        from: None,
+        timeout,
+        cancel: runner.cancel.clone(),
+        update: false,
+        coverage: input["coverage"] == true,
+        parity: None,
+        strict_determinism: false,
+        mode,
+        execution: Vec::new(),
+    }
+}
+
+/// `check`: with `scope: static`, validation only; with `scope: all`, the default until a later release, every step, as
+/// a bare `projections check` runs them, each that moves saying so (deprecations: check-runs-tests).
+pub(super) async fn check(service: &Service, input: &Value) -> Answer {
+    let runner = service.runner().without_trials();
+    let narrows = !(strings(input, "scenarios").is_empty() && strings(input, "checks").is_empty());
+    if input["scope"] == "static" {
+        // Any of them given, even as false or empty, is a renderer option static scope doesn't take.
+        if ["render", "scenarios", "checks"].iter().any(|key| input.get(key).is_some()) {
+            return Err(Failure::from(
+                "scope static runs no browser: call test with kinds [\"renderers\"] to run the renderer checks, with its scenarios and checks",
+            ));
+        }
+        return run(&runner, options(&runner, input, crate::check::Mode::Static, false)).await;
+    }
+    if input["render"] != true && narrows {
+        return Err(Failure::from(
+            "scenarios and checks narrow the renderer checks, which run only with render: pass render: true",
+        ));
+    }
+    let render = input["render"] == true;
+    run(&runner, options(&runner, input, crate::check::Mode::Check, render)).await
 }
 
 /// A comparator test run's results: per file and projection, counts and failures.

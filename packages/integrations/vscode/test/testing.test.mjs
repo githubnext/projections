@@ -427,3 +427,75 @@ test('the real backend lists comparator tests and runs them: a pass, and a failu
     await rm(root, {recursive: true, force: true})
   }
 })
+
+test('a projection runs check --static and test without a browser, and a failing test still fails its item', async () => {
+  const {checkSteps} = await import('../src/testing/check-steps.ts')
+  const {checkOutcomes} = await import('../src/test-items.ts')
+  const calls = []
+  const reports = {
+    check: [
+      {id: 'definition', title: 'Definition', status: 'pass', message: 'Valid'},
+      {id: 'rules-file', title: 'Rules file', status: 'pass', message: 'rules.yaml is valid'},
+      {id: 'renderer', title: 'Renderer', status: 'skip', message: "isn't built yet"},
+    ],
+    test: [
+      {id: 'definition', title: 'Definition', status: 'pass', message: 'Valid'},
+      {id: 'extract', title: 'Working tree extraction', status: 'fail', message: 'The extractor failed'},
+      {id: 'comparator-tests', title: 'Comparator tests', status: 'fail', message: '1 of 2 cases failed'},
+      {id: 'rule-tests', title: 'Rule tests', status: 'fail', message: '1 problems in 2 cases'},
+      {id: 'rules', title: 'Structural rules', status: 'fail', message: '1 rules: 0 pass, 0 warn, 1 fail'},
+      {id: 'renderer', title: 'Renderer', status: 'fail', message: "didn't build"},
+      {id: 'render', title: 'Renderer checks', status: 'skip', message: '--no-browser'},
+    ],
+  }
+  const runner = {
+    async tools() {
+      return [{name: 'check'}, {name: 'test'}]
+    },
+    async callTool(tool, input) {
+      calls.push([tool, input])
+      return {content: [], structuredContent: {projections: [{steps: reports[tool]}]}}
+    },
+  }
+  const steps = await checkSteps({lease: {current: async () => runner}}, 'deps', new AbortController().signal)
+  assert.deepEqual(calls, [
+    ['check', {projections: ['deps'], scope: 'static'}],
+    ['test', {projections: ['deps'], browser: false}],
+  ])
+  // A step both report is the test's, which builds the renderer; validation's own steps stay.
+  assert.deepEqual(
+    steps.map(step => `${step.id}:${step.status}`),
+    [
+      'rules-file:pass',
+      'definition:pass',
+      'extract:fail',
+      'comparator-tests:fail',
+      'rule-tests:fail',
+      'rules:fail',
+      'renderer:fail',
+      'render:skip',
+    ],
+  )
+  const found = checkOutcomes(steps, ['extract', 'comparator-tests', 'rule-tests', 'rules', 'renderer'])
+  for (const [item, outcome] of found) assert.equal(outcome.state, 'failed', item)
+})
+
+test('a CLI from before check --static and test checks a projection as it did', async () => {
+  const {checkSteps} = await import('../src/testing/check-steps.ts')
+  const calls = []
+  const runner = {
+    async tools() {
+      return [{name: 'check'}]
+    },
+    async callTool(tool, input) {
+      calls.push([tool, input])
+      return {content: [], structuredContent: {projections: [{steps: [{id: 'extract', title: 'Extraction', status: 'fail'}]}]}}
+    },
+  }
+  const steps = await checkSteps({lease: {current: async () => runner}}, 'deps', new AbortController().signal)
+  assert.deepEqual(calls, [['check', {projections: ['deps']}]])
+  assert.deepEqual(
+    steps.map(step => step.status),
+    ['fail'],
+  )
+})

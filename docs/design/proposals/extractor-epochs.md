@@ -355,6 +355,11 @@ can't extract (an artifact-only range, `--workspace none`).
   `approximate` and say so, and it holds only Node packages today, not what
   other ecosystems' prepare steps install
   ([holding the extractor fixed](../../runner/network.md#holding-the-extractor-fixed)).
+  Nor does it hold a definition whose selected prepare steps a trusted run runs:
+  those steps install each commit's own packages either way, so the runner
+  doesn't hold it (`held_for` in `packages/cli/src/runtime/hold.rs`). The
+  message names `--hold-extractor` only for a command extractor that is a Node
+  package and a definition without such steps.
 - **`serve`, `view`, VS Code and the Copilot canvas** get comparisons from the
   CLI, so they re-extract when it does and show its incommensurate result when
   it doesn't.
@@ -406,7 +411,8 @@ Hosts that can't extract show the result:
   It also offers a local comparison when one extractor on a reader's machine can
   read both revisions: `projections compare <base>..<head>` for a built-in,
   which the CLI is, and `projections compare --hold-extractor <base>..<head>`
-  for a command extractor whose extractor is a Node package (see section 4).
+  for a command extractor that is a Node package, where its definition selects
+  no prepare steps (see above).
 
 - **The Inspector** and other browser hosts get the result from `engine.pair`
   (or a saved document) and show a "Not compared" state, not an error: the

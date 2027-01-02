@@ -14,11 +14,14 @@ import {cardBox, drawnEdge, edgeEnd} from '../../graph-canvas/edges.js'
 import {shareAlong} from '../../graph-canvas/route-share.js'
 import {crossedCards} from '../../surfaces.js'
 import {obstacleOpacity} from '../../constants/react.js'
+import {positionTolerance} from '../../constants.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
 import {interpolateSpline, type Spline} from '../../splines.js'
+import {squareMorph} from '../../graph-transition/morph.js'
 import type {GraphFrame, GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'
 import type {ComparisonModel} from '../../model.js'
 import {drawnLinks, type DrawnLink} from './graph-link.js'
+import {separateFallbacks} from './fallback-ports.js'
 import type {Drawing} from './drawing.js'
 
 /** What the canvas draws for its edge labels: its links (each labelled pair merged into one), and the labels placed and left out. */
@@ -75,31 +78,69 @@ function drawnKindsBetween(links: readonly DrawnLink[]): Map<string, Set<string>
 }
 
 /**
- * Routes averaged, each weighted by how present its relationship is: relationships merged into one route run between
- * where each ran, and one arriving or leaving draws the route toward its own as it does, never with a jump.
+ * One route drawn `weight` of the way toward another: corner by corner where both are square and line up
+ * (`squareMorph`), so a member arriving or leaving never cuts the arrow's quarter turns; point by point otherwise.
  */
-function weightedRoute(routes: readonly {points: Spline; weight: number}[]): Spline | undefined {
+function towardRoute(from: Spline, to: Spline, weight: number): Spline {
+  const square = squareMorph(from, to)
+  return square ? square.at(weight) : interpolateSpline(from, to, weight)
+}
+
+/** Routes in turn, each drawn toward by `weight` of the way (by `toward`): with every weight 1, the last route. */
+function foldRoutes(routes: readonly {points: Spline; weight: number}[], toward = towardRoute): Spline | undefined {
   let route: Spline | undefined
-  let total = 0
-  for (const {points, weight} of routes) {
-    total += weight
-    route = route === undefined ? points : interpolateSpline(route, points, total > 0 ? weight / total : 0)
-  }
+  for (const {points, weight} of routes) route = route === undefined ? points : toward(route, points, weight)
   return route
 }
 
+/** Whether a route is one straight run across or along the page: every point on the line between its ends. */
+function straightAcrossOrAlong(route: Spline): boolean {
+  const start = route[0],
+    end = route.at(-1)
+  if (!start || !end) return false
+  const along = Math.abs(end.x - start.x) <= positionTolerance ? 'x' : 'y'
+  if (along === 'y' && Math.abs(end.y - start.y) > positionTolerance) return false
+  return route.every(point => Math.abs(point[along] - start[along]) <= positionTolerance)
+}
+
 /**
- * A label's relationships drawn as one arrow: the carrier on their route, and the others on it too, under it. None when
- * that route would cross a card their own routes go round (routes round opposite sides of a card average through it):
- * they keep their own routes, as a label with no room does.
+ * One route for relationships merged into one arrow, drawn as the kit draws routes: the `choice`th of its candidates,
+ * which are, in turn, where their routes in full average to one straight run across or along the page (two mirrored S's
+ * into ports side by side), that run; then each member's own route, from the carrier's (the last) back. Never an average
+ * of two that would be neither, its turns no quarter turns. Undefined past the last candidate. While one arrives or
+ * leaves, the arrow draws from each route in turn by how present its relationship is toward that route by the least
+ * present, so it moves without a jump and settles on it once all are drawn.
  */
-function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, context: LabelContext): DrawnLink[] {
+function weightedRoute(routes: readonly {points: Spline; weight: number}[], choice = 0): Spline | undefined {
+  const present = foldRoutes(routes)
+  const average = foldRoutes(
+    routes.map(({points}, index) => ({points, weight: 1 / (index + 1)})),
+    interpolateSpline,
+  )
+  if (!present || !average) return present
+  const candidates = [...(straightAcrossOrAlong(average) ? [average] : []), ...routes.map(({points}) => points).toReversed()]
+  const settled = candidates[choice]
+  if (!settled) return undefined
+  return towardRoute(present, settled, Math.min(...routes.map(({weight}) => weight)))
+}
+
+/**
+ * A label's relationships drawn as one arrow: the carrier on their route (`choice` picks whose, see `weightedRoute`), and
+ * the others on it too, under it. None when that route would cross a card their own routes go round (routes round
+ * opposite sides of a card average through it): they keep their own routes, as a label with no room does.
+ */
+function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, context: LabelContext, choice = 0): DrawnLink[] {
   const {nodeById, blockOf} = context
   const link = byKey.get(label.key)
   const from = link && nodeById.get(link.edge.fromId)
   const to = link && nodeById.get(link.edge.toId)
   const members = label.members.flatMap(member => byKey.get(member) ?? [])
-  const points = weightedRoute(members.map(member => ({points: member.edge.points, weight: member.edge.opacity})))
+  // The carrier last, so the arrow takes its route.
+  const ordered = [...members.filter(member => member !== link), ...members.filter(member => member === link)]
+  const points = weightedRoute(
+    ordered.map(member => ({points: member.edge.points, weight: member.edge.opacity})),
+    choice,
+  )
   if (!link || !from || !to || !points) return []
   const crossed = new Set(members.flatMap(member => member.crosses))
   const obstacles = context.nodes.filter(node => !node.group && node.opacity > obstacleOpacity)
@@ -137,8 +178,9 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
  * The links labelled by the kit's rule (`edgeLabels` on the links shown, then `placeEdgeLabels` against the shown
  * cards, trays and boundary outlines): each labelled pair is drawn as one arrow on a route between theirs, its
  * carrier's (`EdgeLabel.key`), which names all of them and lets each be inspected (`DrawnLink.members`), with the
- * others' elements under it. A label with no room keeps its relationships' own routes, and the rest are placed again
- * against them, so a hidden label never leaves an arrow whose kinds nothing names. A label is as present as the least
+ * others' elements under it. A label with no room on that route tries each other member's route in turn; one with room
+ * on none keeps its relationships' own routes, and the rest are placed again against them, so a hidden label never
+ * leaves an arrow whose kinds nothing names. A label is as present as the least
  * present relationship between its cards (`LabeledLinks.opacities`). With no pair to label, the links are drawn as
  * they are.
  */
@@ -185,26 +227,41 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
     ...(context.hung ? {hung: context.hung} : {}),
     ...(context.frame ? {frame: context.frame} : {}),
   }
-  // Placed against the routes drawn; each round leaves out the labels that found no room, whose relationships then keep
-  // their own routes, until every label left has room. Each round leaves one out at least, so it ends.
+  // Placed against the routes drawn; each round moves the labels that found no room (or whose arrow would cross a card)
+  // to their next member's route, or, with none left, leaves them out, their relationships then keeping their own
+  // routes, until every label left has room. Each round moves or leaves out one at least, so it ends.
   const unmerged = new Set<string>()
+  // Which candidate route each label's arrow takes (see `weightedRoute`): the first, until it has no room there. There
+  // is one for each member, and one more where their routes average to a straight run.
+  const choices = new Map<string, number>()
+  const nextRoute = (label: EdgeLabel) => {
+    const next = (choices.get(label.key) ?? 0) + 1
+    if (next <= label.members.length) choices.set(label.key, next)
+    else unmerged.add(label.key)
+  }
   for (;;) {
     const merging = labels.filter(label => !unmerged.has(label.key))
-    const groups = merging.map(label => mergedLinks(label, byKey, context))
-    // A label that can't be drawn as one arrow keeps its relationships' own routes, as one with no room does.
+    const groups = merging.map(label => mergedLinks(label, byKey, context, choices.get(label.key) ?? 0))
+    // A label that can't be drawn as one arrow tries its next member's route, else keeps its relationships' own routes,
+    // as one with no room does.
     const apart = merging.filter((_, index) => (groups[index] ?? []).length === 0)
     if (apart.length) {
-      for (const label of apart) unmerged.add(label.key)
+      for (const label of apart) nextRoute(label)
       continue
     }
     // The relationships drawn as one arrow, which their own routes give way to.
     const replaced = new Set(groups.flat().map(link => link.edge.key))
     const merged = groups.flat()
-    const drawn = [
-      ...merged.filter(link => link.mergedInto),
-      ...links.filter(link => !replaced.has(link.edge.key)),
-      ...merged.filter(link => !link.mergedInto),
-    ]
+    // A label's relationships drawn apart again (no room for it) each take a port of their own (`separateFallbacks`).
+    const drawn = separateFallbacks(
+      [
+        ...merged.filter(link => link.mergedInto),
+        ...links.filter(link => !replaced.has(link.edge.key)),
+        ...merged.filter(link => !link.mergedInto),
+      ],
+      labels.filter(label => unmerged.has(label.key)),
+      context,
+    )
     const routes = new Map(drawn.map(link => [link.edge.key, link.arrow.shaft]))
     const {placed, hidden} = placeEdgeLabels(
       merging.flatMap(label => {
@@ -214,7 +271,7 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
       {...obstacles, lines: routes},
     )
     if (!hidden.length) return {links: drawn, placed, hidden: labels.filter(label => unmerged.has(label.key)), opacities}
-    for (const label of hidden) unmerged.add(label.key)
+    for (const label of hidden) nextRoute(label)
   }
 }
 

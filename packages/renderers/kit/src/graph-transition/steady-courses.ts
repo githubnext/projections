@@ -7,7 +7,8 @@ import {samePoint} from '../tolerance.js'
 import {pixelTolerance} from '../constants.js'
 import {extentOf, linesAlong} from './held-lines.js'
 import {passedThrough} from './held-crossings.js'
-import {blockOf, sameBlock, samePorts, sameRoute} from './held-routes.js'
+import {blockOf, sameBlock} from './held-routes.js'
+import {samePorts, sameRoute} from './route-likeness.js'
 import type {Ends} from './timing.js'
 
 /** A course a relationship could keep throughout, with its ports, from the layout that routed it. */

@@ -19,12 +19,15 @@ const toward = (from: Point, to: Point, distance: number): Point => {
   return span > layoutEpsilon ? {x: from.x + ((to.x - from.x) * distance) / span, y: from.y + ((to.y - from.y) * distance) / span} : from
 }
 
-/** Whether a route ends with the arrowhead's straight lead-in: its last segment straight and `arrowHeadReach` long. */
+/**
+ * Whether a route ends with the arrowhead's straight lead-in: its last segment straight and at least `arrowHeadReach`
+ * long (longer where a stub too short to keep, `tidyRoute`'s sliver, ran on into it as one segment).
+ */
 export function endsWithLeadIn(route: Spline): boolean {
   const [p, c1, c2, q] = route.slice(-cubicPoints)
   if (!p || !c1 || !c2 || !q || route.length <= cubicPoints) return false
   const span = length(p, q)
-  if (Math.abs(span - arrowHeadReach) > pixelTolerance) return false
+  if (span < arrowHeadReach - pixelTolerance) return false
   const off = (point: Point) => Math.abs((point.x - p.x) * (q.y - p.y) - (point.y - p.y) * (q.x - p.x)) / span
   return off(c1) <= onAxisTolerance && off(c2) <= onAxisTolerance
 }

@@ -528,9 +528,9 @@ test('a key row is tall enough for its columns and name whole on a narrow card',
 
 test('every link in every frame is drafted from its tables where they are: legal ports, no reversal, no kink, no diagonal, no table crossed, turns as wide as the room allows', async () => {
   const {readFile} = await import('node:fs/promises')
-  const {linkRadius, linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
+  const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
   const {diagonalStraights, largestDeviation, largestKink, minimumRadius} = await import('../../kit/test/quality.mjs')
-  const {arrowHeadReach} = await import('@githubnext/projections-renderer-kit')
+  const {arrowHeadReach, routeRadius} = await import('@githubnext/projections-renderer-kit')
   const load = async name => JSON.parse(await readFile(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
   for (const name of ['prisma-shop', 'django-library']) {
     const [a, b] = await Promise.all([load(`${name}-before`), load(`${name}-after`)])
@@ -565,10 +565,11 @@ test('every link in every frame is drafted from its tables where they are: legal
               }
             }
             if (link.opacity < 0.05) continue
-            // At rest, every turn is as wide as its room allows: a gap's S, or a lane's corner.
+            // At rest, every turn is the kit's one radius, or as wide as its room allows: a gap's S (half a short jog), or a lane's corner.
             if ((index === 0 || index === 100) && link.shape === 'curved' && link.points.length === 2) {
               const span = Math.abs(link.points[1].x - link.points[0].x) - arrowHeadReach
-              const limit = Math.min(linkRadius, (span - 8) / 2 - Math.abs(link.tracks[0] ?? 0))
+              const jog = Math.abs(link.points[1].y - link.points[0].y)
+              const limit = Math.min(routeRadius, jog / 2, (span - 8) / 2 - Math.abs(link.tracks[0] ?? 0))
               if (Math.abs(link.points[1].y - link.points[0].y) > 0.5 && minimumRadius(route) < limit - 0.5) {
                 issues.add(`${label}: radius ${minimumRadius(route).toFixed(1)} < ${limit.toFixed(1)}`)
               }
@@ -679,6 +680,42 @@ test('a morph that would carry a link through a card between two checked frames 
   assert.equal(clear(shape(0, 0), shape(732, 400), {x: 366, y: 274, width: 300, height: 71}), false)
   // A card the route never comes near is no reason to refuse it.
   assert.equal(clear(shape(0, 0), shape(732, 400), {x: 0, y: 1000, width: 300, height: 71}), true)
+})
+
+test('a crossing growing out of a moving end rises with it frame by frame, never jumping once its S has room for two turns', async () => {
+  const {blendAt, linkMorph} = await import('../node_modules/.cache/test/link-morph.js')
+  // As database/laravel-helpdesk's tickets.assignee_id → users.id: the dependent moves right, and the link gains a
+  // crossing of the rank it now has to pass, along the top lane, growing out of its start.
+  const shape = (start, route) => ({
+    mode: 'columns',
+    sides: ['left', 'right'],
+    route,
+    tracks: route.map(() => 0),
+    ports: {from: 0, to: 0},
+    start,
+    end: {x: 207.5, y: 74},
+    signature: route.map(point => `${point.x},${point.y}`).join(' '),
+  })
+  const lane = [
+    {x: 464, y: 6},
+    {x: 265, y: 6},
+  ]
+  // The S it grows in has 66 px along the axis at full room, as in the scenario, or 48: just two full turns' room once
+  // the S keeps its stub, where its shift is held to what bends make there to the very end.
+  for (const enter of [729, 747]) {
+    const morph = linkMorph(shape({x: 530, y: 148}, lane), shape({x: 795, y: 148}, [{x: enter, y: 6}, {x: 530, y: 6}, ...lane]))
+    assert.ok(morph)
+    const steps = 500
+    const rises = []
+    for (let step = 0; step <= steps; step += 1) {
+      const mix = step / steps
+      rises.push(blendAt(morph, mix, {x: 530 + 265 * mix, y: 148}, {x: 207.5, y: 74}).route[0].y)
+    }
+    const moves = rises.slice(1).map((y, index) => Math.abs(y - rises[index]))
+    assert.ok(Math.abs(rises.at(-1) - 6) < 0.5, `${enter}: the crossing reaches the lane: ${rises.at(-1)}`)
+    // Its start moves about half a pixel a step; the crossing rises with it, faster, but never in one leap.
+    assert.ok(Math.max(...moves) < 5, `${enter}: largest rise in one step: ${Math.max(...moves).toFixed(1)} px`)
+  }
 })
 
 test("diff mode's union draws every link as a revision does: legal ports, drafted S's on tracks, nothing crossed", async () => {

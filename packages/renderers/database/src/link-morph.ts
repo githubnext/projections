@@ -13,12 +13,21 @@
  * crossing of a rank between two columns of tables) and how the crossings of
  * two drawings line up (`alignment`).
  */
-import {arrowHeadReach, grownPoint, isGrown, lerpPoint, padSlots, type MorphSlot} from '@githubnext/projections-renderer-kit'
+import {
+  arrowHeadReach,
+  briefHeldShift,
+  grownPoint,
+  isGrown,
+  lerpPoint,
+  padSlots,
+  routeRadius,
+  type MorphSlot,
+} from '@githubnext/projections-renderer-kit'
 import {lerp} from './fading.js'
 import type {FrameLink} from './frame.js'
 import type {LinkShape} from './links.js'
 import type {SchemaLayoutMode, SchemaPoint} from './schema.js'
-import {growingBendRoom, selfLoop} from './constants.js'
+import {growingBendRoom, growingRampShare, growingStub, growingStubParts, selfLoop} from './constants.js'
 
 /** One rank a link crosses: where it enters the rank and where it leaves it, in the order it travels. */
 type Crossing = readonly [SchemaPoint, SchemaPoint]
@@ -104,29 +113,48 @@ export function linkMorph(from: LinkShape, to: LinkShape): LinkMorph | undefined
 /** Whether S number `run` (from the link's start, `slots.length + 1` of them) grows out of an end in this morph. */
 const grows = (morph: LinkMorph, run: number) => morph.slots.some(slots => slots[run] === 'head' || (run > 0 && slots[run - 1] === 'tail'))
 
-/** Each S's room along the axis in a stage that has every crossing (`own`), where the other stage lacks some. */
-function grownRooms(morph: LinkMorph, shape: LinkShape, own: readonly Slot[]): number[] {
+/** A growing S in a stage that has every crossing: its room along the axis, and how far it shifts across. */
+interface GrownRun {
+  room: number
+  across: number
+}
+
+/** Each S's room along the axis and shift across in a stage that has every crossing (`own`), where the other lacks some. */
+function grownRuns(morph: LinkMorph, shape: LinkShape, own: readonly Slot[]): GrownRun[] {
   const axis = axisOf(shape.sides)
   const finish = finishOf(shape.end, axis)
-  const rooms: number[] = []
+  const runs: GrownRun[] = []
   for (let run = 0; run <= own.length; run++) {
     if (!grows(morph, run)) continue
     const leave = run === 0 ? shape.start : crossingAt(own, run - 1)?.[1]
     const enter = run === own.length ? finish : crossingAt(own, run)?.[0]
-    if (leave && enter) rooms.push((enter.x - leave.x) * axis)
+    if (leave && enter) runs.push({room: (enter.x - leave.x) * axis, across: Math.abs(enter.y - leave.y)})
   }
-  return rooms
+  return runs
 }
+
+/** The room an S `along` long has for its bends: less the stub it keeps at its start (as the kit's `sTurn`). */
+const bendRoom = (along: number) => along - Math.min(growingStub, along / growingStubParts)
 
 /**
  * How far crossings growing out of an end have moved across, as a share of their full offset, when they are `share`
  * of the way out along the axis: not at all until each S growing with them has room to bend, so none is ever drawn
- * in less room than an S needs, then in proportion to that room.
+ * in less room than an S needs, then in proportion to that room. Until the last `growingRampShare` of the way, never
+ * further than each S's bends of the kit's one radius make in the room it has yet (`briefHeldShift`, at most two full
+ * turns' shift), so a growing S is drawn with standard bends; over that last share, rising evenly to its full shift.
+ * Rising with the share alone, it never steps: a cap lifted at once, where the room first holds two turns or at the
+ * end of the move, would let the S leap to its shift in one frame.
  */
-function rise(share: number, rooms: readonly number[]): number {
-  const room = Math.min(...rooms)
-  if (!rooms.length || room <= growingBendRoom) return share
-  return Math.max(0, Math.min(1, (share * room - growingBendRoom) / (room - growingBendRoom)))
+function rise(share: number, runs: readonly GrownRun[]): number {
+  const room = Math.min(...runs.map(run => run.room))
+  const proportional =
+    !runs.length || room <= growingBendRoom ? share : Math.max(0, Math.min(1, (share * room - growingBendRoom) / (room - growingBendRoom)))
+  const ramp = Math.max(0, Math.min(1, (share - (1 - growingRampShare)) / growingRampShare))
+  // Each S's shift so far over its full shift: what its bends make in its room yet, or the last share's even rise.
+  const held = runs.map(({room: full, across}) =>
+    across > 0 ? Math.max(Math.min(briefHeldShift(bendRoom(share * full)), 2 * routeRadius) / across, ramp) : Infinity,
+  )
+  return Math.min(proportional, ...held)
 }
 
 const noRuns: ReadonlySet<number> = new Set()
@@ -155,7 +183,7 @@ export function blendAt(morph: LinkMorph, mix: number, start: SchemaPoint, end: 
   const axis = axisOf(from.sides)
   const anchor = {head: start, tail: finishOf(end, axis)}
   const anchorOf = (shape: LinkShape) => ({head: shape.start, tail: finishOf(shape.end, axis)})
-  const lift = [rise(1 - mix, grownRooms(morph, from, slots[0])), rise(mix, grownRooms(morph, to, slots[1]))] as const
+  const lift = [rise(1 - mix, grownRuns(morph, from, slots[0])), rise(mix, grownRuns(morph, to, slots[1]))] as const
   // A crossing only one stage has keeps its offset from the end it grows out of, scaled by how far out it is.
   const grown = (crossing: Crossing, side: 'head' | 'tail', shape: LinkShape, share: number, raised: number) =>
     crossing.map(point => grownPoint(point, anchorOf(shape)[side], anchor[side], {x: share, y: raised}))

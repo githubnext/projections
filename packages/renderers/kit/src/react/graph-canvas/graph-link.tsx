@@ -170,7 +170,7 @@ export function GraphLink({
       {...(synthetic ? {'data-graph-synthetic': edge.id} : {'data-entity-id': edge.id})}
       data-edge-key={edge.key}
       {...surfaceMark('route')}
-      {...routeMark(link.crosses)}
+      {...routeMark(link.crosses, {shape: 'square'})}
       {...(diff ? changeMark(change) : {})}
       data-projections-annotation-anchor="bottom-right"
       data-from={edge.fromId}

@@ -2,10 +2,10 @@ import {expect, test} from '@playwright/test'
 import {openRenderer, samples} from '@githubnext/projections-renderer-harness/playwright'
 import type {FixturePair} from './fixtures.js'
 import {arrowContacts, contactIssues} from './invariants/contacts.js'
-import {measureEdges} from './invariants/edges.js'
+import {measureCardBoxes, measureEdges} from './invariants/edges.js'
 import {measureFrame, type FrameMeasurement} from './invariants/frame.js'
 import {knownFades, viewportOf} from './invariants/known-fades.js'
-import {droppedEdges, scrubFailures, type EdgeFrame} from './invariants/scrub.js'
+import {droppedEdges, heldWithin, scrubFailures, type EdgeFrame} from './invariants/scrub.js'
 
 /**
  * The items a frame draws in full: its cards and groups, and the items a card presents (`data-entity-aliases`) among
@@ -64,7 +64,13 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
       await renderer.scrub(samples(100, {roundTrip: true}), async () => {
         const frame = await root.evaluate(measureFrame)
         frame.issues.push(...contactIssues(await root.evaluate(arrowContacts)))
-        frames.push({...frame, edges: await root.evaluate(measureEdges)})
+        // Where the layouts hold still (either end, and each step), for the exception `passesRoundCard` names.
+        const ends = [0, ...state.steps, 1].some(held => Math.abs(held - frame.progress) < heldWithin)
+        frames.push({
+          ...frame,
+          edges: await root.evaluate(measureEdges, ends),
+          ...(ends ? {cardBoxes: await root.evaluate(measureCardBoxes)} : {}),
+        })
       })
       const first = state.steps[0]!
       const fine = Array.from({length: 41}, (_, index) => Math.round((Math.max(0, first - 0.2) + index * 0.005) * 1e6) / 1e6).filter(

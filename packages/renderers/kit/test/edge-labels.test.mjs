@@ -241,6 +241,132 @@ test('a label on an S-bend sits on its curve, and never covers another line or c
   for (const one of kept) assert.ok(one.box.x >= outline.x || one.box.x + one.box.width <= outline.x, 'it straddles the outline')
 })
 
+test('a labelled pair drawn apart again, its label left out, takes a port each, not the one its arrow would have', async () => {
+  const {labelLinks} = await import('../dist/react/graph-canvas/labeled-links.js')
+  const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
+  const {orthogonalSpline, arrowHeadReach, isDrawnSquare, squareRoute} = await import('../dist/index.js')
+  // Two aligned cards, and two relationships the layout routed as the one arrow their label names: one port each end.
+  const node = (id, y) => ({id, x: 100, y, width: 160, height: 40, opacity: 1})
+  const web = node('web', 50),
+    api = node('api', 400)
+  const shared = orthogonalSpline(
+    [
+      {x: 100, y: 70},
+      {x: 100, y: 380},
+    ],
+    {lead: arrowHeadReach},
+  )
+  const link = kind => {
+    const edge = {key: kind[0], id: kind[0], fromId: 'web', toId: 'api', opacity: 1, points: shared}
+    return {
+      edge,
+      arrow: drawnEdge(edge, web, api),
+      relationship: {kind},
+      name: kind,
+      emphasis: 0,
+      change: 'modified',
+      paint: {},
+      crosses: [],
+    }
+  }
+  const canvas = {
+    comparing: false,
+    model: aspire,
+    nodes: [web, api],
+    nodeById: new Map([web, api].map(each => [each.id, each])),
+    blocks: [],
+    blockOf: new Map(),
+    borders: {normal: 1, strong: 2},
+  }
+  // Left out throughout a transition (or with no room), the label leaves each relationship an arrow of its own.
+  const apart = labelLinks([link('references'), link('waits-for')], {...canvas, hidden: new Set(['r'])})
+  assert.deepEqual(apart.placed, [])
+  const [first, second] = ['r', 'w'].map(key => apart.links.find(drawn => drawn.edge.key === key))
+  assert.ok(first && second && !first.mergedInto && !second.mergedInto && !first.members && !second.members)
+  const tip = drawn => drawn.arrow.tip
+  // Each enters the card at a port of its own, a port spacing apart about the one they shared, and leaves where it did.
+  assert.ok(Math.abs(tip(first).x - tip(second).x) >= 15, `tips at ${tip(first).x} and ${tip(second).x}`)
+  assert.ok(Math.abs((tip(first).x + tip(second).x) / 2 - 100) < 1e-6)
+  for (const drawn of [first, second]) {
+    assert.deepEqual(drawn.edge.points[0], shared[0])
+    assert.ok(squareRoute(drawn.edge.points) || isDrawnSquare(drawn.edge.points), 'its route stays square')
+  }
+})
+
+test("fallen-back arrows part gradually as their ends close in a move, and stay on their card's face", async () => {
+  const {separateFallbacks} = await import('../dist/react/graph-canvas/fallback-ports.js')
+  const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
+  const {orthogonalSpline, arrowHeadReach, carrySquare, squareRoute} = await import('../dist/index.js')
+  const node = (id, y) => ({id, x: 100, y, width: 160, height: 40, opacity: 1})
+  const web = node('web', 50),
+    api = node('api', 400)
+  const canvas = {
+    nodes: [web, api],
+    nodeById: new Map([web, api].map(each => [each.id, each])),
+    blockOf: new Map(),
+    borders: {normal: 1, strong: 2},
+  }
+  const at = x =>
+    orthogonalSpline(
+      [
+        {x: 100, y: 70},
+        {x, y: 380},
+      ],
+      {lead: arrowHeadReach},
+    )
+  const link = (key, points) => {
+    const edge = {key, id: key, fromId: 'web', toId: 'api', opacity: 1, points}
+    return {
+      edge,
+      arrow: drawnEdge(edge, web, api),
+      relationship: {kind: key},
+      name: key,
+      emphasis: 0,
+      change: 'modified',
+      paint: {},
+      crosses: [],
+    }
+  }
+  const fallen = {key: 'r', members: ['r', 'w']}
+  const tips = (r, w) => separateFallbacks([link('r', r), link('w', w)], [fallen], canvas).map(drawn => drawn.arrow.tip.x)
+  // One end still while the other closes on it, from a port spacing away to the same port: the tips never leap.
+  const base = squareRoute(at(100))
+  const frames = Array.from({length: 401}, (_, step) => tips(at(100), carrySquare(base, {x: 0, y: 0}, {x: 20 - step / 20, y: 0})))
+  for (const [step, now] of frames.entries()) {
+    const was = frames[step - 1]
+    if (was) assert.ok(Math.max(...now.map((x, index) => Math.abs(x - was[index]))) < 1, `${was} to ${now} at step ${step}`)
+  }
+  // One end passing the other, from either side of their keys' order, through the point where they meet: no step of
+  // 0.01 px moves either tip more than 1 px, whichever way round they arrive.
+  const passing = Array.from({length: 2001}, (_, step) => tips(at(100), carrySquare(base, {x: 0, y: 0}, {x: 10 - step / 100, y: 0})))
+  for (const [step, now] of passing.entries()) {
+    const was = passing[step - 1]
+    if (was) assert.ok(Math.max(...now.map((x, index) => Math.abs(x - was[index]))) < 1, `${was} to ${now} at step ${step}`)
+  }
+  // A partner fading out takes the separation with it: the arrow that stays moves back to its own end gradually.
+  const fading = Array.from({length: 101}, (_, step) => {
+    const [stays, goes] = [link('r', at(100)), link('w', at(100))]
+    goes.edge.opacity = 1 - step / 100
+    return separateFallbacks([stays, goes], [fallen], canvas)[0].arrow.tip.x
+  })
+  for (const [step, x] of fading.entries()) {
+    const was = fading[step - 1]
+    if (was !== undefined) assert.ok(Math.abs(x - was) < 0.5, `${was} to ${x} at step ${step}`)
+  }
+  assert.ok(Math.abs(fading.at(-1) - 100) < 1e-6)
+  // Ports shared near the face's end stay on it, kept the kit's inset from its corner.
+  const edge = orthogonalSpline(
+    [
+      {x: 100, y: 70},
+      {x: 100, y: 225},
+      {x: 170, y: 225},
+      {x: 170, y: 380},
+    ],
+    {lead: arrowHeadReach},
+  )
+  for (const x of tips(edge, edge)) assert.ok(x <= 180 - 16 + 1e-6, `tip at ${x}`)
+})
+
 test('a wide label fits on a short route running across it, keeping clear of its ends only along the route', () => {
   // A route between two layers of cards 100 units apart, with a small jog (no straight run), and a pill wider than the
   // route is long.
@@ -277,7 +403,7 @@ test('two relationships drawn as one arrow keep their own routes when its label 
       crosses: [],
     }
   }
-  const links = [link('r', 'references', 95), {...link('w', 'waits-for', 105), emphasis: 0.5, paint: {stroke: 'wait'}}]
+  const links = [link('r', 'references', 90), {...link('w', 'waits-for', 110), emphasis: 0.5, paint: {stroke: 'wait'}}]
   const canvas = {
     comparing: false,
     model: aspire,
@@ -307,16 +433,69 @@ test('two relationships drawn as one arrow keep their own routes when its label 
     ['r'],
   )
   assert.deepEqual(apart.links, links)
-  // Routes round opposite sides of a card between them would average through it: they keep their own.
+  // Routes round opposite sides of a card between them average to a straight run through it: the arrow takes the
+  // carrier's route instead, round the card's left, rather than splitting the pair.
   const between = node('between', 225)
   const around = [link('r', 'references', 30), link('w', 'waits-for', 170)]
   const cards = [web, api, between]
   const kept = labelLinks(around, {...canvas, nodes: cards, nodeById: new Map(cards.map(each => [each.id, each]))})
-  assert.deepEqual(kept.links, around)
+  assert.deepEqual(kept.hidden, [])
+  const round = kept.links.find(drawn => drawn.members)
   assert.deepEqual(
-    kept.hidden.map(left => left.key),
-    ['r'],
+    round?.members.map(member => member.id),
+    ['r', 'w'],
   )
+  assert.ok(
+    round.arrow.shaft.every(point => Math.abs(point.x - 30) < 1e-6),
+    JSON.stringify(round.arrow.shaft),
+  )
+  // Routes whose average isn't one straight run (an S and a straight line): the arrow takes the carrier's route, as
+  // the kit drew it, never a blend of the two.
+  const s = {
+    ...link('r', 'references', 95),
+    edge: {
+      ...link('r', 'references', 95).edge,
+      points: [
+        {x: 95, y: 70},
+        {x: 95, y: 225},
+        {x: 105, y: 225},
+        {x: 105, y: 380},
+      ],
+    },
+  }
+  const blend = labelLinks([s, link('w', 'waits-for', 105)], canvas)
+  const shaft = blend.links.find(drawn => drawn.members)?.arrow.shaft ?? []
+  // Its S: down at 95, across at 225, down at 105; a blend would run between them.
+  assert.ok(
+    shaft.some(point => Math.abs(point.x - 95) < 1e-6 && point.y > 100 && point.y < 200),
+    JSON.stringify(shaft),
+  )
+  assert.ok(!shaft.some(point => Math.abs(point.x - 100) < 1e-6 && point.y < 200), 'a blend of the two')
+  // No room on the carrier's route (a card it passes beside covers it), room on the other's: the arrow takes the other's
+  // route, labelled, rather than splitting the pair.
+  const blocker = {id: 'blocker', x: 52, y: 225, width: 16, height: 250, opacity: 1}
+  const crowded = {
+    ...link('r', 'references', 52),
+    crosses: ['blocker'],
+    edge: {
+      ...link('r', 'references', 52).edge,
+      points: [
+        {x: 52, y: 70},
+        {x: 52, y: 225},
+        {x: 56, y: 225},
+        {x: 56, y: 380},
+      ],
+    },
+  }
+  const roomy = [web, api, blocker]
+  const moved = labelLinks([crowded, link('w', 'waits-for', 148)], {
+    ...canvas,
+    nodes: roomy,
+    nodeById: new Map(roomy.map(each => [each.id, each])),
+  })
+  assert.equal(moved.placed.length, 1, 'labelled on the other route')
+  const taken = moved.links.find(drawn => drawn.members)?.arrow.shaft ?? []
+  assert.ok(taken.length && taken.every(point => Math.abs(point.x - 148) < 1e-6), JSON.stringify(taken))
 })
 
 test("the labels left out at a transition's ends are placed once for it, not every frame it plays", async () => {

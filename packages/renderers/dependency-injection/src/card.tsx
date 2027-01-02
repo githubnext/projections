@@ -423,7 +423,7 @@ export function LinkView({
       data-from-id={link.fromId}
       data-to-id={link.toId}
       data-edge-key={link.key}
-      {...routeMark(route.crossing ?? [])}
+      {...routeMark(route.crossing ?? [], {shape: 'square'})}
       data-projections-annotation-anchor="bottom-right"
       {...(diff ? {...changeMark(link), style: {'--emphasis': emphasis} as CSSProperties} : {})}
     >

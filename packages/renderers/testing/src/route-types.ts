@@ -18,6 +18,8 @@ export interface RouteMeasurement {
 export interface RouteShape {
   /** The link: its `data-entity-id`, or its `data-edge-key`. */
   id: string
+  /** Whether it declares it is drawn square (`data-projections-route-shape="square"`): then `link-shape` fails, not advises. */
+  square?: boolean
   /** The length of each straight run that is neither horizontal nor vertical. */
   diagonal?: number[]
   /** Each curve that isn't a quarter circle square to the page: how far it turns and its radius. */

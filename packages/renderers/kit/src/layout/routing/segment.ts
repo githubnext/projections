@@ -48,6 +48,8 @@ export class Segment {
   readonly lead: boolean
   /** How its relationship's route is drawn (`LayoutEdge.bundle`): only routes of one bundle share a port. */
   readonly bundle: string | undefined
+  /** The group of relationships drawn as one arrow it belongs to (`LayoutEdge.merge`): they share one port into a card. */
+  readonly merge: string | undefined
   #plan: RoutePlan
   #drawn: DrawnRoute | undefined = undefined
 
@@ -60,12 +62,13 @@ export class Segment {
     }
   }
 
-  constructor(key: string, from: string, to: string, lead: boolean, bundle: string | undefined, plan: RoutePlan) {
+  constructor(key: string, from: string, to: string, lead: boolean, bundle: string | undefined, plan: RoutePlan, merge?: string) {
     this.key = key
     this.from = from
     this.to = to
     this.lead = lead
     this.bundle = bundle
+    this.merge = merge
     this.#plan = plan
   }
 

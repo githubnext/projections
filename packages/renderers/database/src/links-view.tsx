@@ -139,7 +139,7 @@ export function Link({
       data-from={link.dependent}
       data-to={link.principal}
       data-sides={link.sides.join('/')}
-      {...routeMark(crosses)}
+      {...routeMark(crosses, {shape: 'square'})}
       {...(diff ? changeMark(link.status) : {})}
     >
       <path

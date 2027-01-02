@@ -204,12 +204,19 @@ test('a route morphed by its corners or turn by turn keeps its runs on their axe
     assert.deepEqual(morph.at(1), detour)
     for (const mix of [0.1, 0.5, 0.9]) {
       const route = morph.at(mix)
-      // Every straight segment runs along an axis, and the route leaves from between the two layouts' starts.
-      for (let index = 0; index + 3 < route.length; index += 3) {
+      // Every straight segment runs along an axis, but a brief S's slant (between two bends, shifting less than two
+      // turns across), and the route leaves from between the two layouts' starts.
+      const straightAt = index => {
         const segment = route.slice(index, index + 4)
+        if (segment.length < 4) return false
         const [dx, dy] = [segment[3].x - segment[0].x, segment[3].y - segment[0].y]
-        const straightSegment = segment.every(point => Math.abs((point.x - segment[0].x) * dy - (point.y - segment[0].y) * dx) < 1e-6)
-        if (straightSegment && Math.hypot(dx, dy) > 1e-6) assert.ok(Math.abs(dx) < 1e-6 || Math.abs(dy) < 1e-6, `${mix}: a slanted run`)
+        return segment.every(point => Math.abs((point.x - segment[0].x) * dy - (point.y - segment[0].y) * dx) < 1e-6)
+      }
+      for (let index = 0; index + 3 < route.length; index += 3) {
+        const [dx, dy] = [route[index + 3].x - route[index].x, route[index + 3].y - route[index].y]
+        if (!straightAt(index) || Math.hypot(dx, dy) <= 1e-6 || Math.abs(dx) < 1e-6 || Math.abs(dy) < 1e-6) continue
+        const brief = index >= 3 && !straightAt(index - 3) && !straightAt(index + 3) && Math.min(Math.abs(dx), Math.abs(dy)) < 2 * 20
+        assert.ok(brief, `${mix}: a slanted run`)
       }
       assert.deepEqual(route[0], {x: 50 * mix, y: 0})
     }

@@ -4,7 +4,8 @@
     "Relationships known to fade mid-move: drawn in full between the same two cards at both ends of an animation but not in every frame between (droppedEdges in scrub.ts). Keyed by scenario (`<renderer",
     "package directory>/<scenario id>`, the id in that package's scenarios.json, or `kit/<name in kebab case>` for one of the kit's own scrubSuite pairs) then the edge key as drawn (`data-edge-key`, or a",
     "database link's `data-link-key`), each with its reason; `viewports` limits an entry to a desktop or a phone. Checked by the harness's fades.spec.ts over every scenario and by the kit's scrubSuite over",
-    "its own pairs. The list only shrinks: an edge listed here that is drawn in full throughout fails the check."
+    "its own pairs. The list only shrinks: an edge listed here that is drawn in full throughout fails the check. A relationship whose two routes pass a card both layouts draw on",
+    "opposite sides fades by design and is never listed: the check recognizes it (passesRoundCard in scrub.ts, decision 0054), and an entry it covers fails too."
   ],
   "scenarios": {
     "database/laravel-helpdesk": {
@@ -13,25 +14,12 @@
         "viewports": ["desktop"]
       }
     },
-    "graph/architecture-icons": {
-      "depends-on:site:engine": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      }
-    },
     "graph/aspire-ordering": {
       "references:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalogdb": {
         "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
       }
     },
-    "graph/ci-pipeline": {
-      "install->lint": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      }
-    },
     "graph/composer-monorepo-update": {
-      "depends-on:project%3Apackages%252Fbilling:project%3Apackages%252Fsupport": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
       "depends-on:project%3Apackages%252Fcatalog:project%3Apackages%252Fsupport": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
@@ -49,276 +37,9 @@
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       }
     },
-    "graph/mass-removal": {
-      "gateway->catalog": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "orders->postgres": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      }
-    },
-    "graph/mcp-tools": {
-      "tool:actions_list->scope:repo": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "tool:actions_run_trigger->scope:repo": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "tool:ui_get->scope:repo": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "toolset:labels->tool:get_label": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "toolset:labels->tool:label_write": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "toolset:labels->tool:list_label": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      }
-    },
-    "graph/mix-phoenix-update": {
-      "depends-on:project-root:package%3Aecto_sql": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "depends-on:project-root:package%3Ajason": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "depends-on:project-root:package%3Apostgrex": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      }
-    },
-    "graph/module-graph-layered": {
-      "AppAccounts->FeatureOnboarding": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "AppAccounts->KitFiles": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "AppContacts->FeatureSearch": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "AppNotes->BaseFavorites": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "AppNotes->FeatureDocuments": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "AppNotes->KitThemes": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureBilling->BaseBilling": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureCommands->KitAnalytics": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureCommands->KitCommands": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      },
-      "FeatureFavorites->CoreExtensions": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureLicensing->BaseReminders": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeaturePreviews->BaseTelemetry": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeaturePreviews->KitCatalog": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeaturePreviews->KitFiles": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureSearch->KitAnalytics": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureSearch->KitLicensing": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureShortcuts->BaseTelemetry": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureStorage->KitAnalytics": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureWindows->KitLicensing": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureWindows->KitThemes": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      },
-      "KitCatalog->BaseTelemetry": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "KitCatalog->CoreExtensions": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      },
-      "KitCommands->BasePreviews": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "KitFiles->CoreExtensions": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "KitLicensing->CoreContacts": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "KitRanking->CoreAccounts": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      },
-      "KitSync->BaseBilling": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "KitThemes->BaseFavorites": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      }
-    },
-    "graph/module-graph-wide": {
-      "AppAccounts->FeaturePreferences": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "AppAccounts->FeatureTelemetry": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "AppContacts->FeatureSnippets": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureActions->CorePreferences": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureAnalytics->CoreNotes": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureAnalytics->KitSearch": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      },
-      "FeatureBilling->CoreContacts": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureBilling30->CoreContacts": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureClipboard->CoreNotes": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureCommands->CorePreferences": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureContacts->KitCatalog": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureFavorites->KitThemes": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureFavorites31->CoreContacts": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureFavorites31->KitLicensing": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureFiles->KitLicensing": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureIndexing->CoreNotes": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureOnboarding->CoreContacts": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeaturePreviews->KitThemes": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeaturePreviews32->CoreSnippets": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeaturePreviews32->KitLicensing": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureShortcuts->KitCatalog": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureSync->KitLicensing": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "FeatureTelemetry->KitSearch": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureThemes->KitCatalog": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "FeatureWindows->CoreNotes": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "KitCatalog->CoreContacts": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "KitCatalog->CoreExtensions": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "KitCommands->CoreExtensions": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "KitLicensing->CoreAccounts": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      }
-    },
     "graph/openrewrite-junit5-migration": {
       "depends-on:project%3ALarkspur%2520Core:artifact%3Aorg.mockito%3Amockito-core": {
         "reason": "Not a route redraw: one of its cards fades out and back in mid-move, and a relationship is never drawn more present than its cards."
-      }
-    },
-    "graph/parallel-jobs": {
-      "build-sdist->release": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "docs->release": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "push->build-wheel": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "push->docs": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "push->licenses": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "push->security": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "push->test-macos": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "push->test-py311": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "push->test-py312": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "push->test-py313": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "push->test-pydantic-v1": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "push->test-pypy": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "push->test-starlette-src": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "push->test-windows": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "push->translations": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "test-pypy->compat": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "test-starlette-src->compat": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       }
     },
     "graph/service-platform": {
@@ -334,91 +55,14 @@
     "graph/terraform-database-replacement": {
       "references:aws_route53_record.database:module.database.aws_db_instance.main": {
         "reason": "Moved square, corner by corner, its run across would run along another route drawn differently mid-move (hiddenMorphs), so it fades out on one course and in on the other rather than overlapping; a blend of its points would cut its corner instead."
-      },
-      "references:aws_ssm_parameter.database_url:module.database.aws_db_instance.main": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:module.database.aws_db_instance.main:module.network.aws_security_group.database": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       }
     },
     "graph/terraform-modules-nat-per-az": {
-      "references:aws_nat_gateway.this:aws_subnet.public": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:aws_nat_gateway.this:local.tags": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table.private:aws_vpc.this": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table.private:local.tags": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table.public:aws_vpc.this": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table.public:local.create_public": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table.public:local.tags": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table_association.private:aws_subnet.private": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table_association.private:var.private_subnets": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table_association.public:aws_subnet.public": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:aws_route_table_association.public:var.public_subnets": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
       "references:aws_subnet.private:local.tags": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:aws_subnet.private:var.name": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },
       "references:aws_subnet.public:var.name": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:aws_subnet.public:var.public_subnets": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:examples%2Fcomplete%3Amodule.flow_log:modules%2Fflow-log%3Avar.vpc_id": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:examples%2Fcomplete%3Amodule.vpc:var.azs": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      },
-      "references:examples%2Fcomplete%3Amodule.vpc:var.enable_nat_gateway": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:examples%2Fcomplete%3Amodule.vpc:var.name": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:examples%2Fcomplete%3Amodule.vpc:var.private_subnets": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      },
-      "references:examples%2Fcomplete%3Amodule.vpc:var.public_subnets": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:local.create_private:var.private_subnets": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:modules%2Fflow-log%3Aaws_flow_log.this:modules%2Fflow-log%3Avar.tags": {
-        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
-      },
-      "references:output.vpc_id:aws_vpc.this": {
-        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
-      }
-    },
-    "kit/capability-units": {
-      "unit:server->unit:store": {
-        "reason": "The held union mirrors the app boundary's cards and then mirrors them back (Before and After place them alike), so unit:worker passes across the route's course on the way there and back: no route between the same ports stays clear of it."
       }
     }
   }

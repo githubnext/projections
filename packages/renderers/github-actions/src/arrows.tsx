@@ -101,7 +101,7 @@ export function Arrows({
             data-from={link.from}
             data-to={link.to}
             data-kind={revision(row, link.part ?? side).kind}
-            {...routeMark(crossedCards(route, cards, [link.from, link.to]))}
+            {...routeMark(crossedCards(route, cards, [link.from, link.to]), {shape: 'square'})}
             {...(change !== 'unchanged' ? {'data-change': change} : {})}
             style={style}
           >

@@ -612,6 +612,11 @@ export const motionRestTimeoutMs = 10_000
  */
 export const motionFrame = {width: 1280, height: 800} as const
 
+// checks/frame/routes.ts
+
+/** Half way through an animated comparison: a frame its routes are moving in, where `link-shape` reads them too. */
+export const midMove = 0.5
+
 // checks/frame/drawn.ts
 
 /** Most entity kinds the `drawn-reported` check names when a renderer drew nothing it reports for them. */

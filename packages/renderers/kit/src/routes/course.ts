@@ -2,7 +2,7 @@
 // whether one drawing draws another (for `squareRoute`).
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {cleanPolyline} from './smooth.js'
+import {cleanPolyline} from './orthogonal.js'
 import {
   cornerCell,
   cornerFidelity,

@@ -5,15 +5,25 @@ import {shownOpacity} from './route-craft/constants.js'
 import {routeShapeOf} from './route-shape.js'
 import {offSystem} from './off-system.js'
 
+/** A routed link drawn now (see `shownRoutes`). */
+interface ShownRoute {
+  key: string
+  id: string
+  d: string
+  /** Whether it declares it is drawn square (`data-projections-route-shape="square"`, the kit's `routeMark`). */
+  square?: boolean
+}
+
 /**
  * Each routed link drawn now: its key (its `data-entity-id`, else its `data-edge-key`, with `data-link-key` apart
- * where one relationship draws several links, and `#n` for a repeat), its ID and its drawn line's path data. A link fading in
- * or out (at most `shownOpacity`) isn't drawn yet, so it is passed by, as is one in a subtree marked off the design system
- * (`offSystem`): its shape is the subtree's own (`link-shape` is a look check).
+ * where one relationship draws several links, and `#n` for a repeat), its ID, its drawn line's path data and whether
+ * it declares it is square. A link fading in or out (at most `shownOpacity`) isn't drawn yet, so it is passed by, as is
+ * one in a subtree marked off the design system (`offSystem`): its shape is the subtree's own (`link-shape` is a look
+ * check).
  */
-export function shownRoutes(root: Element = document.body): {key: string; id: string; d: string}[] {
+export function shownRoutes(root: Element = document.body): ShownRoute[] {
   const cache: OpacityCache = new Map()
-  const routes: {key: string; id: string; d: string}[] = []
+  const routes: ShownRoute[] = []
   const seen = new Map<string, number>()
   const exempt = offSystem(root)
   for (const link of root.querySelectorAll('[data-projections-route]')) {
@@ -27,14 +37,20 @@ export function shownRoutes(root: Element = document.body): {key: string; id: st
     const key = part === null || part === id ? id : `${id} ${part}`
     const repeat = seen.get(key) ?? 0
     seen.set(key, repeat + 1)
-    routes.push({key: repeat ? `${key}#${repeat}` : key, id, d})
+    const square = link.getAttribute('data-projections-route-shape') === 'square'
+    routes.push({key: repeat ? `${key}#${repeat}` : key, id, d, ...(square ? {square} : {})})
   }
   return routes
 }
 
 /** The shape of each routed link's drawn line (see `routeShapeOf`), read from its path data: those whose shape breaks the kit's. */
 function routeShapes(root: Element): RouteShape[] {
-  return shownRoutes(root).flatMap(({id, d}) => routeShapeOf(id, d) ?? [])
+  return shownRoutes(root).flatMap(({id, d, square}) => {
+    const shape = routeShapeOf(id, d)
+    if (!shape) return []
+    else if (square) return {...shape, square}
+    else return shape
+  })
 }
 
 /** A line or polyline's points as path data, so its shape reads the same as a path's. */

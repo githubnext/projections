@@ -517,11 +517,9 @@ export const moveProgressSteps = 20
  */
 export const positionTolerance = 0.01
 /** A quarter circle's cubic handles are this share of its radius (4/3 · tan(π/8)): how routes and self-loops round a corner. */
-export const quarterCircleHandle = 0.5523
+export const quarterCircleHandle = (4 / 3) * Math.tan(Math.PI / 8)
 /** The index of a list's second-to-last item, for `Array.prototype.at`. */
 export const penultimate = -2
-/** A polyline needs this many points (two legs) to have a corner to round. */
-export const cornerPoints = 3
 
 // layout/back-edge-ports.ts
 
@@ -817,8 +815,10 @@ export const boundsSlot = {left: 0, right: 1, top: 2, bottom: 3} as const
 // routes/s-bend.ts
 
 /**
- * The largest radius of a route's turns, in drawing units (CSS px at a zoom of 1): wide enough to read as one
- * drafted S, tight enough that layers stay close (see `layerGap`).
+ * The radius of every turn a route makes, in drawing units (CSS px at a zoom of 1): wide enough to read as one
+ * drafted S, tight enough that layers stay close (see `layerGap`). A turn is smaller only where a leg beside it is too
+ * short to hold it, and then it meets the next turn, the route's start or its arrowhead's lead-in (see
+ * `orthogonalSpline`).
  */
 export const routeRadius = 20
 /** Shortest straight stub leaving a source before a route turns. */
@@ -829,21 +829,16 @@ export const routeTail = 8
  */
 export const shortestStretch = 0.5
 
+// routes/orthogonal.ts and routes/brief.ts: in constants/routes.ts.
+export {arcHandle, briefFitSteps, briefSlantShare, smallestTurn} from './constants/routes.js'
+
 // routes/tracks.ts
 
 /** Space between the crossing runs of S routes that share a gap and would otherwise lie on one another. */
 export const trackSpacing = 10
 
-// routes/s-bend.ts (arcs) and routes/turns.ts
+// routes/turns.ts
 
-/**
- * A circular arc turning by an angle is drawn as a cubic whose handles are (4/3) · tan(angle / 4) of its radius: the
- * standard approximation.
- */
-export const arcHandleFactor = 4 / 3
-export const arcAngleParts = 4
-/** The most room an S's middle keeps from either end of its band, so both turns fit however far a track moves it. */
-export const sBendMargin = 4
 /** Degrees in a half turn, to read a turn in radians as degrees. */
 export const halfTurnDegrees = 180
 /** Runs of turns smaller than this many degrees in all are the imperceptible bends of a nearly straight stretch (`inflections`). */

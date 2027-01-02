@@ -31,12 +31,14 @@ export const uncheckedSurfacesAttribute = 'data-projections-unchecked-surfaces'
  * A route's marker for the `link-routes` check: `around` the cards, or `crossing` those it passes through, named in
  * `data-projections-route-crosses` (see `crossedCards`). The kit's graph canvas marks every relationship it draws; a
  * renderer that routes its own links spreads it onto each link's element, with `surfaceMark('route')` on copies drawn
- * again over the others.
+ * again over the others. With `shape: 'square'`, the route declares it is drawn as the kit draws routes
+ * (`orthogonalSpline`): `link-shape` then fails, rather than advises, on any part of it that isn't, at rest or moving.
  */
-export function routeMark(crosses: readonly string[]): Record<string, string> {
+export function routeMark(crosses: readonly string[], options: {shape?: 'square'} = {}): Record<string, string> {
+  const shape = options.shape ? {'data-projections-route-shape': options.shape} : {}
   return crosses.length
-    ? {'data-projections-route': 'crossing', 'data-projections-route-crosses': crosses.join(' ')}
-    : {'data-projections-route': 'around'}
+    ? {'data-projections-route': 'crossing', 'data-projections-route-crosses': crosses.join(' '), ...shape}
+    : {'data-projections-route': 'around', ...shape}
 }
 
 /** How far inside a card's edge, in layout units, a route may run before it counts as crossing it: a face it ends on. */

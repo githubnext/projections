@@ -74,7 +74,7 @@ function linkDrawingAt(staged: Staged, key: string, self: boolean, {from, to, mi
 }
 
 /** A drawing is only as present as its turns have room: it fades before a moving table closes a gap it turns in. */
-function turnFit(points: readonly {x: number}[], sides: FrameLink['sides'], growing: ReadonlySet<number>): number {
+export function turnFit(points: readonly {x: number}[], sides: FrameLink['sides'], growing: ReadonlySet<number>): number {
   const axis = sides[0] === 'left' ? -1 : 1
   let room = Infinity
   for (let index = 0; index + 1 < points.length; index += 2) {

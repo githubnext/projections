@@ -143,28 +143,52 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
     if options.helm.is_some() && options.paths.is_none() {
         return Ok((read, vec![]));
     }
-    let include = match &options.paths {
+    let patterns: Vec<String> = match &options.paths {
         Some(patterns) => {
             for pattern in patterns {
                 // A declared one the revision lacks is a missing input even when another is there.
-                if !cx.subject_matches(pattern, files)? {
+                // Anchored with the files it selects, beside the project too ([`Context::glob_files`]).
+                if !cx
+                    .glob_files(pattern, files)
+                    .and_then(|found| cx.subject_matches(pattern, &found))?
+                {
                     cx.missing_input(pattern);
                 }
             }
-            compiled(patterns).map_err(|error| options::invalid_paths(&error))?
+            compiled(patterns).map_err(|error| options::invalid_paths(&error))?;
+            patterns.clone()
         }
         None => {
             cx.subject_matches_any(&DEFAULT_PATHS, files)?;
-            compiled(&DEFAULT_PATHS)?
+            DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect()
         }
     };
-    let exclude = compiled(&options.exclude).map_err(|error| options::invalid_exclude(&error))?;
+    compiled(&options.exclude).map_err(|error| options::invalid_exclude(&error))?;
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = std::collections::BTreeSet::new();
+    for pattern in &options.exclude {
+        excluded.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_exclude(&error))?);
+    }
+    // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
+    // holds them, so manifests found present are read. A chart beside the project is told by the files around them.
+    let mut selected = std::collections::BTreeSet::new();
+    for pattern in &patterns {
+        selected.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_paths(&error))?);
+    }
+    // Each file selected beside the project is listed as `glob_files` resolves it, so its leading `..` steps are the
+    // climbs to the folder holding it.
+    let climbs: std::collections::BTreeSet<usize> = selected
+        .iter()
+        .map(|file| file.split('/').take_while(|step| *step == "..").count())
+        .filter(|climbs| *climbs > 0)
+        .collect();
+    let mut listed = files.to_vec();
+    for climbs in climbs {
+        listed.extend(cx.glob_files(&format!("{}**", "../".repeat(climbs)), files)?);
+    }
     let mut templates = 0;
-    for file in files {
-        if !include.iter().any(|glob| glob.is_match(file)) || exclude.iter().any(|glob| glob.is_match(file)) {
-            continue;
-        }
-        if in_chart_templates(file, files) {
+    for file in selected.iter().filter(|file| !excluded.contains(*file)) {
+        if in_chart_templates(file, &listed) {
             templates += 1;
             continue;
         }

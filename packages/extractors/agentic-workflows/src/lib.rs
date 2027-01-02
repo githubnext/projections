@@ -245,11 +245,13 @@ impl<'c> Workflows<'c> {
     }
 }
 
-/// Reads a project-relative file of `cx`'s revision, or `None` when it doesn't have it, it is a directory or the path
-/// climbs out of the project: how workflows, imports and lock files are read.
+/// Reads a project-relative file of `cx`'s revision, or `None` when it doesn't have it, it is a directory or it is
+/// outside what the extraction may read: how workflows, imports and lock files are read. A path beside the project
+/// (the imports and lock of a workflow a glob anchor found there) is read as [`Context::read_source`] reads it, only
+/// where the scope holds it.
 pub fn reader(cx: &Context) -> impl Fn(&str) -> Option<String> + '_ {
     move |path: &str| {
-        if path.starts_with("..") || !cx.exists(path).ok()? || cx.is_dir(path).ok()? {
+        if !cx.exists(path).ok()? || cx.is_dir(path).ok()? {
             return None;
         }
         cx.read_source(path).ok()
@@ -269,18 +271,24 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         }
         None => DEFAULT_PATHS.iter().map(|pattern| (*pattern).to_owned()).collect(),
     };
-    let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
-    let candidates: Vec<String> = cx
-        .files()?
-        .iter()
-        .filter(|file| selectable(file))
-        .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
-        .cloned()
-        .collect();
-    let paths = globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
+    globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
+    globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
+    let files = cx.files()?;
+    // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
+    // holds them, so workflows found present are read.
+    let mut candidates = BTreeSet::new();
+    for pattern in &patterns {
+        candidates.extend(cx.glob_files(pattern, files)?);
+    }
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = BTreeSet::new();
+    for pattern in exclude {
+        excluded.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_exclude(&error))?);
+    }
     let selected: Vec<String> = candidates
         .into_iter()
-        .filter(|file| paths.iter().any(|glob| glob.is_match(file)))
+        .filter(|file| selectable(file))
+        .filter(|file| !excluded.contains(file))
         .collect();
     // The subject is the workflows: markdown that is none (documentation, shared components) leaves them absent. A
     // file that can't be read counts, so reading it fails as it would without this check.

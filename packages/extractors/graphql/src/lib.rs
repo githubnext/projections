@@ -151,44 +151,61 @@ pub fn extract(sources: &[Source], pipeline: Pipeline) -> Result<(Value, Vec<Str
 /// The files `options` select at the revision `cx` examines, read.
 fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
     let files = cx.files()?;
-    let include = match &options.paths {
+    let patterns: Vec<String> = match &options.paths {
         Some(paths) => {
             for pattern in paths {
-                let matches = cx.subject_matches(pattern, files).map_err(|error| {
-                    failure::failing(
-                        "inputs.paths names files outside the projection: name files in its project and scope",
-                        None,
-                        error,
-                    )
-                })?;
+                // Anchored with the files it selects, beside the project too ([`Context::glob_files`]).
+                let matches = cx
+                    .glob_files(pattern, files)
+                    .and_then(|found| cx.subject_matches(pattern, &found))
+                    .map_err(|error| {
+                        failure::failing(
+                            "inputs.paths names files outside the projection: name files in its project and scope",
+                            None,
+                            error,
+                        )
+                    })?;
                 // A declared one the revision lacks is a missing input even when another is there.
                 if !matches {
                     cx.missing_input(pattern);
                 }
             }
-            globs(Some(&json!(paths)), "inputs.paths").map_err(|error| crate::options::invalid("inputs.paths", error))?
+            globs(Some(&json!(paths)), "inputs.paths").map_err(|error| crate::options::invalid("inputs.paths", error))?;
+            paths.clone()
         }
         None => {
             cx.subject_matches_any(&DEFAULT_PATHS, files)?;
-            globs(Some(&json!(DEFAULT_PATHS)), "inputs.paths")?
+            DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect()
         }
     };
-    let exclude =
-        globs(Some(&json!(options.exclude)), "inputs.exclude").map_err(|error| crate::options::invalid("inputs.exclude", error))?;
+    globs(Some(&json!(options.exclude)), "inputs.exclude").map_err(|error| crate::options::invalid("inputs.exclude", error))?;
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = std::collections::BTreeSet::new();
+    for pattern in &options.exclude {
+        excluded.extend(
+            cx.glob_files(pattern, files)
+                .map_err(|error| crate::options::invalid("inputs.exclude", error))?,
+        );
+    }
+    // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
+    // holds them, so a schema found present is one read.
+    let mut selected = std::collections::BTreeSet::new();
+    for pattern in &patterns {
+        selected.extend(
+            cx.glob_files(pattern, files)
+                .map_err(|error| crate::options::invalid("inputs.paths", error))?,
+        );
+    }
     let mut sources = vec![];
-    for file in files {
-        if include.iter().any(|glob| glob.is_match(file)) && !exclude.iter().any(|glob| glob.is_match(file)) {
-            sources.push(Source {
-                file: file.clone(),
-                text: cx.read_source(file).map_err(|error| {
-                    failure::failing(
-                        "A GraphQL file can't be read: leave it out with inputs.exclude, or make it a regular text file",
-                        Some(file),
-                        error,
-                    )
-                })?,
-            });
-        }
+    for file in selected.into_iter().filter(|file| !excluded.contains(file)) {
+        let text = cx.read_source(&file).map_err(|error| {
+            failure::failing(
+                "A GraphQL file can't be read: leave it out with inputs.exclude, or make it a regular text file",
+                Some(&file),
+                error,
+            )
+        })?;
+        sources.push(Source { file, text });
     }
     Ok(sources)
 }

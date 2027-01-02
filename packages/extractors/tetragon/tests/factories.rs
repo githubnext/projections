@@ -190,3 +190,38 @@ fn workloads_rejects_the_globs_and_namespace_the_inputs_reject_before_it_reads_a
     let expected = input_error(json!({"namespace": "", "workloadPaths": [""]}));
     assert_eq!(run(json!([""]), Some("")), expected);
 }
+
+#[test]
+fn a_policy_glob_beside_the_project_reads_what_it_finds() {
+    let root = tempfile::tempdir().unwrap();
+    for (file, text) in [
+        ("packages/app/README.md", "app"),
+        ("packages/shared/policy.yaml", "kind: TracingPolicy\n"),
+    ] {
+        fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+        fs::write(root.path().join(file), text).unwrap();
+    }
+    let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {"paths": ["../shared/*.yaml"]}});
+    let mut request = testing::request(root.path(), definition, true);
+    request["repository"]["mode"] = json!("materialized");
+    request["repository"]["project"] = json!("packages/app");
+    let cx = projections_extractor_sdk::Context::new("tetragon-policies", request).unwrap();
+    let files = cx.files().unwrap().to_vec();
+    let (read, present) = sources(cx.root(), &files, &selected(None, None, Some(&["../shared/*.yaml"])), &cx).unwrap();
+    // Present, and read: never a policy set found but left unread.
+    assert!(present);
+    assert_eq!(
+        read.iter().map(|source| source.label.as_str()).collect::<Vec<_>>(),
+        ["../shared/policy.yaml"]
+    );
+    // An exclusion is resolved as the inclusion is: the same glob, however it climbs, leaves out what it selects.
+    let glob = "../../packages/shared/*.yaml";
+    let selection = Sources::Selected {
+        helm: None,
+        kustomize: None,
+        paths: Some(vec![glob.to_owned()]),
+        exclude: vec![glob.to_owned()],
+    };
+    let (read, _) = sources(cx.root(), &files, &selection, &cx).unwrap();
+    assert!(read.is_empty());
+}

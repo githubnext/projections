@@ -440,3 +440,71 @@ fn presence_is_left_unreported_without_anchors_and_as_written_when_the_extractor
     reported["presence"] = json!("present");
     assert_eq!(cx.finish(reported).unwrap()["presence"], "present");
 }
+
+/// A revision on disk holding `files` (each with its own path as its text), materialized, examined from `project`.
+#[cfg(unix)]
+fn materialized_project(files: &[&str], project: &str) -> (tempfile::TempDir, Context) {
+    let root = tempfile::tempdir().unwrap();
+    for file in files {
+        fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+        fs::write(root.path().join(file), file).unwrap();
+    }
+    let cx = Context::new(
+        "t",
+        request(json!({"mode": "materialized", "root": root.path(), "project": project})),
+    )
+    .unwrap();
+    (root, cx)
+}
+
+// Unix only: Windows forbids `*` in a file name, and the project's own name holds one here.
+#[cfg(unix)]
+#[test]
+fn a_glob_anchor_that_leaves_the_project_matches_the_revisions_files_beside_it() {
+    let (_root, cx) = materialized_project(&["team*/app/a.txt", "team*/shared/b.txt"], "team*/app");
+    let files = cx.files().unwrap().to_vec();
+    assert_eq!(files, ["a.txt"]);
+    // What they match, as the extractor reads it.
+    let beside = cx.glob_files("../shared/*.txt", &files).unwrap();
+    assert_eq!(beside, ["../shared/b.txt"]);
+    assert_eq!(cx.glob_files("../app/*.txt", &files).unwrap(), ["a.txt"]);
+    assert_eq!(cx.glob_files("*.txt", &files).unwrap(), ["a.txt"]);
+    assert!(cx.glob_files("../shared/*.json", &files).unwrap().is_empty());
+    assert_eq!(cx.read_source("../shared/b.txt").unwrap(), "team*/shared/b.txt");
+    // The subject is anchored with what is selected; `files` are matched as given, so the project's alone hold none.
+    assert!(cx.subject_matches("../shared/*.txt", &beside).unwrap());
+    assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
+    assert!(cx.subject_matches("../app/*.txt", &files).unwrap());
+    assert!(cx.subject_matches_any(&["../missing/*.txt", "../shared/*.txt"], &beside).unwrap());
+    // One that stays in the project matches only its files, whatever else the extractor lists.
+    assert!(!cx.subject_matches("**/*.txt", &beside).unwrap());
+    // The project's own path is taken as it is: `team*` is that folder, not a glob matching `teamX`.
+    let (_root, cx) = materialized_project(&["team*/app/a.txt", "teamX/shared/b.txt"], "team*/app");
+    let files = cx.files().unwrap().to_vec();
+    assert!(cx.glob_files("../shared/*.txt", &files).unwrap().is_empty());
+    // Nor may one climb above the repository.
+    assert!(cx.subject_matches("../../../*.txt", &files).is_err());
+}
+
+// A sibling is found only when the scope holds it; the scope is never widened to find one.
+#[cfg(unix)]
+#[test]
+fn a_glob_anchor_beside_the_project_finds_only_what_the_scope_holds() {
+    let root = tempfile::tempdir().unwrap();
+    for file in ["packages/app/a.txt", "packages/shared/b.txt"] {
+        fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
+        fs::write(root.path().join(file), file).unwrap();
+    }
+    let scoped = |scope: Value| {
+        Context::new(
+            "t",
+            request(json!({"mode": "materialized", "root": root.path(), "project": "packages/app", "scope": scope})),
+        )
+        .unwrap()
+    };
+    let cx = scoped(json!(["packages/app"]));
+    let files = cx.files().unwrap().to_vec();
+    assert!(cx.glob_files("../shared/*.txt", &files).unwrap().is_empty());
+    let cx = scoped(json!(["packages/app", "packages/shared"]));
+    assert_eq!(cx.glob_files("../shared/*.txt", &files).unwrap(), ["../shared/b.txt"]);
+}

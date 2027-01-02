@@ -126,7 +126,8 @@ fn extract(cx: &Context, case: &Value) -> Result<Value> {
         let argument = check[1].as_str().unwrap_or_default();
         checked.push(match check[0].as_str().unwrap_or_default() {
             "subjectExists" => Value::Bool(cx.subject_exists(argument)?),
-            "subjectMatches" => Value::Bool(cx.subject_matches(argument, cx.files()?)?),
+            // The files the extractor lists for it: the project's, and those beside it a glob anchor there finds.
+            "subjectMatches" => Value::Bool(cx.subject_matches(argument, &cx.glob_files(argument, cx.files()?)?)?),
             "readText" => Value::String(cx.read_source(argument)?),
             "readDeclared" => Value::String(cx.read_source(&cx.declared_path(argument)?)?),
             other => bail!("no check {other}"),

@@ -374,9 +374,12 @@ without it, as is the directory a glob ending in `/**`, `/*` or `/**/*` names
 before that ending (`notes/**` holds `notes`, not `notesx`). An anchor exists
 when the revision's listing (`repository.files` and `repository.buildOutputs`)
 holds it, not because a prepare step left it on disk; a wildcard glob is matched
-within the scope's listing. Check auxiliary inputs, which leave the subject in
-place, with Rust's `input_exists`: they never affect `presence`. With no anchor
-checked, `presence` is unreported unless set: hosts read it as unknown.
+within the scope's listing, beside the project too when its `..` steps leave it
+(`../shared/*.txt` from `packages/app` matches `packages/shared/b.txt`; the
+project's own path is taken as it is, never as a glob). Check auxiliary inputs,
+which leave the subject in place, with Rust's `input_exists`: they never affect
+`presence`. With no anchor checked, `presence` is unreported unless set: hosts
+read it as unknown.
 
 ## SDK consistency
 

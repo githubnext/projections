@@ -72,7 +72,9 @@ pub fn matching(cx: &Context, files: &[String], patterns: &[String], label: &str
     let mut present = vec![];
     for pattern in patterns {
         let matches = if subject {
-            cx.subject_matches(pattern, files)?
+            // Anchored with the files it selects, beside the project too ([`Context::glob_files`]).
+            cx.glob_files(pattern, files)
+                .and_then(|found| cx.subject_matches(pattern, &found))?
         } else {
             let glob = projections_extractor_sdk::glob(pattern).map_err(|error| invalid(label, &error))?;
             files.iter().any(|file| glob.is_match(file))
@@ -137,28 +139,43 @@ pub fn sources(root: &Path, files: &[String], selection: &Sources, cx: &Context)
         return Ok((sources, rendered));
     }
     let explicit = explicit.as_ref();
-    let (include, globbed) = match explicit {
-        Some(paths) => (
-            globs(Some(paths), "inputs.paths").map_err(|error| invalid("inputs.paths", &error))?,
-            true,
-        ),
+    let (include, globbed): (Vec<String>, bool) = match explicit {
+        Some(paths) => {
+            // Checked as declared globs, though each is selected by what it matches below.
+            globs(Some(paths), "inputs.paths").map_err(|error| invalid("inputs.paths", &error))?;
+            (
+                paths
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|path| path.as_str().map(str::to_owned))
+                    .collect(),
+                true,
+            )
+        }
         None => (
-            globs(Some(&json!(DEFAULT_PATHS)), "paths")?,
+            DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect(),
             cx.subject_matches_any(DEFAULT_PATHS, files)?,
         ),
     };
-    let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| invalid("inputs.exclude", &error))?;
-    let mut matched: Vec<&String> = files
-        .iter()
-        .filter(|file| include.iter().any(|glob| glob.is_match(file)))
-        .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
-        .collect();
-    matched.sort();
+    globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| invalid("inputs.exclude", &error))?;
+    // Excluded as they are selected, by the files each glob matches as resolved ([`Context::glob_files`]).
+    let mut excluded = std::collections::BTreeSet::new();
+    for pattern in exclude {
+        excluded.extend(cx.glob_files(pattern, files).map_err(|error| invalid("inputs.exclude", &error))?);
+    }
+    // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
+    // holds them, so a policy set found present is one read.
+    let mut matched = std::collections::BTreeSet::new();
+    for pattern in &include {
+        matched.extend(cx.glob_files(pattern, files).map_err(|error| invalid("inputs.paths", &error))?);
+    }
+    matched.retain(|file| !excluded.contains(file));
     for file in matched {
-        let text = read_source(root, file).map_err(|error| {
+        let text = cx.read_source(&file).map_err(|error| {
             failing(
                 "A policy file can't be read: check that it's a text file, or leave it out with inputs.exclude",
-                Some(file),
+                Some(&file),
                 error,
             )
         })?;

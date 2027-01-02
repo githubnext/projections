@@ -160,9 +160,10 @@ canonical text.
 - **Who writes it.** Each extractor SDK's output writer converts the numbers an
   extractor holds as it writes the extraction, so extractors never build the
   form themselves. A writer keeps what it's given: an integer already read into
-  a double has lost its digits, so exactness needs exact readers too. The Rust,
-  TypeScript, Python, Go, .NET, Java, Elixir, PHP and Swift SDKs' writers do.
-  Without such a writer, an extractor writes the form itself.
+  a double has lost its digits, so exactness needs exact readers too. Every
+  extractor SDK's writer does: the Rust, TypeScript, Python, Go, .NET, Java,
+  Elixir, PHP, Ruby and Swift SDKs'. An extractor written without an SDK writes
+  the form itself.
 - **Comparison.** Because the text is canonical, the Engine's structural
   comparison is exact: two exact numbers are equal exactly when their numbers
   and numeric types are, and a value that crosses the range between revisions is
@@ -205,12 +206,9 @@ and a real `{"~exactNumber": 5}` is written `{"~~exactNumber": 5}`. Readers that
 interpret reserved forms strip exactly one `~`. Escaping is reversible, touches
 only objects of exactly that shape, and never fails.
 
-- Each extractor SDK's output writer that writes exact numbers (the Rust,
-  TypeScript, Python, Go, .NET, Java, Elixir, PHP and Swift SDKs') escapes as it
-  writes, before it writes its own reserved forms, so no extractor or builder
-  escapes for itself.
-- Each extractor SDK's request reader (the Rust, TypeScript, Python, Go, .NET,
-  Java, Elixir, PHP and Swift SDKs') reads back what a writer wrote in a
+- Each extractor SDK's output writer escapes as it writes, before it writes its
+  own reserved forms, so no extractor or builder escapes for itself.
+- Each extractor SDK's request reader reads back what a writer wrote in a
   generated value the generation store replays: each exact number becomes the
   language's exact number type and each escaped key loses one `~`. So writing a
   replayed value again gives what a writer stored (a writer never tags a number
@@ -218,6 +216,12 @@ only objects of exactly that shape, and never fails.
   written again, as `12`). A single-key `exactNumber` object whose text isn't
   canonical (`"n/a"`, `"007"`, `"1E+20"`) holds no exact number: it's read as an
   ordinary object, which writing again escapes.
+- Each extractor SDK's public reader for a written extraction reads its items'
+  `data` and its `metadata` back the same way, so an extractor that replays an
+  extraction writes it again as its writer wrote it: Rust's
+  `numbers::read_written`, and `readWritten` elsewhere, in each SDK's idiom
+  (`read_written` in Python, Ruby and Elixir, `ReadWritten` in Go and .NET),
+  leaving out the runner's `correspondence`. Java's is still to come.
 - `data` and `metadata` themselves are never forms or escaped; the values inside
   them are, however deep.
 - The Engine reads paths literally: a volatile `path`, a tolerance's `spread` or

@@ -21,18 +21,18 @@ defmodule Projections.Elixir.PathsTest do
     assert Paths.normalize("lib/\0x") == {:error, :outside_project}
   end
 
-  test "on Windows, `\\` separates segments and a drive leaves the project" do
-    assert Paths.normalize("lib\\x\\y.ex", true) == {:ok, "lib/x/y.ex"}
-    assert Paths.normalize(".\\lib\\..\\web", true) == {:ok, "web"}
-    assert Paths.normalize("..\\x", true) == {:error, :outside_project}
-    assert Paths.normalize("C:\\x", true) == {:error, :outside_project}
-    assert Paths.normalize("\\lib", true) == {:error, :outside_project}
-    assert Paths.normalize("/lib", true) == {:error, :outside_project}
+  test "a `\\` is refused on every system" do
+    for windows <- [true, false], path <- ["lib\\x\\y.ex", "..\\x", "C:\\x", "\\lib"] do
+      assert Paths.normalize(path, windows) == {:error, :backslash}
+    end
+
+    assert Paths.backslash_refused("lib\\x") ==
+             "Use / to separate the folders of a declared path, not \\: lib\\x"
   end
 
-  test "elsewhere, `\\` and `:` are characters of a name" do
-    assert Paths.normalize("lib\\x\\y.ex", false) == {:ok, "lib\\x\\y.ex"}
-    assert Paths.normalize("..\\x", false) == {:ok, "..\\x"}
-    assert Paths.normalize("C:\\x", false) == {:ok, "C:\\x"}
+  test "on Windows a drive leaves the project; elsewhere `:` is a character of a name" do
+    assert Paths.normalize("C:x", true) == {:error, :outside_project}
+    assert Paths.normalize("/lib", true) == {:error, :outside_project}
+    assert Paths.normalize("C:x", false) == {:ok, "C:x"}
   end
 end

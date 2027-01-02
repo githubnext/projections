@@ -20,8 +20,7 @@ defmodule Projections.Conformance.Driver do
     "result" => :result,
     "tokens" => :tokens,
     "composition" => :composition,
-    "preservation" => :preservation,
-    "well-formed" => :well_formed
+    "preservation" => :preservation
   }
 
   defmodule Raised do
@@ -79,9 +78,17 @@ defmodule Projections.Conformance.Driver do
         checked =
           for [name, argument] <- Map.get(test_case, "checks", []) do
             case name do
-              "subjectExists" -> Request.subject_exists?(request, argument)
-              "subjectMatches" -> Request.subject_matches?(request, argument)
-              "readText" -> Request.read_text!(request, argument)
+              "subjectExists" ->
+                Request.subject_exists?(request, argument)
+
+              "subjectMatches" ->
+                Request.subject_matches?(request, argument)
+
+              "readText" ->
+                Request.read_text!(request, argument)
+
+              "readDeclared" ->
+                Request.read_text!(request, Request.declared_path(request, argument))
             end
           end
 
@@ -91,17 +98,24 @@ defmodule Projections.Conformance.Driver do
           Map.has_key?(test_case, "fail") ->
             apply(Extractor, :fail, test_case["fail"])
 
+          Map.has_key?(test_case, "readWritten") ->
+            written(request, Extractor.read_written(test_case["readWritten"]))
+
           Map.has_key?(test_case, "result") ->
-            {:ok, out} = StringIO.open("")
-            result = native(request, test_case["result"])
-            Request.write(request, Request.finish(request, result), out)
-            {:ok, {_, written}} = StringIO.close(out)
-            JSON.decode!(written)
+            written(request, native(request, test_case["result"]))
 
           true ->
             checked
         end
     end
+  end
+
+  # `extraction` finished and written as an Elixir extractor writes it, read back as JSON.
+  defp written(request, extraction) do
+    {:ok, out} = StringIO.open("")
+    Request.write(request, Request.finish(request, extraction), out)
+    {:ok, {_, written}} = StringIO.close(out)
+    JSON.decode!(written)
   end
 
   # A case's result with each `{"native": [type, text]}` in its free-form data the number an Elixir extractor holds (an
@@ -411,13 +425,6 @@ defmodule Projections.Conformance.Driver do
 
     composed = Projections.Testing.Preservation.compose(fn -> test_case["builtIn"] end, extend)
     %{"added" => composed.added}
-  end
-
-  # A well-formed case: the harness over one extraction, as the built-in's and the extension's alike.
-  def well_formed(test_case) do
-    extraction = fn -> test_case["extraction"] end
-    Projections.Testing.Preservation.compose(extraction, extraction)
-    %{"wellFormed" => true}
   end
 
   # An extractor run as Projections.Extractor.run/2 runs one, on the request `text`: what it wrote to stdout, decoded,

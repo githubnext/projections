@@ -50,12 +50,20 @@ internal static class ProtocolFamily
             return request.FailureReport(Extractor.Fail(fail[0]!.GetValue<string>(), first));
         }
 
-        if (testCase["result"] is not JsonObject result)
+        Extraction extraction;
+        if (testCase["readWritten"] is JsonObject written)
+        {
+            extraction = request.Finish(Extractor.ReadWritten(written));
+        }
+        else if (testCase["result"] is JsonObject result)
+        {
+            extraction = request.Finish(Native(request, FromCase(result)));
+        }
+        else
         {
             return checkedAnchors;
         }
 
-        var extraction = request.Finish(Native(request, FromCase(result)));
         using var output = new MemoryStream();
         request.Write(extraction, output);
         return JsonNode.Parse(output.ToArray());

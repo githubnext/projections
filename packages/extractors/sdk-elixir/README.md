@@ -123,7 +123,8 @@ tar -xOf githubnext_projections-VERSION.tar contents.tar.gz | tar -xz -C deps-lo
   like one with `~`, so an extractor never builds the form.
   `Projections.Generations` reads a replayed value's exact numbers back as
   numbers (a `Projections.ExactNumbers.Held` for a double's text no float holds,
-  such as `1e+400`).
+  such as `1e+400`), as `Projections.Extractor.read_written/1` does a written
+  extraction's.
 - `Projections.Schema`: the protocol's records (`Extraction`, `Entity`,
   `Relationship`, `Evidence`, the request's `Request` …), structs whose fields
   are the protocol's in snake_case. `from_json/1` reads one leniently, keeping

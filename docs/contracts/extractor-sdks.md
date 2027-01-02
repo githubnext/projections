@@ -54,7 +54,7 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | Run a tool, with a purpose | `Request.run()` | `Request.run()` | `Context::tool`, `ToolCommand` | `Request.Run` | `Request.Run()` | `Request.run()`, `ToolCommand` | `Request.run()`, `ToolCommand` | `Request.run()` | `Request::run()` | `Request#run` |
 | A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` | `Request.subjectExists()` | `Request.subjectExists()` | `Request.subject_exists?()` | `Request::subjectExists()` | `Request#subject_exists?` |
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` | `Request.subjectMatches()` | `Request.subjectMatches()` | `Request.subject_matches?()` | `Request::subjectMatches()` | `Request#subject_matches?` |
-| A path the definition declares | — not yet (#1787) | — not yet (#1787) | `Context::declared_path` | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) |
+| A path the definition declares | — not yet (#1787) | — not yet (#1787) | `Context::declared_path` | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | — not yet (#1787) | `Request.declared_path()` | — not yet (#1787) | — not yet (#1787) |
 | Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` | `Request#finish` |
 | The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` | `Request#finish`, `Projections.normalize` |
 | Write it, once | `result()` | `result()` | `run` | `Result`, `Write` | `Request.Write()` | `Request.write()` | `Extractor.run()` | `Request.write()` | `Request::write()` | `Request#write` |
@@ -118,7 +118,7 @@ lists both):
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
 | `pipeline` | `composition` |
-| `extension-harness` | `preservation`, `well-formed` |
+| `extension-harness` | `preservation` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->
@@ -143,16 +143,6 @@ lists both):
   value it uses.
 - **`tokens`**: the token estimator's cases
   ([`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json)).
-- **`well-formed`**: an extraction the extension conformance harness reads,
-  checked for the structure every harness promises: closed fields, numbers
-  within the safe integers outside `data` and `metadata`, nesting within 50
-  levels, `missingInputs` (at most 256, then each in input order, then no two
-  the same), and `volatile` and `presentation` as arrays of objects. A case
-  expects it well formed, or the shared message for the first problem, which is
-  the one the Engine finds first. The cases are generated from the Engine's
-  reading (`packages/extractors/sdk/tests/well_formed.rs`), so they can't drift
-  from it. Schema names, vocabularies and what declarations mean are the
-  Engine's to check, so no case is about them.
 
 Each SDK declares itself in `.sdks/<language>.yaml`: its packages, its
 conformance driver, and the tiers it implements. `core` is always required, and

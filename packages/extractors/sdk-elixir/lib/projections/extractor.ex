@@ -245,4 +245,18 @@ defmodule Projections.Extractor do
   """
   @spec normalize(term()) :: map()
   def normalize(extraction), do: Projections.Normalization.normalize(extraction)
+
+  @doc """
+  The extraction `written` holds, which `Projections.Request.write/3` or another SDK's writer wrote, as
+  its extractor held it: in its items' `data` and its `metadata`, each exact number is the number it
+  is (an integer, a float, or a `Projections.ExactNumbers.Held` when no float writes its text), and
+  each object escaped with `~` loses one. An extractor that replays an extraction reads it with
+  this, so that it writes it again as it was. `written` is the extraction's JSON as
+  `Projections.JSON.decode!/1` reads it: of a saved document, its `extraction`; of an extractor's
+  output, all but its `warnings`. Its `correspondence`, which the runner writes and extractors
+  don't, is left out.
+  """
+  @spec read_written(map()) :: map()
+  def read_written(written) when is_map(written) and not is_struct(written),
+    do: written |> Map.delete("correspondence") |> Projections.ExactNumbers.read()
 end

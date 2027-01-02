@@ -81,11 +81,13 @@ which name the stage, the guarantee and the stage that gives it. A guarantee may
 carry a check over the context, in the extractor's language, where it's cheap
 and meaningful: once a stage that gives it has run, the check runs, and the
 stage fails (`guaranteeBroken`) when it finds the promise doesn't hold, as when
-a wrapper skips the stage it wraps. Without a check, the stage's declaration is
-what the pipeline relies on. A stage that declares none is checked for none.
-Rust's `pipeline::Guarantee` (`Guarantee::new(extractor, name)`, `.checked(…)`,
-`Stage::gives` and `Stage::needs`) implements it, and the conformance suite's
-`guarantees` family holds each SDK that declares the tier to it.
+a wrapper skips the stage it wraps: a replacement that gives a guarantee without
+a check of its own keeps the replaced stage's. Without a check, the stage's
+declaration is what the pipeline relies on. A stage that declares none is
+checked for none. Rust's `pipeline::Guarantee`
+(`Guarantee::new(extractor, name)`, `.checked(…)`, `Stage::gives` and
+`Stage::needs`) implements it, and the conformance suite's `guarantees` family
+holds each SDK that declares the tier to it.
 
 An **entry** is a named starting point and the steps it runs. A stage adds it
 before the stage that reaches it; a late addition is an error. A **graph**

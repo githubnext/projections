@@ -349,13 +349,23 @@ impl<S: State> Pipeline<S> {
     }
 
     /// These stages with the one named `name` replaced by `with`. Without one, or when `with` doesn't give each
-    /// guarantee the stage it replaces gave, the composition fails when it runs.
+    /// guarantee the stage it replaces gave, the composition fails when it runs. A guarantee `with` gives without a
+    /// check keeps the replaced stage's.
     pub fn replace(self, name: &str, with: Stage<S>) -> Self {
         let mut this = self.unique();
         let Some(at) = this.index(name) else {
             return this.missing("in place of", name);
         };
         let replaced = std::mem::replace(&mut this.0[at], with);
+        // A guarantee the replacement gives without a check keeps the check of the stage it replaces, so a wrapper
+        // that skips the stage it wraps is still found out.
+        for given in this.0[at].gives.iter_mut().filter(|given| given.check.is_none()) {
+            given.check = replaced
+                .gives
+                .iter()
+                .find(|old| old.value == given.value)
+                .and_then(|old| old.check.clone());
+        }
         let dropped = replaced.gives.iter().find(|given| !this.0[at].gives_value(&given.value));
         if let Some(dropped) = dropped {
             let failure = say(

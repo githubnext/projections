@@ -8,14 +8,14 @@ use serde_json::Value;
 type Stage = pipeline::Stage<Plain<Vec<String>>>;
 type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
 
-/// A guarantee of a composition case's state: the one whose value is `value`, checked when the case's `checks` name
+/// The guarantee whose value is `value`, as the stage `spec` gives or needs it: checked when the stage's `checks` name
 /// the stage whose having run makes it hold.
-fn guarantee(case: &Value, value: &str) -> Result<pipeline::Guarantee<Plain<Vec<String>>>> {
+fn guarantee(spec: &Value, value: &str) -> Result<pipeline::Guarantee<Plain<Vec<String>>>> {
     let (extractor, name) = value
         .split_once("/guarantee/")
         .with_context(|| format!("{value} isn't a guarantee's value"))?;
     let guarantee = pipeline::Guarantee::try_new(extractor, name)?;
-    Ok(match case["checks"][value].as_str() {
+    Ok(match spec["checks"][value].as_str() {
         Some(stage) => {
             let stage = stage.to_owned();
             guarantee.checked(move |ran: &Vec<String>| ran.contains(&stage))
@@ -41,10 +41,10 @@ pub fn answer(case: &Value) -> Result<Value> {
             Ok(())
         });
         for value in spec["gives"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-            stage = stage.gives(&guarantee(case, value)?);
+            stage = stage.gives(&guarantee(spec, value)?);
         }
         for value in spec["needs"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-            stage = stage.needs(&guarantee(case, value)?);
+            stage = stage.needs(&guarantee(spec, value)?);
         }
         Ok(stage)
     };

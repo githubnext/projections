@@ -63,7 +63,11 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'ci'), '"github"')
   assert.equal(setting(toml, 'packages'), '["projections-cli"]')
   assert.equal(setting(toml, 'source-tarball'), 'false', 'A source tarball would publish the whole repository')
+  // dist attests the CLI archives in build-local-artifacts, which is what gives that job its read-only token: with
+  // attestations off, or moved to another phase, dist drops the job's permissions block (see the generated workflow's
+  // test below).
   assert.equal(setting(toml, 'github-attestations'), 'true')
+  assert.equal(setting(toml, 'github-attestations-phase'), undefined)
   assert.equal(setting(toml, 'github-release'), '"announce"')
   // release-approval.yml drafts the release with notes read from a file; dist's create step reads them from the
   // environment, which long notes put over Linux's 128 KiB limit (v0.3.5).
@@ -121,8 +125,13 @@ test('the generated workflow pins every action and announces only after every pr
   assert.match(announce.run, /gh release upload "\$\{\{ needs\.plan\.outputs\.tag \}\}" artifacts\/\*/u)
   assert.match(announce.run, /gh release edit "\$\{\{ needs\.plan\.outputs\.tag \}\}" .*--draft=false/u)
   assert.deepEqual(release.jobs['custom-release-proof'].permissions, {contents: 'read'})
-  // dist attests the CLI archives as it builds them, so its build jobs' token is read-only.
+  // build-local-artifacts runs cargo, build scripts and npm builds with GH_TOKEN set, so its token must stay read-only.
+  // dist writes this block only because the job attests the archives (github-attestations in dist-workspace.toml);
+  // without it the job inherits the top-level contents: write, and dist ignores [dist.github-custom-job-permissions]
+  // for its own jobs. The other jobs dist owns inherit the top-level permissions, which mustn't widen.
   assert.deepEqual(release.jobs['build-local-artifacts'].permissions, {attestations: 'write', contents: 'read', 'id-token': 'write'})
+  assert.deepEqual(release.permissions, {contents: 'write'})
+  for (const job of ['plan', 'build-global-artifacts', 'host', 'announce']) assert.equal(release.jobs[job].permissions, undefined, job)
   // The JSON Schemas and the npm and NuGet packages are published only once the release is announced. The npm and NuGet
   // jobs dispatch publish-npm.yml and publish-nuget.yml at the release's tag, so each registry's trusted publishing sees
   // that workflow rather than release.yml, and the schemas site dispatches schemas-pages.yml on the default branch, the

@@ -29,7 +29,6 @@ function api(args, {missingOk = false} = {}) {
   throw new Error(`gh api ${args.join(' ')}: ${result.stderr.trim()}`)
 }
 
-
 /**
  * The HTTP status GitHub answers `gh api` with `args` (without --jq, which would filter the status line out): the
  * status line `--include` prints first (`HTTP/2.0 404 Not Found`), never gh's own words about it (decision 0234).

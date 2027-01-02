@@ -7,6 +7,41 @@ defmodule Projections.RevisionFiles do
   alias Projections.Words
 
   @doc false
+  # The revision's own files, repository-relative, with the build outputs the definition declares: what
+  # Projections.Request.files/1 lists, before it narrows them to the project and the scope. Listed from the repository's
+  # root, so a revision from before a nested project existed has no files in it.
+  @spec of(Projections.Request.t()) :: [String.t()]
+  def of(request) do
+    repository = Projections.Request.repository(request)
+    outputs = repository["buildOutputs"]
+    listing = get_in(repository, ["files", "file"])
+
+    names =
+      if repository["mode"] == "git-objects" and not (is_binary(listing) and listing != ""),
+        do: Projections.GitObjects.files(Projections.GitObjects.of(request)),
+        else: names(repository)
+
+    names ++ if(is_list(outputs), do: outputs, else: [])
+  end
+
+  @doc false
+  # Those of `names` within the declared scope `scope` (`repository.scope`, nil when none is declared): each is a path
+  # of it, or under one.
+  @spec in_scope([String.t()], [String.t()] | nil) :: [String.t()]
+  def in_scope(names, scope) when is_list(scope) do
+    scope = MapSet.new(scope)
+
+    Enum.filter(names, fn path ->
+      MapSet.member?(scope, path) or
+        Enum.any?(:binary.matches(path, "/"), fn {index, _} ->
+          MapSet.member?(scope, binary_part(path, 0, index))
+        end)
+    end)
+  end
+
+  def in_scope(names, _scope), do: names
+
+  @doc false
   @spec names(map()) :: [String.t()]
   def names(repository) do
     listing = get_in(repository, ["files", "file"])

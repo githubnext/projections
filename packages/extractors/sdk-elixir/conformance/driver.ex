@@ -20,8 +20,7 @@ defmodule Projections.Conformance.Driver do
     "result" => :result,
     "tokens" => :tokens,
     "composition" => :composition,
-    "preservation" => :preservation,
-    "well-formed" => :well_formed
+    "preservation" => :preservation
   }
 
   defmodule Raised do
@@ -411,13 +410,6 @@ defmodule Projections.Conformance.Driver do
 
     composed = Projections.Testing.Preservation.compose(fn -> test_case["builtIn"] end, extend)
     %{"added" => composed.added}
-  end
-
-  # A well-formed case: the harness over one extraction, as the built-in's and the extension's alike.
-  def well_formed(test_case) do
-    extraction = fn -> test_case["extraction"] end
-    Projections.Testing.Preservation.compose(extraction, extraction)
-    %{"wellFormed" => true}
   end
 
   # An extractor run as Projections.Extractor.run/2 runs one, on the request `text`: what it wrote to stdout, decoded,

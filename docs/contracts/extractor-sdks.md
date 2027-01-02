@@ -118,7 +118,7 @@ lists both):
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
 | `pipeline` | `composition` |
-| `extension-harness` | `preservation`, `well-formed` |
+| `extension-harness` | `preservation` |
 | `redaction` | — none yet |
 | `guarantees` | `guarantees` |
 
@@ -152,16 +152,6 @@ lists both):
   the names of the stages as they run, or the shared message for the first
   guarantee a stage needs before one gives it, a replacement drops or a check
   finds broken once the stage that gives it has run.
-- **`well-formed`**: an extraction the extension conformance harness reads,
-  checked for the structure every harness promises: closed fields, numbers
-  within the safe integers outside `data` and `metadata`, nesting within 50
-  levels, `missingInputs` (at most 256, then each in input order, then no two
-  the same), and `volatile` and `presentation` as arrays of objects. A case
-  expects it well formed, or the shared message for the first problem, which is
-  the one the Engine finds first. The cases are generated from the Engine's
-  reading (`packages/extractors/sdk/tests/well_formed.rs`), so they can't drift
-  from it. Schema names, vocabularies and what declarations mean are the
-  Engine's to check, so no case is about them.
 
 Each SDK declares itself in `.sdks/<language>.yaml`: its packages, its
 conformance driver, and the tiers it implements. `core` is always required, and

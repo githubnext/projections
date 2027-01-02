@@ -41,6 +41,14 @@ fn the_stage_and_helpers_reject_what_the_inputs_reject_before_reading_anything()
         ),
         (restoring(Some(&[]), "dotnet"), json!({"projects": []})),
         (restoring(Some(&[" "]), "dotnet"), json!({"projects": [" "]})),
+        (
+            restoring(Some(&["src\\App.csproj"]), "dotnet"),
+            json!({"projects": ["src\\App.csproj"]}),
+        ),
+        (
+            Assets::Import(list(&["obj\\project.assets.json"])),
+            json!({"assetsPaths": ["obj\\project.assets.json"]}),
+        ),
         // A revision without projects, which a restore returns early for, checks dotnet first.
         (restoring(None, ""), json!({"dotnet": ""})),
     ] {
@@ -51,6 +59,11 @@ fn the_stage_and_helpers_reject_what_the_inputs_reject_before_reading_anything()
             "{inputs}"
         );
     }
+    let input = format!("{:#}", options(&json!({"inputs": {"projects": ["src\\App.csproj"]}})).unwrap_err());
+    assert!(
+        input.contains("Use / to separate the folders of a declared path, not \\: src\\App.csproj"),
+        "{input}"
+    );
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {}});
     let cx = testing::trusted(empty.path(), definition.clone()).with_files(vec![]);
     let input = format!("{:#}", options(&json!({"inputs": {"assetsPaths": []}})).unwrap_err());

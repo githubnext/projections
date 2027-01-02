@@ -121,6 +121,7 @@ fn holds_entry(entries: &serde_json::Map<String, Value>) -> bool {
 /// subject, and as a missing input when it matches none. It is normalized as a path is (`./src/./*.ts` is `src/*.ts`, and `..` reaches a sibling
 /// project), as the extractor resolves it.
 fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
+    projections_extractor_sdk::declared_glob(pattern, "inputs.entrypoints")?;
     let normalized = cx.repository_path(pattern)?;
     // The directory it names before its first `*` must be in a declared scope, or hold some of it: a pattern that can
     // reach nothing the extractor may examine is an error, as a path outside it is, not absence.

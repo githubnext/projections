@@ -230,3 +230,21 @@ fn an_absent_revision_needs_no_python() {
         assert_eq!(extraction["presence"], "absent", "{fixture}");
     }
 }
+
+/// An app glob the definition declares with a `\` is refused, on every system, rather than selecting no app.
+#[test]
+fn an_app_glob_with_a_backslash_is_refused() {
+    let root = fixtures().join("bookshop").canonicalize().unwrap();
+    for inputs in [json!({"apps": "shop\\*"}), json!({"exclude": ["shop\\*"]})] {
+        let definition = json!({"id": "database", "extractor": ID, "inputs": inputs});
+        let cx = Context::new(ID, testing::request(&root, definition, false))
+            .unwrap()
+            .with_environment(BTreeMap::from([("PATH".to_owned(), String::new())]))
+            .with_files(repository_files(&root).unwrap());
+        let failure = testing::extract(&cx, collect).unwrap_err();
+        assert!(
+            format!("{failure:#}").contains("Use / to separate the folders of a declared path, not \\: shop\\*"),
+            "{inputs}: {failure:#}"
+        );
+    }
+}

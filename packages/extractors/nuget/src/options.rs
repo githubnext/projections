@@ -5,7 +5,7 @@
 use crate::failure::failing;
 use anyhow::{Result, anyhow};
 use projections_extractor_dotnet_support::invalid_dotnet;
-use projections_extractor_sdk::{Context, input, strings, text};
+use projections_extractor_sdk::{Context, declared, input, strings, text};
 use serde_json::{Value, json};
 
 /// The `dotnet` a definition without `inputs.dotnet` restores with.
@@ -106,10 +106,12 @@ pub fn options(definition: &Value) -> Result<Options> {
     })
 }
 
-/// That `paths` are what `inputs.assetsPaths` must be: at least one assets file, each a nonempty string without NULs.
+/// That `paths` are what `inputs.assetsPaths` must be: at least one assets file, each a nonempty string without NULs,
+/// with `/` as its only separator.
 pub(crate) fn check_assets_paths(paths: &[String]) -> Result<()> {
     for path in paths {
         text(&json!(path), "inputs.assetsPaths").map_err(|error| failing(ASSETS_PATHS, None, error))?;
+        declared(path).map_err(|error| failing(ASSETS_PATHS, None, error))?;
         if rooted(path) {
             return Err(failing(
                 ASSETS_PATHS,
@@ -129,10 +131,11 @@ pub(crate) fn check_assets_paths(paths: &[String]) -> Result<()> {
 }
 
 /// That `projects` are what `inputs.projects` must be: at least one project file, each a nonempty string without NULs,
-/// relative to the project.
+/// relative to the project, with `/` as its only separator.
 pub(crate) fn check_projects(projects: &[String]) -> Result<()> {
     for project in projects {
         text(&json!(project), "inputs.projects").map_err(|error| failing(PROJECTS, None, error))?;
+        declared(project).map_err(|error| failing(PROJECTS, None, error))?;
         if rooted(project) {
             return Err(failing(
                 PROJECTS,

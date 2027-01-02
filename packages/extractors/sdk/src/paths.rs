@@ -321,22 +321,30 @@ pub fn glob(pattern: &str) -> Result<Regex> {
     Ok(Regex::new(&source)?)
 }
 
+/// Fails when `pattern`, a glob of paths the definition declares as its input `label`, isn't one: one that holds a
+/// `\` is an error saying to use `/`, as it is for every declared path ([`declared`]), and one that is rooted (at `/`,
+/// or on Windows at a drive) an error saying it leaves the repository. Check each glob a built-in reads from its
+/// definition with it before compiling it ([`glob`]).
+pub fn declared_glob(pattern: &str, label: &str) -> Result<()> {
+    declared(pattern).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
+    // Rooted as a path the project holds is: at `/`, or on Windows at a drive (`C:/`, `C:`).
+    ensure!(
+        !rooted(pattern),
+        "{label}: {}",
+        crate::say::say(crate::contract::messages::PATH_OUTSIDE_REPOSITORY, &[("path", pattern)])
+    );
+    Ok(())
+}
+
 /// The globs `value`, a list of strings the definition declares as its input `label` (paths to read or leave out),
-/// each compiled by [`glob`]; none when it is absent. One that holds a `\` is an error saying to use `/`, as it is
-/// for every declared path ([`declared`]).
+/// each checked ([`declared_glob`]) and compiled by [`glob`]; none when it is absent.
 pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
     match value {
         None => Ok(vec![]),
         Some(v) => strings(v, label)?
             .iter()
             .map(|s| {
-                declared(s).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
-                // Rooted as a path the project holds is: at `/`, or on Windows at a drive (`C:/`, `C:`).
-                ensure!(
-                    !rooted(s),
-                    "{label}: {}",
-                    crate::say::say(crate::contract::messages::PATH_OUTSIDE_REPOSITORY, &[("path", s)])
-                );
+                declared_glob(s, label)?;
                 glob(s)
             })
             .collect(),

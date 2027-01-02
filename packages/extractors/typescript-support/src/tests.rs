@@ -324,6 +324,22 @@ fn a_helper_out_of_heap_says_it_ran_out_of_memory() {
     assert!(other.contains("TypeScript analysis failed"), "{other}");
 }
 
+/// An entry point pattern the definition declares with a `\` is refused, on every system, rather than matching nothing.
+#[test]
+fn an_entry_point_pattern_with_a_backslash_is_refused() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("tsconfig.json"), "{}").unwrap();
+    let entrypoints = json!({".": "src/index.ts", "./*": "src\\*.ts"});
+    let definition =
+        json!({"id": "api", "extractor": "typescript-public-api", "inputs": {"tsconfig": "tsconfig.json", "entrypoints": entrypoints}});
+    let cx = projections_extractor_sdk::testing::context(root.path(), definition);
+    let failure = present_inputs(&cx).unwrap_err();
+    assert!(
+        format!("{failure:#}").contains("Use / to separate the folders of a declared path, not \\: src\\*.ts"),
+        "{failure:#}"
+    );
+}
+
 #[test]
 fn an_entry_point_pattern_is_present_when_it_matches_a_file() {
     let root = tempfile::tempdir().unwrap();

@@ -32,11 +32,20 @@ impl Classes {
         };
         let mut read = Vec::new();
         for (name, patterns) in classes {
+            let label = format!("inputs.classes.{name}");
             let patterns = match patterns {
                 Value::String(pattern) => vec![pattern.clone()],
-                other => projections_extractor_sdk::strings(other, &format!("inputs.classes.{name}"))?,
+                other => projections_extractor_sdk::strings(other, &label)?,
             };
-            read.push((name.clone(), patterns.iter().map(|pattern| glob(pattern)).collect::<Result<_>>()?));
+            let compiled = patterns
+                .iter()
+                .map(|pattern| {
+                    // A glob of paths and skill references: a `\` in it is refused, as in a declared path.
+                    projections_extractor_sdk::declared(pattern).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
+                    glob(pattern)
+                })
+                .collect::<Result<_>>()?;
+            read.push((name.clone(), compiled));
         }
         Ok(Classes(read))
     }

@@ -160,6 +160,11 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
         return Ok(None);
     }
     let selected = |name: &str| given.get(name).map(patterns);
+    for name in ["apps", "exclude"] {
+        for pattern in selected(name).unwrap_or_default() {
+            projections_extractor_sdk::declared_glob(&pattern, &format!("inputs.{name}"))?;
+        }
+    }
     if has_migrations(cx.files()?, selected("apps").as_deref(), selected("exclude").as_deref())? {
         return Ok(None);
     }

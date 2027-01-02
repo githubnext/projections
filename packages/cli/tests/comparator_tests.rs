@@ -497,6 +497,9 @@ fn test_runs_only_the_kinds_it_names() {
         text.contains("--update writes comparator tests' snapshots, so name the comparators kind"),
         "{text}"
     );
+    // --from draws a saved extraction, which a run without a browser never reads.
+    let (_, text, ok) = test_command(root, &["renderers", "-p", "deps", "--from", "missing.json", "--no-browser"], false);
+    assert!(!ok && text.contains("cannot be used with"), "{text}");
     // A flag whose kind the run leaves out says so, rather than doing nothing.
     let (_, text, ok) = test_command(root, &["rules", "-p", "deps", "--only", "palette"], false);
     assert!(!ok);
@@ -549,6 +552,15 @@ fn in_ci_test_examines_only_the_commit_checked_out() {
             && message.ends_with("(decision 0203); the job that checks that commit out tests it"),
         "{message}"
     );
+    // HEAD runs on a copy once a tracked file differs from it, and the step says why.
+    fs::write(root.join("tools/fixtures/before.json"), "{}").unwrap();
+    let (report, text, _) = test_command(root, &["comparators", "-p", "deps", "--json"], true);
+    let details = report["projections"][0]["steps"][1]["details"].to_string();
+    assert!(
+        details.contains("HEAD: It ran on a copy") && details.contains("the checkout's tracked files differ from the commit"),
+        "{text}"
+    );
+    git(root, &["checkout", "--quiet", "--", "."]);
     // --parity of another commit is skipped the same way.
     let (report, text, _) = test_command(root, &["extractors", "-p", "deps", "--parity", "HEAD~1", "--json"], true);
     let parity = report["projections"][0]["steps"]

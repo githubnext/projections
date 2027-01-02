@@ -21,7 +21,13 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, parts
     if !parts.tests && !parts.enforce {
         return Vec::new();
     }
-    let source = match runner.rules_source("working-tree", id) {
+    // Enforcing alone never reads the tests, so a tests file that can't be read doesn't stop it.
+    let read = if parts.tests {
+        runner.rules_source("working-tree", id)
+    } else {
+        runner.rules_alone("working-tree", id)
+    };
+    let source = match read {
         Ok(Some(source)) => source,
         Ok(None) => return Vec::new(),
         Err(error) => {

@@ -61,7 +61,7 @@ pub struct Test {
     #[arg(long, value_name = "REVISION")]
     pub parity: Option<String>,
     /// Run the renderer checks on this saved extraction (a projections.extraction document, as show --output writes it) or extractor output for the one projection, instead of extracting the working tree; only with the renderers kind named. A file that is neither, or another projection's, is an input error (exit status 2)
-    #[arg(long, value_name = "FILE")]
+    #[arg(long, value_name = "FILE", conflicts_with = "no_browser")]
     pub from: Option<PathBuf>,
     /// Skip the renderer checks, which need Chrome, Chromium or Edge; a custom renderer is still built
     #[arg(long)]

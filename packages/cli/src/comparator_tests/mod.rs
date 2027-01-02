@@ -84,6 +84,8 @@ pub struct Report {
     /// With `coverage`, the `projections.rules-coverage` report of every case
     /// run, merged; `null` when no case ran the rules.
     pub coverage: Option<Value>,
+    /// In CI, why a revision case's extraction of the commit checked out ran on a copy, not in place.
+    pub notes: Vec<String>,
 }
 
 impl Report {

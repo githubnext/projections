@@ -416,6 +416,25 @@ fn check_runs_the_rule_tests_and_the_rules_and_show_all_carries_the_verification
     );
 }
 
+#[test]
+fn enforcing_alone_never_reads_the_rule_tests() {
+    let directory = repository(&[("ui", "db")]);
+    let root = directory.path();
+    fs::write(root.join(".github/projections/deps/rules.test.yaml"), [0xff, 0xfe]).unwrap();
+    let steps = |args: &[&str]| -> Vec<Value> {
+        let output = cli(root, args);
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        report["projections"][0]["steps"].as_array().unwrap().clone()
+    };
+    // The extractor tests enforce the rules, which find the violation; the unreadable tests file is the rules kind's.
+    let enforced = steps(&["test", "extractors", "-p", "deps", "--json"]);
+    let rules = enforced.iter().find(|step| step["id"] == "rules").unwrap();
+    assert_eq!(rules["verification"]["enforcement"], "fail", "{enforced:#?}");
+    let tested = steps(&["test", "rules", "-p", "deps", "--json"]);
+    let rules = tested.iter().find(|step| step["id"] == "rules").unwrap();
+    assert!(rules["message"].as_str().unwrap().contains("is not UTF-8"), "{tested:#?}");
+}
+
 /// An extraction whose `ui -> db` relationship cites `source` at `line`.
 fn cited(source: &str, line: u64) -> Value {
     let mut extraction = extraction(&[("ui", "db")]);

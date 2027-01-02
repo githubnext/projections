@@ -60,6 +60,7 @@ pub fn run_file(tests: &Path, context: &Context<'_>) -> Report {
         cases: Vec::new(),
         written: Vec::new(),
         coverage: context.coverage.then_some(Value::Null),
+        notes: Vec::new(),
     };
     let suite = match read_suite(root, tests) {
         Ok(suite) => suite,
@@ -81,6 +82,7 @@ pub fn run_file(tests: &Path, context: &Context<'_>) -> Report {
         context,
         tests: tests.to_path_buf(),
         revisions: HashMap::new(),
+        notes: Vec::new(),
     };
     for case in &suite.cases {
         if context.cases.is_some_and(|names| !names.iter().any(|name| name == &case.name)) {
@@ -91,6 +93,7 @@ pub fn run_file(tests: &Path, context: &Context<'_>) -> Report {
         result["durationMs"] = json!(started.elapsed().as_millis() as u64);
         report.cases.push(result);
     }
+    report.notes = run.notes;
     report
 }
 

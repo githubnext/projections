@@ -239,7 +239,7 @@ fn rerun(id: &str, title: &str, error: &anyhow::Error) -> Value {
 }
 
 /// `--parity REV`: whether a local extraction of the commit matches CI's.
-pub(super) fn parity_step(runner: &Runner, id: &str, reference: &str) -> Value {
+pub(super) fn parity_step(runner: &Runner, id: &str, reference: &str, in_ci: bool) -> Value {
     const TITLE: &str = "Parity with CI";
     match runner.parity(id, reference) {
         Ok(None) => step(
@@ -251,7 +251,14 @@ pub(super) fn parity_step(runner: &Runner, id: &str, reference: &str) -> Value {
                 crate::runtime::short(reference)
             ),
         ),
-        Ok(Some((local, ci))) => compared_with_ci(&local, &ci),
+        Ok(Some((local, ci))) => {
+            let mut value = compared_with_ci(&local, &ci);
+            // In CI, the commit checked out is extracted in place, with what the job built; a copy says why.
+            if let Some(reason) = in_ci.then(|| super::not_in_place(&local)).flatten() {
+                value["details"] = serde_json::json!([format!("{reference}: {reason}")]);
+            }
+            value
+        }
         Err(error) => failed("parity", TITLE, &error),
     }
 }

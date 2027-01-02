@@ -120,6 +120,9 @@ pub fn step(report: &Report) -> Value {
     }
     value["status"] = json!(if failed > 0 { "fail" } else { "pass" });
     value["message"] = json!(message);
+    if !report.notes.is_empty() {
+        value["details"] = json!(report.notes);
+    }
     value
 }
 

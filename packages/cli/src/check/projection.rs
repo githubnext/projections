@@ -86,7 +86,7 @@ impl Checker<'_> {
         {
             steps.push(match self.elsewhere(reference) {
                 Some(reason) => step("parity", "Parity with CI", "skip", reason),
-                None => parity_step(self.runner, &id, reference),
+                None => parity_step(self.runner, &id, reference, self.checked_out.is_some()),
             });
         }
         // Tests use their own fixtures, so they run even when extraction failed.

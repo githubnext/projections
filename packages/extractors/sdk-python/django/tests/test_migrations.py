@@ -156,6 +156,14 @@ class Failures(unittest.TestCase):
             "inputs.backend must be postgresql, mysql or sqlite, not oracle",
         )
         self.assertIn("inputs.apps must be an array", failure({"apps": 3}))
+        # A declared glob separates its folders with `/` alone, on every system.
+        for name, glob in [("apps", "app\\*"), ("exclude", "x\\*.py")]:
+            self.assertEqual(
+                failure({name: [glob]}),
+                f"inputs.{name} isn't a list of app directory globs: set it to a glob, or an array of them. First: "
+                f"Use / to separate the folders of a declared path, not \\: {glob}",
+            )
+        self.assertEqual(options({"inputs": {"apps": ["shop/*"], "exclude": ["shop/legacy/**"]}}).apps, ["shop/*"])
         # An object's members are read in the order of their names.
         self.assertIn("inputs.swappable.A must name a model", failure({"swappable": {"B": "x", "A": "y"}}))
 

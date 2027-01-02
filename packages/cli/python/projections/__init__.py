@@ -33,6 +33,7 @@ from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
 from . import _paths
+from ._paths import declared
 from ._messages import _quoted, _say
 from ._objects import _OBJECTS_LOCK
 from ._objects import GitObjects as _GitObjects
@@ -82,6 +83,7 @@ __all__ = [
     "Written",
     "basis",
     "basis_digest",
+    "declared",
     "canonical_json",
     "estimate_tokens",
     "extraction",

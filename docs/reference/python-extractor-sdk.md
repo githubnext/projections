@@ -63,6 +63,17 @@ data being processed, never settings: a stage's options are captured by the fact
 | `metadata` | `metadata: dict[str, Any]` | The extraction's metadata, which stages may add to. |
 | `seal_entries` | `def seal_entries(self) -> None` | Called by a reach stage before it consumes the entries. |
 
+### `declared`
+
+```python
+def declared(path: str) -> None
+```
+
+Fails, with the shared words saying to use `/`, when `path`, a path as a definition declares it (an input, a
+subject anchor or a glob anchor), holds a `\\`. A declared path has `/` as its only separator on every system, so a
+`\\` is refused rather than read as a separator on Windows and a file-name character elsewhere. A file the revision
+lists may still hold one in its name where the system allows it, as the Rust SDK's `declared` has it.
+
 ### `DEFAULT_SCHEMA`
 
 ```python

@@ -587,6 +587,11 @@ export const motionStallMs = 100
  */
 export const motionFadingOpacity = 0.99
 /**
+ * How far, CSS px, a clip an animation moves may cut an item and the item still count as whole, not fading (the kit's
+ * page glide growing a row into its gap): rounding.
+ */
+export const motionClipSlackPx = 0.5
+/**
  * How long a scope switch's view must draw nothing new, after it lands or last moved, ms, for its move to be over: the
  * view change itself is read as it goes, so this is only room for a renderer to start its move after the new scope
  * lands, or to pause in it. Over the built-in renderers' 502 switches (December 2026, a workstation running four

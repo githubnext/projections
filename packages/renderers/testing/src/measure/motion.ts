@@ -2,6 +2,7 @@
 // `motionStart` and `motionRead`): what the `scope-switch` check reads a view change from.
 import type {MotionFrame} from '../types.js'
 import {motionBand, motionFadingOpacity, motionStillFrames} from '../constants.js'
+import {clipping, type ClipWindow} from './clip-window.js'
 import {ownViewChangeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {shownRoutes} from './routes.js'
@@ -34,32 +35,6 @@ function drawnAs(element: Element, id: string): string {
   return link === null || link === id ? '' : ` ${link}`
 }
 
-/** Whether an animation of `element`'s own, still under way, moves its `clip-path`. */
-const movesClip = (element: Element) =>
-  element
-    .getAnimations()
-    .some(
-      animation =>
-        animation.playState !== 'finished' &&
-        animation.effect instanceof KeyframeEffect &&
-        animation.effect.getKeyframes().some(keyframe => typeof keyframe.clipPath === 'string'),
-    )
-
-/**
- * Whether `element`, or a block it sits in, is drawn through a clip an animation moves (`clip-path` keyframes): growing
- * into the room a list opens, or shrinking out of the room it closes, as the kit's page glide draws what only one scope
- * has. Such an item comes or goes as a fading one does, so it counts as fading. `cache` holds each element's answer for
- * the frame.
- */
-function clipping(element: Element, cache: Map<Element, boolean>): boolean {
-  const known = cache.get(element)
-  if (known !== undefined) return known
-  const parent = element.parentElement
-  const clipped = movesClip(element) || (parent !== null && clipping(parent, cache))
-  cache.set(element, clipped)
-  return clipped
-}
-
 /**
  * Every item drawn and visible (`data-entity-id`, each of its named drawings apart, see `drawnAs`, and the second of a
  * repeated one keyed `id#1`, and so on) within
@@ -77,7 +52,7 @@ function drawnItems(
   const drawings: Record<string, string> = {}
   const seen = new Map<string, number>()
   const cache: OpacityCache = new Map()
-  const clips = new Map<Element, boolean>()
+  const clips = new Map<Element, ClipWindow | null>()
   const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
   for (const element of document.querySelectorAll('[data-entity-id]')) {
     const entity = element.getAttribute('data-entity-id') ?? ''
@@ -92,7 +67,8 @@ function drawnItems(
     items[key] = [x, y, width, height]
     naming.set(element, key)
     if (id !== entity) drawings[key] = entity
-    if (effectiveOpacity(element, cache) < motionFadingOpacity || clipping(element, clips)) fading.push(key)
+    const box = {left: x, top: y, right: x + width, bottom: y + height}
+    if (effectiveOpacity(element, cache) < motionFadingOpacity || clipping(element, box, clips)) fading.push(key)
     if (element.closest(`[${ownViewChangeAttribute}]`)) own.push(key)
   }
   const unnamed = stillDrawn(named, naming)

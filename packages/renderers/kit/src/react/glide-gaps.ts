@@ -1,13 +1,12 @@
 // The page glide's lists (react/scope-glide.ts): where each block only one view draws goes in the gap its neighbors
 // leave it (`glideGaps`), read from what the old view's capture measured and the new view's blocks, and how it is
 // clipped to the room it has.
-import {glideGaps, type GlideAxis, type GlideGapBlock, type GlideGapInset, type GlideGapPlace} from '../glide-gaps.js'
+import {glideGaps, type GlideGapBlock, type GlideGapInset, type GlideGapPlace} from '../glide-gaps.js'
 import type {GlideBox, GlideItem} from '../scope-glide.js'
 import {drawnScale} from './layout-size.js'
-import {gapCrossOverflowPx} from '../constants/glide-gaps.js'
 import {becameHidden, visibleHolder} from './glide-blocks.js'
-import {shownOf, type GlideCut} from './glide-cuts.js'
-import {withReturning} from './glide-returning.js'
+import {gapClip, shownOf, type GlideCut} from './glide-cuts.js'
+import {withLeaving, withReturning, type StillLeaving} from './glide-returning.js'
 
 /** What the old view's capture measured that a list's gaps need (`GlideCapture`). */
 export interface GapCapture {
@@ -39,13 +38,15 @@ const departed = (element: Element, captured: GapCapture) => !element.isConnecte
  * page's, under `root`), in the old view's order from `captured` and in the new view's from `items` (the page's blocks
  * now, each with the block that carries it, `GlideItem.parent`). A block that moves itself (`own`) is no block of a list.
  * An item a glide was drawing leaving that the new view draws again (`returning`, what of it was hidden) is a block
- * both views draw, in the old view where its leaving copy showed.
+ * both views draw, in the old view where its leaving copy showed; a copy still leaving that the new view doesn't draw
+ * (`leavers`) leaves again, from where it showed.
  */
 export function gapPlaces(
   root: Element,
   captured: GapCapture,
   items: readonly GlideItem<Element>[],
   returning: ReadonlyMap<Element, GlideCut> = new Map(),
+  leavers: readonly StillLeaving[] = [],
 ): Map<Element, GlideGapPlace> {
   const byKey = new Map(items.map(item => [item.key, item]))
   const lists = new Map<Element | undefined, GlideItem<Element>[]>()
@@ -56,6 +57,10 @@ export function gapPlaces(
     const list = lists.get(item.parent) ?? []
     list.push(item)
     lists.set(item.parent, list)
+  }
+  for (const {holder} of leavers) {
+    const parent = holder === root ? undefined : holder
+    if (!lists.has(parent)) lists.set(parent, [])
   }
   // A block all of whose blocks left is a list too, with nothing in it now.
   for (const element of captured.boxes.keys()) {
@@ -69,17 +74,24 @@ export function gapPlaces(
   for (const [parent, now] of lists) {
     const before = oldBlocks(parent ?? root, captured).flatMap((element): GlideGapBlock<Element>[] => {
       const item = byKey.get(element)
-      if (item?.was && !item.own && item.parent === parent) return [{key: element, was: item.was, now: item.now}]
+      const cut = returning.get(element)
+      if (item?.was && !item.own && item.parent === parent) {
+        return [{key: element, was: item.was, now: item.now, ...(cut ? {shown: shownOf(item.was, cut)} : {})}]
+      }
       const was = captured.boxes.get(element)
-      const cut = captured.cuts?.get(element)
-      if (!item && was && departed(element, captured)) return [{key: element, was, ...(cut ? {shown: shownOf(was, cut)} : {})}]
+      const left = captured.cuts?.get(element)
+      if (!item && was && departed(element, captured)) return [{key: element, was, ...(left ? {shown: shownOf(was, left)} : {})}]
       return []
     })
+    const listedBefore = new Set(before.map(({key}) => key))
     const back = now.flatMap(item => {
-      const cut = returning.get(item.key)
+      const cut = listedBefore.has(item.key) ? undefined : returning.get(item.key)
       return cut && item.was ? [{key: item.key, was: item.was, now: item.now, shown: shownOf(item.was, cut)}] : []
     })
-    const listed = withReturning(before, back, now)
+    const leaving = leavers.flatMap(({copy, box, cut, holder}) =>
+      holder === (parent ?? root) ? [{key: copy, was: box, shown: shownOf(box, cut)}] : [],
+    )
+    const listed = withLeaving(withReturning(before, back, now), leaving)
     const after = now.map(({key, was, now: box}) => ({key, was, now: box}))
     if (!listed.some(block => !block.now) && !after.some(block => !block.was)) continue
     const holder = parent === undefined ? undefined : byKey.get(parent)
@@ -87,17 +99,6 @@ export function gapPlaces(
     for (const [key, place] of glideGaps(listed, after, edge)) placed.set(key, place)
   }
   return placed
-}
-
-/**
- * The `clip-path` that hides `inset` of a block at its start and its end along `axis` (`glideGapInset`), in its own px
- * (`unit`, how much larger than them it is drawn), and nothing across it (`gapCrossOverflowPx`), so only the room its
- * list gives it shows.
- */
-export function gapClip(axis: GlideAxis, inset: GlideGapInset, unit: number): string {
-  const [start, end] = [`${inset.start / unit}px`, `${inset.end / unit}px`]
-  const across = `${-gapCrossOverflowPx}px`
-  return axis === 'y' ? `inset(${start} ${across} ${end} ${across})` : `inset(${across} ${end} ${across} ${start})`
 }
 
 /**
@@ -109,8 +110,9 @@ export function placeInGaps(
   captured: GapCapture,
   items: readonly GlideItem<Element>[],
   returning: ReadonlyMap<Element, GlideCut>,
+  leavers: readonly StillLeaving[],
 ): Map<Element, GlideGapPlace> {
-  const gaps = gapPlaces(root, captured, items, returning)
+  const gaps = gapPlaces(root, captured, items, returning, leavers)
   for (const item of items) {
     const gap = item.was ? undefined : gaps.get(item.key)
     if (gap && getComputedStyle(item.key).clipPath === 'none') item.gap = gap
@@ -128,7 +130,8 @@ export function gapWindow(
   frames: readonly {offset: number; inset?: GlideGapInset}[],
   timing: KeyframeAnimationOptions,
 ): Animation {
-  const scale = drawnScale(element.parentElement)
+  // Its own px: through its own transform as well as what it sits in.
+  const scale = drawnScale(element)
   const unit = gap.axis === 'y' ? scale.y : scale.x
   return element.animate(
     frames.map(({offset, inset = {start: 0, end: 0}}) => ({offset, clipPath: gapClip(gap.axis, inset, unit)})),

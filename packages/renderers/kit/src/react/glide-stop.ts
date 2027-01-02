@@ -9,6 +9,11 @@ import {glideGhostAttribute} from '../constants/glide-ghosts.js'
 export const glides = new WeakSet<Animation>()
 /** The animations of what a glide draws leaving: a glide that replaces it lets them finish (`playGlide`). */
 export const leaving = new WeakSet<Animation>()
+/**
+ * The animations of what a glide was drawing leaving that the next glide took over (`leaveAgain`): held where they
+ * are, no longer stepped on their own glide's clock.
+ */
+export const handedOver = new WeakSet<Animation>()
 
 /** Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them, what it drew leaving gone. A renderer's own moves play on. */
 export function stopGlide(root: Element): void {

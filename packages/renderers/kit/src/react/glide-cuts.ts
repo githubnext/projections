@@ -1,5 +1,6 @@
 // What a page glide's moving clip hides of a block (react/scope-glide.ts): read from a glide a switch reverses partway,
 // so the next glide starts each block from as much of it as showed, and drawn as a block's `clip-path`.
+import type {GlideAxis, GlideGapInset} from '../glide-gaps.js'
 import type {GlideBox} from '../scope-glide.js'
 import {gapCrossOverflowPx} from '../constants/glide-gaps.js'
 import {glides} from './glide-stop.js'
@@ -60,4 +61,15 @@ export function shownOf(box: GlideBox, cut: GlideCut): GlideBox {
 export function cutClip(cut: GlideCut, scale: {x: number; y: number}): string {
   const side = (value: number, unit: number) => `${value > 0 ? value / unit : -gapCrossOverflowPx}px`
   return `inset(${side(cut.top, scale.y)} ${side(cut.right, scale.x)} ${side(cut.bottom, scale.y)} ${side(cut.left, scale.x)})`
+}
+
+/**
+ * The `clip-path` that hides `inset` of a block at its start and its end along `axis` (`glideGapInset`), in its own px
+ * (`unit`, how much larger than them it is drawn), and nothing across it (`gapCrossOverflowPx`), so only the room its
+ * list gives it shows.
+ */
+export function gapClip(axis: GlideAxis, inset: GlideGapInset, unit: number): string {
+  const [start, end] = [`${inset.start / unit}px`, `${inset.end / unit}px`]
+  const across = `${-gapCrossOverflowPx}px`
+  return axis === 'y' ? `inset(${start} ${across} ${end} ${across})` : `inset(${across} ${end} ${across} ${start})`
 }

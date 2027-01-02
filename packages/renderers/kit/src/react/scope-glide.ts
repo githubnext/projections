@@ -8,14 +8,23 @@ import {waitingFrames} from '../glide-reveal.js'
 import {viewMorphLeastFrames} from '../constants.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
 import {heldWhole, pageBlocks, unmeasured} from './glide-blocks.js'
-import {drawGhosts, layerOf} from './scope-ghosts.js'
-import {dropReturning, glides, leaving, stopMoves} from './glide-stop.js'
+import {copyHolders, drawGhosts, layerOf} from './scope-ghosts.js'
+import {dropReturning, glides, handedOver, leaving, stopMoves} from './glide-stop.js'
 import {holdAnchor} from './glide-anchor.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {gapWindow, placeInGaps} from './glide-gaps.js'
 import {cutsUnder, type GlideCut} from './glide-cuts.js'
-import {drawnAgain, leavingCopies, openingAnimations, returningFrom, type LeavingCopy} from './glide-returning.js'
+import {
+  drawnAgain,
+  keepCut,
+  leaveAllAgain,
+  leavingCopies,
+  openingAnimations,
+  returningFrom,
+  stillLeaving,
+  type LeavingCopy,
+} from './glide-returning.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -171,6 +180,9 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     // What a block the old view took whole held then, now that the block holds an item: only that item is new.
     if (!same && id === null && held?.within.has(element)) was = movedWith(now, carrier && drawn.get(carrier))
     was ??= drawnAgain(element, now, carrier && drawn.get(carrier), returning)
+    // A block both draw that the last glide was growing in or shrinking out (a switch reversed partway) starts as much
+    // of it shown as was, and opens the rest as it goes.
+    keepCut(element, same, captured.cuts, returning)
     const item: GlideItem<Element> = {
       key: element,
       parent: carrier,
@@ -183,7 +195,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     items.push(item)
   }
   // In a list, what only one view draws goes with its neighbors, in the gap they leave it.
-  const gaps = placeInGaps(root, captured, items, cuts)
+  const leavers = stillLeaving(returning, copyHolders)
+  const gaps = placeInGaps(root, captured, items, cuts, leavers)
   const {steps, duration} = planGlide(items)
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
@@ -244,8 +257,9 @@ export function playGlide(root: Element, captured: GlideCapture): void {
       )
     }
   }
-  // What a returning block hid opens as it goes, to nothing once it lands.
+  // What a returning block hid opens as it goes, to nothing once it lands; what is still leaving leaves again.
   animations.push(...openingAnimations(cuts, duration))
+  animations.push(...leaveAllAgain(leavers, gaps, duration, drawnScale(root)))
   animations.push(...tableClipAnimations(tables, items, duration))
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,
@@ -274,7 +288,7 @@ function playClocked(animations: readonly Animation[], duration: number): void {
   let elapsed = 0
   const step = (now: number) => {
     // A glide stopped (`stopGlide`) or replaced by the next one has cancelled its animations: they drop out.
-    const playing = animations.filter(animation => animation.playState === 'paused')
+    const playing = animations.filter(animation => animation.playState === 'paused' && !handedOver.has(animation))
     if (!playing.length) return
     elapsed = Math.min(duration, elapsed + (last === undefined ? 0 : Math.min(now - last, most)))
     last = now

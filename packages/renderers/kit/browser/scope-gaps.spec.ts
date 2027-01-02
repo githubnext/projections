@@ -53,14 +53,17 @@ test.beforeEach(async ({page}) => {
   )
 })
 
+/** What the list draws (`scope-gaps-page.ts`). */
+type Scope = 'changes' | 'all' | 'half'
+
 /**
- * Switches the list to the other scope (`toChanges`) and reads every step of its glide, held still at each: each pair of
- * rows or folds that show in the same place, at what step. With `turn`, the switch is reversed `turnsAt` of the way,
- * and the glide back is read too, with each row whose shown edges moved as it turned.
+ * Switches the list to scope `to` and reads every step of its glide, held still at each: each pair of rows or folds
+ * that show in the same place, at what step. With `turn`, the switch turns to scope `turn` `turnsAt` of the way, and
+ * that glide is read too, with each row whose shown edges moved as it turned.
  */
-async function scrub(page: Page, toChanges: boolean, turn: boolean) {
+async function scrub(page: Page, to: Scope, turn?: Scope) {
   return page.evaluate(
-    ({steps, toChanges: changes, turn: reverse, turnsAt: at, slack: least}) => {
+    ({steps, to: scope, turn: then, turnsAt: at, slack: least}) => {
       const glideId = 'projections-view-change'
       /** What shows of each row and fold, top to bottom: its box, less what its clip hides, if it shows at all. */
       const shown = () => {
@@ -90,29 +93,29 @@ async function scrub(page: Page, toChanges: boolean, turn: boolean) {
                 `${step}: ${span.key} (${span.top.toFixed(1)}–${span.bottom.toFixed(1)}) and ${other.key} (${other.top.toFixed(1)}–${other.bottom.toFixed(1)})`,
             ),
         )
-      const switchTo = (scoped: boolean) => {
+      const switchTo = (next: Scope) => {
         const before = new Set(document.getAnimations())
-        globalThis.scopeGaps.send({type: 'filter', query: '', changesOnly: scoped, ids: null, scope: null})
-        globalThis.scopeGaps.render(scoped)
+        globalThis.scopeGaps.send({type: 'filter', query: '', changesOnly: next !== 'all', ids: null, scope: null})
+        globalThis.scopeGaps.render(next)
         const glide = document.getAnimations().filter(animation => animation.id === glideId && !before.has(animation))
         const duration = Math.max(0, ...glide.map(animation => Number(animation.effect?.getComputedTiming().duration)))
         return {glide, duration}
       }
       const found: string[] = []
-      const read = (glide: Animation[], duration: number, from: number, to: number, label: string) => {
+      const read = (glide: Animation[], duration: number, from: number, until: number, label: string) => {
         for (let step = 0; step <= steps; step++) {
-          const mix = from + ((to - from) * step) / steps
+          const mix = from + ((until - from) * step) / steps
           for (const animation of glide) animation.currentTime = mix * duration
           found.push(...overlaps(shown(), `${label} ${mix.toFixed(3)}`))
         }
       }
-      const first = switchTo(changes)
+      const first = switchTo(scope)
       const moved: string[] = []
-      if (!reverse) read(first.glide, first.duration, 0, 1, 'glide')
+      if (then === undefined) read(first.glide, first.duration, 0, 1, 'glide')
       else {
         read(first.glide, first.duration, 0, at, 'glide')
         const turning = new Map(shown().map(span => [span.key, span]))
-        const back = switchTo(!changes)
+        const back = switchTo(then)
         for (const animation of back.glide) animation.currentTime = 0
         for (const span of shown()) {
           const was = turning.get(span.key)
@@ -125,35 +128,39 @@ async function scrub(page: Page, toChanges: boolean, turn: boolean) {
       for (const animation of document.getAnimations()) animation.finish()
       return {overlaps: found, moved, glided: first.glide.length}
     },
-    {steps: scrubSteps, toChanges, turn, turnsAt, slack},
+    {steps: scrubSteps, to, turn, turnsAt, slack},
   )
+}
+
+/** Draws the list in scope `scope` at rest, glided there and landed. */
+async function rest(page: Page, scope: Scope) {
+  await page.evaluate(drawn => {
+    globalThis.scopeGaps.send({type: 'filter', query: '', changesOnly: drawn !== 'all', ids: null, scope: null})
+    globalThis.scopeGaps.render(drawn)
+    for (const animation of document.getAnimations()) animation.finish()
+  }, scope)
 }
 
 for (const toChanges of [false, true]) {
   const direction = toChanges ? 'All to Changes' : 'Changes to All'
   test(`switching ${direction}, no row or fold row ever shows over another`, async ({page}) => {
-    if (toChanges) {
-      await page.evaluate(() => {
-        globalThis.scopeGaps.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null})
-        globalThis.scopeGaps.render(false)
-        for (const animation of document.getAnimations()) animation.finish()
-      })
-    }
-    const result = await scrub(page, toChanges, false)
+    if (toChanges) await rest(page, 'all')
+    const result = await scrub(page, toChanges ? 'changes' : 'all')
     expect(result.glided, 'the switch glides').toBeGreaterThan(0)
     expect(result.overlaps, 'every step shows each row in a place of its own').toEqual([])
   })
 
   test(`a switch ${direction} reversed partway turns from what showed, and no row or fold row ever shows over another`, async ({page}) => {
-    if (toChanges) {
-      await page.evaluate(() => {
-        globalThis.scopeGaps.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null})
-        globalThis.scopeGaps.render(false)
-        for (const animation of document.getAnimations()) animation.finish()
-      })
-    }
-    const result = await scrub(page, toChanges, true)
+    if (toChanges) await rest(page, 'all')
+    const result = await scrub(page, toChanges ? 'changes' : 'all', toChanges ? 'all' : 'changes')
     expect(result.moved, 'each row shows where and as much as it did as the switch turns').toEqual([])
     expect(result.overlaps, 'every step shows each row in a place of its own').toEqual([])
   })
 }
+
+test('a switch that turns partway to a view keeping some of the rows growing in goes on from what showed of each', async ({page}) => {
+  // Changes to All, turning to a view that keeps the first half's rows (some still growing in) and folds the rest.
+  const result = await scrub(page, 'all', 'half')
+  expect(result.moved, 'each row shows where and as much as it did as the switch turns').toEqual([])
+  expect(result.overlaps, 'every step shows each row in a place of its own').toEqual([])
+})

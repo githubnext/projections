@@ -3,7 +3,7 @@
 import {departureFrames, type GlideBox} from '../scope-glide.js'
 import type {GlideGapPlace} from '../glide-gaps.js'
 import type {MaskAt} from './ghost-clips.js'
-import {gapClip} from './glide-gaps.js'
+import {gapClip} from './glide-cuts.js'
 
 /**
  * One frame of a ghost (`departureFrames`): where its mask is, where it is clipped as it moves (`MaskAt`), and, in a
@@ -24,9 +24,16 @@ export function leavesInto(id: string | null, gap: GlideGapPlace | undefined, fo
   return folds.get(id)
 }
 
+/** The gap a ghost leaves (`listed`, `glideGaps`) unless it has a clip of its own, which it keeps, fading out instead. */
+export function leavesGap(ghost: Element, listed: GlideGapPlace | undefined): GlideGapPlace | undefined {
+  if (listed === undefined || getComputedStyle(ghost).clipPath !== 'none') return undefined
+  return listed
+}
+
 /**
  * A ghost's frames over `duration` (`departureFrames`): as present as it was drawn (`presence`), its mask moving with
- * what clipped it (`maskAt`), and, in a list (`gap`), the window it shows through in its own px (`scale`).
+ * what clipped it (`maskAt`), and, in a list (`gap`), the window it shows through in its own px (`scale`, how much
+ * larger than them it is drawn, its own transform included).
  */
 export function ghostFrames({
   was,

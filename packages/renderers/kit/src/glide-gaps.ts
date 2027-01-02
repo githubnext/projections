@@ -132,6 +132,13 @@ const least = (boxes: readonly GlideBox[], axis: GlideAxis, fallback: number) =>
 /** The most end of `boxes` along `axis` past `from`, or 0 without any. */
 const reach = (boxes: readonly GlideBox[], axis: GlideAxis, from: number) => Math.max(0, ...boxes.map(box => endOf(box, axis) - from))
 
+/** What of a neighbor bounds its gap in the old view: what showed of it, if a clip cut it, else its box. */
+function edgeOf<K>(neighbor: GlideGapBlock<K> | undefined): GlideBox | undefined {
+  if (!neighbor?.shown) return neighbor?.was
+  else if (shows(neighbor.shown)) return neighbor.shown
+  else return undefined
+}
+
 /**
  * A gap's room (`Room`): between its neighbors' facing edges; with a neighbor before it only (or, without either, the
  * list's start, `edge`), from that, as far as what is in it reaches; with one after it only, back from that.
@@ -140,9 +147,9 @@ function roomOf<K>(gap: Gap<K>, axis: GlideAxis, edge: GlideGapBlock<unknown> | 
   const {above, below} = gap
   const was = gap.leaving.map(block => block.shown).filter(shows)
   const now = gap.arriving.map(block => block.now)
-  // A neighbor's edge in the old view is where what showed of it ended.
-  const aboveWas = above?.shown && shows(above.shown) ? above.shown : above?.was
-  const belowWas = below?.shown && shows(below.shown) ? below.shown : below?.was
+  // A neighbor's edge in the old view is where what showed of it ended; one that showed nothing bounds nothing.
+  const aboveWas = edgeOf(above)
+  const belowWas = edgeOf(below)
   if (aboveWas && above?.now) {
     const [from, to] = [endOf(aboveWas, axis), endOf(above.now, axis)]
     const leaving = belowWas ? startOf(belowWas, axis) - from : reach(was, axis, from)

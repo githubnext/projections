@@ -8828,7 +8828,7 @@ The page's blocks as the old view drew them: each element's box, its item, and w
 | `cuts` | `cuts: ReadonlyMap<Element, GlideCut>` | What a glide's moving clip hid of each block caught growing in or shrinking out (a switch reversed partway). |
 | `folds` | `folds: ReadonlyMap<string, GlideBox>` | The box of the closed fold that presented each item (`data-entity-aliases`), which the item opens out of. |
 | `ids` | `ids: ReadonlyMap<Element, null \| string>` | Each element's `data-entity-id`: an element drawn for another item since is another block. |
-| `leaving` | `leaving: ReadonlyMap<string, { box: GlideBox; cut: GlideCut }>` | Each item a glide was drawing leaving, by its `data-entity-id`, where it was drawn and what of it showed: an item the next view draws again starts from there, not from nothing. |
+| `leaving` | `leaving: ReadonlyMap<string, ReadonlyArray<{ box: GlideBox; copy: Element; cut: GlideCut }>>` | What a glide was drawing leaving through a moving clip (`leavingKey`: an item by its `data-entity-id`, else a block by what it is and says, such as a fold row), where each copy was drawn and what of it showed, in the order they were drawn: what the next view draws again starts from there, not from nothing. |
 | `opacities` | `opacities: ReadonlyMap<Element, number>` | How present each block was drawn: its opacity, as it was then, times that of each block it sat in. |
 | `parents` | `parents: ReadonlyMap<Element, Element>` | The element each block sat in, a block without a box (`display: contents`) included: what a block the new view drops is drawn leaving under (`drawGhosts`). |
 

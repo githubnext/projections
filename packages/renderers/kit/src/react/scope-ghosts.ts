@@ -8,7 +8,8 @@
 import type {GlideBox} from '../scope-glide.js'
 import type {GlideGapPlace} from '../glide-gaps.js'
 import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
-import {ghostFrames, leavesInto, type GhostFrame} from './ghost-frames.js'
+import {ghostFrames, leavesGap, leavesInto, type GhostFrame} from './ghost-frames.js'
+import {drawnScale} from './layout-size.js'
 import {becameHidden, visibleHolder} from './glide-blocks.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
@@ -261,8 +262,11 @@ function copyBlock(
   return [ghost, clipTo(ghost, was, clip.box, ground.scale, moves ? (moved ?? {x: 0, y: 0}) : undefined)]
 }
 
-/** Whether `element` draws through a clip of its own (`clip-path`). */
-const ownClip = (element: Element) => getComputedStyle(element).clipPath !== 'none'
+/**
+ * The block each ghost's original sat in (or the page's root): a ghost still leaving when the next glide starts leaves
+ * again with that block's list (`leaveAgain`).
+ */
+export const copyHolders = new WeakMap<Element, Element>()
 
 /** `element`'s own transform, about its origin, in its own px: identity when it has none. */
 function ownTransform(element: Element): DOMMatrix {
@@ -336,18 +340,22 @@ export function drawGhosts(
     const id = element.getAttribute('data-entity-id')
     const listed = gaps.get(element)
     const into = leavesInto(id, listed, folds)
-    const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, into !== undefined || listed !== undefined) ?? []
+    const moves = [into, listed].some(goes => goes !== undefined)
+    const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, moves) ?? []
     if (!ghost) return []
-    // A block with a clip of its own keeps it: it fades out where it was instead.
-    const gap = ownClip(ghost) ? undefined : listed
+    const gap = leavesGap(ghost, listed)
+    copyHolders.set(ghost, boxedHolder(captured, element) ?? root)
     placed.push([ghost, was, scale])
     copies.push([ghost, element])
     const presence = captured.opacities.get(element) ?? 1
-    return [{element: ghost, frames: ghostFrames({was, into, gap, duration, presence, maskAt, scale})}]
+    // Its frames once it is drawn at its size: its window is in its own px, through its own transform.
+    const frames: GhostFrame[] = []
+    return [{element: ghost, frames, leaves: {was, into, gap, duration, presence, maskAt}}]
   })
   untransform(placed)
+  for (const ghost of ghosts) ghost.frames = ghostFrames({...ghost.leaves, scale: drawnScale(ghost.element)})
   // Then each ghost's own blocks, read through its transform as now drawn, and then theirs.
   const children = copies.flatMap(([ghost, element]) => (holdsText(element) ? [] : placeChildren(ghost, element, captured, ground)))
   untransform(children)
-  return ghosts
+  return ghosts.map(({element, frames}) => ({element, frames}))
 }

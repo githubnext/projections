@@ -65,13 +65,28 @@ export function wordAt(source, last) {
 
 /**
  * Whether an expression may start after the code at `last` (the last significant code, past whitespace and comments),
- * so a `/` there opens a regular expression and a `<` a JSX element: after a keyword or punctuation that ends none,
- * after a control-flow condition's `)` (`afterCondition`), or at the start.
+ * so a `/` there opens a regular expression and a `<` a JSX element: after a keyword or punctuation that ends none
+ * (not a postfix `++` or `--`), after a control-flow condition's `)` or a block's `}` (`statementEnded`), or at the
+ * start.
  */
-export function startsExpression(source, last, afterCondition) {
+export function startsExpression(source, last, statementEnded) {
   if (last < 0) return true
   const character = source[last]
-  if (character === ')') return afterCondition
+  if (character === ')' || character === '}') return statementEnded
+  else if ((character === '+' || character === '-') && source[last - 1] === character) return false
   else if (/[\w$]/u.test(character)) return expressionKeywords.has(wordAt(source, last))
   else return expressionPunctuation.includes(character)
+}
+
+/** What an object literal's `{` follows, rather than a block's: where an expression starts, but for a statement's end. */
+const objectAfter = '(,=:[?!&|'
+/** The keywords an object literal's `{` may follow. */
+const objectKeywords = new Set(['return', 'yield', 'await', 'typeof', 'void', 'in', 'of', 'delete', 'throw'])
+
+/** Whether a `{` after the code at `last` opens an object literal (an operand) rather than a block (a statement). */
+export function opensObject(source, last) {
+  if (last < 0) return false
+  const character = source[last]
+  if (/[\w$]/u.test(character)) return objectKeywords.has(wordAt(source, last))
+  else return objectAfter.includes(character)
 }

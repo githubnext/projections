@@ -1,6 +1,6 @@
 // For error-text-code.mjs: where a script's code is, telling its comments, literals and (in `.jsx` and `.tsx`) JSX text
 // from it, a regular expression from a division, and a template's `${…}` and JSX's `{…}` as the code they are.
-import {blockEnd, lineEnd, quoted, regexEnd, startsExpression, wordAt} from './error-text-literals.mjs'
+import {blockEnd, lineEnd, opensObject, quoted, regexEnd, startsExpression, wordAt} from './error-text-literals.mjs'
 
 /** The keywords whose parenthesized condition a statement, and so a regular expression, may follow. */
 const controlFlow = new Set(['if', 'while', 'for', 'with'])
@@ -40,14 +40,18 @@ class Scanner {
     const {source, code} = this
     let depth = 0
     let index = start
-    /** Whether each open parenthesis is a control-flow condition's; whether the last code closed one, and where it is. */
+    /**
+     * Whether each open parenthesis is a control-flow condition's and each open brace an object literal's; whether the
+     * last code ended a statement (a condition's `)`, a block's `}`), and where it is.
+     */
     const parentheses = []
-    let afterCondition = false
+    const braces = []
+    let statementEnded = false
     let last = -1
     while (index < source.length) {
       const character = source[index]
       const pair = source.slice(index, index + 2)
-      const expression = startsExpression(source, last, afterCondition)
+      const expression = startsExpression(source, last, statementEnded)
       const element = this.jsx && expression && jsxStart.test(pair) && !typeParameters.test(source.slice(index, index + 80))
       if (pair === '//') index = this.comment(index, lineEnd(source, index))
       else if (pair === '/*') index = this.comment(index, blockEnd(source, index))
@@ -57,11 +61,13 @@ class Scanner {
       else if (element) index = this.element(index)
       else if (character === '}' && inside && depth === 0) return index + 1
       else {
-        if (character === '{') depth += 1
-        else if (character === '}') depth -= 1
+        if (character === '{') {
+          depth += 1
+          braces.push(opensObject(source, last))
+        } else if (character === '}') depth -= 1
         else if (character === '(') parentheses.push(last >= 0 && controlFlow.has(wordAt(source, last)))
         if (!/\s/u.test(character)) {
-          afterCondition = character === ')' && parentheses.pop() === true
+          statementEnded = (character === ')' && parentheses.pop() === true) || (character === '}' && braces.pop() === false)
           last = index
         }
         code[index] = 1
@@ -69,7 +75,7 @@ class Scanner {
       }
       // A literal, regular expression or element is an operand: what follows it doesn't start an expression.
       if (index > 0 && !code[index - 1] && !this.comments[index - 1] && !/\s/u.test(source[index - 1] ?? '')) {
-        afterCondition = false
+        statementEnded = false
         last = index - 1
       }
     }

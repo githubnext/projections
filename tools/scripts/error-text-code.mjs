@@ -3,7 +3,8 @@
 // literal's opening quote counts as code, since a comparison's words may be the literal that starts it.
 import {Reader} from './error-text-rust.mjs'
 import {scriptCode} from './error-text-script.mjs'
-import {shellCode, workflowCode} from './error-text-shell.mjs'
+import {shellCode} from './error-text-shell.mjs'
+import {workflowCode} from './error-text-workflow.mjs'
 
 const scripts = /\.[cm]?[jt]sx?$/u
 const jsxFiles = /\.[jt]sx$/u
@@ -38,10 +39,14 @@ function masks(path, source) {
 
 /**
  * `source`, the file at `path`, as its reads are looked for: `blanked`, with each comment's characters spaces (its
- * newlines kept, so offsets and lines stay), and `isCode`, whether a read starting at an index is in its code.
+ * newlines kept, so offsets and lines stay) and a workflow's quoted commands decoded, and `isCode`, whether a read
+ * starting at an index is in its code.
  */
 export function codeOf(path, source) {
-  const {code, comments} = masks(path, source)
-  const blanked = source.replaceAll(/[^\n]/gu, (character, index) => (comments[index] ? ' ' : character))
+  const {code, comments, decoded = source} = masks(path, source)
+  // Code unit by code unit, so a character outside the BMP in a comment keeps its length, and offsets stay.
+  const units = decoded.split('')
+  for (const [index, unit] of units.entries()) if (comments[index] && unit !== '\n') units[index] = ' '
+  const blanked = units.join('')
   return {blanked, isCode: index => code[index] === 1}
 }

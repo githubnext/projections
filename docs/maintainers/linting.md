@@ -304,6 +304,8 @@ Left out:
   of it fails, and an entry that no longer matches fails too, so the list only
   shrinks. Read a code, a typed error, a JSON field or an exit status instead;
   for a CLI you didn't build, ask `projections --version --json` what it can do.
+  It reads code lexically, not as a parser does, so it backs review up rather
+  than replacing it.
 
 ## eslint-plugin-unicorn
 

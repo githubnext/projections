@@ -108,17 +108,21 @@ function characterEnd(source, index) {
 /**
  * The index after the item that starts at `index` (after its `#[cfg(test)]`): through the `;` that ends it (`mod
  * tests;`, `use …;`) or the brace that closes its body, past its other attributes, signature (a `;` in its brackets,
- * as in `[u8; 4]`, included) and comments.
+ * as in `[u8; 4]`, and a const generic's braces included) and comments.
  */
 function itemEnd(source, index) {
   let depth = 0
   let nested = 0
   let opened = false
+  let previous = ' '
   return new Reader().read(source, index, character => {
     const opening = '([{'.includes(character)
     const closing = ')]}'.includes(character)
-    // Before the body, a brace in the signature's brackets (`[u8; { 1 + 1 }]`) only nests.
-    if (!opened && nested > 0 && (opening || closing)) nested += opening ? 1 : -1
+    // Before the body, a brace in the signature's brackets (`[u8; { 1 + 1 }]`) or a const generic's (`Foo<{ 1 + 1 }>`,
+    // after its `<`, `,` or `=`) only nests.
+    const generic = character === '{' && '<,='.includes(previous)
+    if (!/\s/u.test(character)) previous = character
+    if (!opened && (nested > 0 || generic) && (opening || closing)) nested += opening ? 1 : -1
     else if (character === '{') {
       depth += 1
       opened = true

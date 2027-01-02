@@ -236,3 +236,31 @@ test('line breaks, comments and look-alike syntax hide no read', () => {
     ],
   )
 })
+
+test('wide characters, const generics, postfix operators, object literals and shell quoting hide no read', () => {
+  const hits = found({
+    'src/wide.ts': "if (/*😀*/'gone' === stderr) stop()\n",
+    'src/postfix.ts':
+      "const share = total++ / divisor; const a = error.message.includes('gone')\nconst b = {x: 1} / 2; const c = error.message.includes('gone')\n",
+    'src/generic.rs':
+      '#[cfg(test)]\nfn helper(stderr: &str) -> Foo<{ 1 + 1 }> {\n    stderr.contains("test only");\n    todo!()\n}\nfn real() -> bool { stderr.contains("z") }\n',
+    '.github/workflows/indented.yml': '    - run: |2\n        if [[ "$output" == *"gone"* ]]; then exit 1; fi\n',
+    '.github/workflows/inline.yml': '    - run: \'if [[ "$output" == *"gone"* ]]; then exit 1; fi\'\n',
+    'scripts/substituted.sh': 'echo "$(if [[ $stderr == *gone* ]]; then printf x; fi)"\n',
+    'scripts/heredoc.sh':
+      'cat <<\'DOC\'\n[[ "$output" == *"gone"* ]]\nDOC\ncat <<DOC\nplain [[ "$output" == *"shown"* ]] $(if [[ $stderr == *run* ]]; then echo; fi)\nDOC\n',
+  })
+  assert.deepEqual(
+    hits.map(hit => `${hit.path}:${hit.line}`),
+    [
+      'src/wide.ts:1',
+      'src/postfix.ts:1',
+      'src/postfix.ts:2',
+      'src/generic.rs:6',
+      '.github/workflows/indented.yml:2',
+      '.github/workflows/inline.yml:1',
+      'scripts/substituted.sh:1',
+      'scripts/heredoc.sh:5',
+    ],
+  )
+})

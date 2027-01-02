@@ -98,7 +98,7 @@ export const rules = [
 
 /** Paths never checked: tests (which may assert a message's wording), generated and vendored code, fixtures. */
 const skipped =
-  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust|error-text-code|error-text-script|error-text-literals|error-text-shell)\.mjs$/u
+  /(?:^|\/)(?:node_modules|dist|target|vendor|fixtures|goldens|tests?|__tests__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|[/_])tests\.rs$|^packages\/cli\/node\/extractor\.mjs$|^tools\/scripts\/(?:check-error-text|error-text-rust|error-text-code|error-text-script|error-text-literals|error-text-shell|error-text-workflow)\.mjs$/u
 
 /**
  * Each match in `source` of the rules that apply that starts in its code (`isCode`), by where it starts; of two that

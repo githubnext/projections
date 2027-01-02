@@ -79,7 +79,8 @@ it as it was.
   warnings and failures; paths read inside the revision and tools run with
   bounded output (`Request.ReadText`, `Request.Run`); canonical JSON, generated
   values and token estimates; pipelines of stages (`Pipeline<TContext>`,
-  `Stage<TContext>`, `Graph`).
+  `Stage<TContext>`, `Graph`), and the guarantees stages need and give
+  (`Guarantee<TContext>`, decision 0231).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
 - `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and

@@ -81,6 +81,31 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task AReplacementKeepsEveryCheckTheStageItReplacesDeclares()
+    {
+        var stripped = new Guarantee<List<string>>("typescript-public-api", "internal-stripped");
+        var strip = Recording("strip").Gives(stripped.Checked(_ => true), stripped.Checked(_ => false));
+        var stages = new Pipeline<List<string>>(strip).Replace("strip", Recording("wrapped").Gives(stripped));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => stages.RunAsync([], TestContext.Current.CancellationToken));
+
+        Assert.Equal(
+            "`wrapped` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold once it has run",
+            error.Message);
+    }
+
+    [Fact]
+    public void AReplacementKeepsACheckTheStageItReplacesDeclaresAfterAnUncheckedOne()
+    {
+        var stripped = new Guarantee<List<string>>("typescript-public-api", "internal-stripped");
+        var strip = Recording("strip").Gives(stripped).Gives(stripped.Checked(_ => false));
+        var stages = new Pipeline<List<string>>(strip).Replace("strip", Recording("wrapped").Gives(stripped));
+
+        Assert.Throws<InvalidOperationException>(() => stages.Run([]));
+    }
+
+    [Fact]
     public void AGraphKeepsTheFirstItemOfAnIdAndWritesThemInOrdinalOrder()
     {
         var graph = new Graph("module");

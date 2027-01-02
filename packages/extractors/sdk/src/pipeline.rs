@@ -37,11 +37,38 @@
 //!
 //! A composition that names a stage it doesn't have, or has two stages with one name, fails when it is checked or run,
 //! before any stage runs, with the first such failure: so an earlier stage's error can't hide it.
+//!
+//! A stage says what it requires of earlier stages and what it promises later ones as [`Guarantee`]s (decision 0231):
+//! it `needs` one an earlier stage `gives`, rather than relying on the order or names of the stages. A composition in
+//! which a stage needs a guarantee no earlier stage gives, or a replacement drops one the stage it replaces gave, fails
+//! when it is checked or run, before any stage runs; a guarantee with a check fails the stage that gives it when, once
+//! that stage has run, the check finds it doesn't hold. A stage that declares none is checked for none.
+//!
+//! ```
+//! use projections_extractor_sdk::pipeline::{self, Guarantee, Plain};
+//!
+//! type Stage = pipeline::Stage<Plain<Vec<String>>>;
+//!
+//! // What a later stage may rely on once `strip` has run: the internal declarations are gone.
+//! let stripped = Guarantee::new("typescript-public-api", "internal-stripped")
+//!     .checked(|names: &Vec<String>| !names.iter().any(|name| name.starts_with('_')));
+//! let strip = Stage::new("typescript-public-api/strip", |names| {
+//!     names.retain(|name| !name.starts_with('_'));
+//!     Ok(())
+//! })
+//! .gives(&stripped);
+//! let report = Stage::new("acme/report", |_| Ok(())).needs(&stripped);
+//! let pipeline = pipeline::Pipeline::from(vec![strip, report]);
+//! let mut names = vec!["api".to_owned(), "_internal".to_owned()];
+//! pipeline.run(&mut names).unwrap();
+//! assert_eq!(names, ["api"]);
+//! ```
 
 use crate::contract::messages;
 use crate::say::say;
 use anyhow::{Result, bail};
 use std::marker::PhantomData;
+use std::rc::Rc;
 
 /// The states a composition's stages run over: one type for each lifetime its state borrows for (`At<'c>`), so a
 /// stage written once runs over the state of any run.
@@ -60,12 +87,76 @@ impl<T> State for Plain<T> {
 /// How a stage runs over the state, whatever it borrows.
 type Run<S> = dyn for<'c> Fn(&mut <S as State>::At<'c>) -> Result<()>;
 
+/// Whether a guarantee's promise holds of the state.
+type Check<S> = dyn for<'c> Fn(&<S as State>::At<'c>) -> bool;
+
+/// What a stage promises the stages after it, which they may need: a value, `<extractor>/guarantee/<name>`, and
+/// optionally a check of the state that says whether the promise holds. A library exports its guarantees beside its
+/// stages' names, each documented with what holds once it's given, and names each for that state
+/// (`internal-stripped`, not `strip`). Its value never equals a stage's name.
+pub struct Guarantee<S: State> {
+    value: String,
+    check: Option<Rc<Check<S>>>,
+}
+
+impl<S: State> Clone for Guarantee<S> {
+    fn clone(&self) -> Self {
+        Guarantee {
+            value: self.value.clone(),
+            check: self.check.clone(),
+        }
+    }
+}
+
+impl<S: State> Guarantee<S> {
+    /// The guarantee `name` of the extractor `extractor`, each lowercase words joined by hyphens
+    /// (`typescript-public-api`, `internal-stripped`), without a check. Fails, with the SDK contract's words, when one
+    /// isn't.
+    pub fn try_new(extractor: &str, name: &str) -> Result<Self> {
+        let words = |text: &str| {
+            text.split('-')
+                .all(|word| !word.is_empty() && word.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
+        };
+        if !words(extractor) || !words(name) {
+            bail!("{}", say(messages::GUARANTEE_NAME, &[("extractor", extractor), ("name", name)]));
+        }
+        Ok(Guarantee {
+            value: format!("{extractor}/guarantee/{name}"),
+            check: None,
+        })
+    }
+
+    /// [`Guarantee::try_new`], for a guarantee a library names once: a name that isn't valid is a bug in it, so it
+    /// panics, saying why.
+    pub fn new(extractor: &str, name: &str) -> Self {
+        Self::try_new(extractor, name).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    /// This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the
+    /// state, and the stage fails when it doesn't. Give one where it's cheap and meaningful.
+    pub fn checked(self, check: impl for<'c> Fn(&S::At<'c>) -> bool + 'static) -> Self {
+        Guarantee {
+            check: Some(Rc::new(check)),
+            ..self
+        }
+    }
+
+    /// Its value: `<extractor>/guarantee/<name>`.
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+}
+
 /// One named step of a pipeline.
 pub struct Stage<S: State> {
     pub name: String,
     run: Box<Run<S>>,
     /// What's wrong with the composition, for the stage that reports it, which no name finds.
     failure: Option<String>,
+    /// The guarantees it gives the stages after it.
+    gives: Vec<Guarantee<S>>,
+    /// The values of the guarantees it needs an earlier stage to give.
+    needs: Vec<String>,
 }
 
 impl<S: State> Stage<S> {
@@ -76,12 +167,51 @@ impl<S: State> Stage<S> {
             name: name.to_owned(),
             run: Box::new(run),
             failure: None,
+            gives: Vec::new(),
+            needs: Vec::new(),
         }
     }
 
-    /// Runs it over `state`. Its failure is the extraction's, as it is: an option that isn't valid says so.
+    /// This stage, giving `guarantee` to the stages after it.
+    pub fn gives(mut self, guarantee: &Guarantee<S>) -> Self {
+        self.gives.push(guarantee.clone());
+        self
+    }
+
+    /// This stage, needing a stage before it to give `guarantee`.
+    pub fn needs(mut self, guarantee: &Guarantee<S>) -> Self {
+        self.needs.push(guarantee.value.clone());
+        self
+    }
+
+    /// The values of the guarantees it gives, in the order it declares them.
+    pub fn given(&self) -> impl Iterator<Item = &str> {
+        self.gives.iter().map(Guarantee::value)
+    }
+
+    /// The values of the guarantees it needs, in the order it declares them.
+    pub fn needed(&self) -> impl Iterator<Item = &str> {
+        self.needs.iter().map(String::as_str)
+    }
+
+    /// Whether it gives the guarantee whose value is `value`.
+    fn gives_value(&self, value: &str) -> bool {
+        self.gives.iter().any(|given| given.value == value)
+    }
+
+    /// Runs it over `state`, then checks each guarantee it gives that has a check. Its failure is the extraction's, as
+    /// it is: an option that isn't valid says so.
     pub fn run(&self, state: &mut S::At<'_>) -> Result<()> {
-        (self.run)(state)
+        (self.run)(state)?;
+        for given in &self.gives {
+            if given.check.as_ref().is_some_and(|check| !check(state)) {
+                bail!(
+                    "{}",
+                    say(messages::GUARANTEE_BROKEN, &[("stage", &self.name), ("guarantee", &given.value)])
+                );
+            }
+        }
+        Ok(())
     }
 }
 
@@ -158,13 +288,31 @@ impl<S: State> Pipeline<S> {
         Some(say(messages::STAGE_DUPLICATE, &[("name", repeated), ("stages", &names.join(", "))]))
     }
 
-    /// Fails, saying what's wrong, when the composition names a stage it doesn't have or has two stages with one name:
-    /// an extraction checks it before it reads anything, so no other failure comes first.
+    /// What's wrong when a stage needs a guarantee no stage before it gives: the first such need, in the order the
+    /// stages run, naming the first stage after it that gives it, if one does.
+    fn unmet(&self) -> Option<String> {
+        let stages: Vec<&Stage<S>> = self.stages().collect();
+        stages.iter().enumerate().find_map(|(at, stage)| {
+            let need = stage
+                .needs
+                .iter()
+                .find(|need| !stages[..at].iter().any(|earlier| earlier.gives_value(need)))?;
+            let pair = [("stage", stage.name.as_str()), ("guarantee", need.as_str())];
+            Some(match stages[at + 1..].iter().find(|later| later.gives_value(need)) {
+                Some(giver) => say(messages::GUARANTEE_GIVEN_LATER, &[pair[0], pair[1], ("giver", &giver.name)]),
+                None => say(messages::GUARANTEE_NOT_GIVEN, &pair),
+            })
+        })
+    }
+
+    /// Fails, saying what's wrong, when the composition names a stage it doesn't have, has two stages with one name,
+    /// drops a guarantee in a replacement or runs a stage before any stage gives a guarantee it needs: an extraction
+    /// checks it before it reads anything, so no other failure comes first.
     pub fn check(&self) -> Result<()> {
         if let Some(failure) = self.0.iter().find_map(|stage| stage.failure.as_deref()) {
             bail!("{failure}");
         }
-        match self.duplicate() {
+        match self.duplicate().or_else(|| self.unmet()) {
             Some(failure) => bail!("{failure}"),
             None => Ok(()),
         }
@@ -197,13 +345,26 @@ impl<S: State> Pipeline<S> {
         this.unique()
     }
 
-    /// These stages with the one named `name` replaced by `with`. Without one, the composition fails when it runs.
+    /// These stages with the one named `name` replaced by `with`. Without one, or when `with` doesn't give each
+    /// guarantee the stage it replaces gave, the composition fails when it runs.
     pub fn replace(self, name: &str, with: Stage<S>) -> Self {
         let mut this = self.unique();
         let Some(at) = this.index(name) else {
             return this.missing("in place of", name);
         };
-        this.0[at] = with;
+        let replaced = std::mem::replace(&mut this.0[at], with);
+        let dropped = replaced.gives.iter().find(|given| !this.0[at].gives_value(&given.value));
+        if let Some(dropped) = dropped {
+            let failure = say(
+                messages::GUARANTEE_DROPPED,
+                &[
+                    ("stage", &this.0[at].name),
+                    ("replaced", &replaced.name),
+                    ("guarantee", &dropped.value),
+                ],
+            );
+            return this.failing(failure);
+        }
         this.unique()
     }
 

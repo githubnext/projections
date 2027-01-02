@@ -314,6 +314,47 @@
       "placeholders": {"name":"the stages' name","stages":"the pipeline's stages, in order, separated by `, `"}
     },
     {
+      "name": "guaranteeNotGiven",
+      "when": "a stage needs a guarantee no stage of the pipeline gives",
+      "template": "`{stage}` needs `{guarantee}`, which no stage of the pipeline gives",
+      "placeholders": {"stage":"the stage's name","guarantee":"the guarantee's value"}
+    },
+    {
+      "name": "guaranteeGivenLater",
+      "when": "a stage needs a guarantee only a stage after it gives",
+      "template": "`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`",
+      "placeholders": {
+        "stage": "the stage's name",
+        "guarantee": "the guarantee's value",
+        "giver": "the first stage after it that gives the guarantee"
+      }
+    },
+    {
+      "name": "guaranteeDropped",
+      "when": "a stage replaces one that gives a guarantee and gives none of that name",
+      "template": "`{stage}` replaces `{replaced}` without giving `{guarantee}`, which `{replaced}` gives: give it, or compose the stage another way",
+      "placeholders": {
+        "stage": "the replacing stage's name",
+        "replaced": "the replaced stage's name",
+        "guarantee": "the guarantee's value"
+      }
+    },
+    {
+      "name": "guaranteeBroken",
+      "when": "a stage that gives a guarantee has run and the guarantee's check finds it doesn't hold",
+      "template": "`{stage}` gives `{guarantee}`, which doesn't hold once it has run",
+      "placeholders": {"stage":"the stage's name","guarantee":"the guarantee's value"}
+    },
+    {
+      "name": "guaranteeName",
+      "when": "a guarantee's extractor or name isn't lowercase words joined by hyphens",
+      "template": "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `{extractor}` and `{name}`",
+      "placeholders": {
+        "extractor": "the extractor's part, quoted as given",
+        "name": "the guarantee's own name, quoted as given"
+      }
+    },
+    {
       "name": "extensionLostItem",
       "when": "an extension's extraction lacks an item the built-in's has",
       "template": "The extension lost built-in item {id}",
@@ -990,7 +1031,12 @@
       "required": false,
       "description": "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads."
     },
-    {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."}
+    {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."},
+    {
+      "name": "guarantees",
+      "required": false,
+      "description": "What stages need and give: guarantees, checked when a pipeline is composed and after each stage runs (decision 0231)."
+    }
   ],
   "families": [
     {
@@ -1045,6 +1091,12 @@
       "tier": "pipeline",
       "cases": "sdk/composition.json",
       "description": "Pipelines of stages and operations on them (before, after, in place of, without); the order the stages run in, or the shared message for a stage the pipeline lacks or has twice."
+    },
+    {
+      "name": "guarantees",
+      "tier": "guarantees",
+      "cases": "sdk/guarantees.json",
+      "description": "A guarantee's value made from an extractor and a name, or the shared message for one that isn't valid; or a pipeline of stages that need and give guarantees, some checked, and operations on it; the stages' names, or the names of the stages as they run, or the shared message for the first guarantee a stage needs before one gives it, a replacement drops or a check finds broken."
     },
     {
       "name": "preservation",

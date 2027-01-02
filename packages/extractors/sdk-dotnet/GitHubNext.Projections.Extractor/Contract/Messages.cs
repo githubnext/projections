@@ -104,6 +104,21 @@ internal static partial class Messages
     /// <summary>Said when a pipeline has two stages with one name.</summary>
     internal const string StageDuplicate = "the pipeline has two stages named `{name}`; its stages are {stages}";
 
+    /// <summary>Said when a stage needs a guarantee no stage of the pipeline gives.</summary>
+    internal const string GuaranteeNotGiven = "`{stage}` needs `{guarantee}`, which no stage of the pipeline gives";
+
+    /// <summary>Said when a stage needs a guarantee only a stage after it gives.</summary>
+    internal const string GuaranteeGivenLater = "`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`";
+
+    /// <summary>Said when a stage replaces one that gives a guarantee and gives none of that name.</summary>
+    internal const string GuaranteeDropped = "`{stage}` replaces `{replaced}` without giving `{guarantee}`, which `{replaced}` gives: give it, or compose the stage another way";
+
+    /// <summary>Said when a stage that gives a guarantee has run and the guarantee's check finds it doesn't hold.</summary>
+    internal const string GuaranteeBroken = "`{stage}` gives `{guarantee}`, which doesn't hold once it has run";
+
+    /// <summary>Said when a guarantee's extractor or name isn't lowercase words joined by hyphens.</summary>
+    internal const string GuaranteeName = "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `{extractor}` and `{name}`";
+
     /// <summary>Said when an extension's extraction lacks an item the built-in's has.</summary>
     internal const string ExtensionLostItem = "The extension lost built-in item {id}";
 

@@ -121,6 +121,21 @@ final class Messages
     /** Said when a pipeline has two stages with one name. */
     public const string STAGE_DUPLICATE = 'the pipeline has two stages named `{name}`; its stages are {stages}';
 
+    /** Said when a stage needs a guarantee no stage of the pipeline gives. */
+    public const string GUARANTEE_NOT_GIVEN = '`{stage}` needs `{guarantee}`, which no stage of the pipeline gives';
+
+    /** Said when a stage needs a guarantee only a stage after it gives. */
+    public const string GUARANTEE_GIVEN_LATER = '`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`';
+
+    /** Said when a stage replaces one that gives a guarantee and gives none of that name. */
+    public const string GUARANTEE_DROPPED = '`{stage}` replaces `{replaced}` without giving `{guarantee}`, which `{replaced}` gives: give it, or compose the stage another way';
+
+    /** Said when a stage that gives a guarantee has run and the guarantee's check finds it doesn't hold. */
+    public const string GUARANTEE_BROKEN = '`{stage}` gives `{guarantee}`, which doesn\'t hold once it has run';
+
+    /** Said when a guarantee's extractor or name isn't lowercase words joined by hyphens. */
+    public const string GUARANTEE_NAME = 'a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `{extractor}` and `{name}`';
+
     /** Said when an extension's extraction lacks an item the built-in's has. */
     public const string EXTENSION_LOST_ITEM = 'The extension lost built-in item {id}';
 

@@ -18,6 +18,8 @@ use std::io::{Read, Write};
 use std::process::{Command, ExitCode, Stdio};
 use std::rc::Rc;
 
+#[path = "conformance/guarantees.rs"]
+mod guarantees;
 #[path = "conformance/harness.rs"]
 mod harness;
 #[path = "conformance/native.rs"]
@@ -67,6 +69,7 @@ fn answer(input: &str) -> Result<Value> {
         "failures" => failures(case),
         "result" => result::answer(case, CASE),
         "composition" => composition(case),
+        "guarantees" => guarantees::answer(case),
         "preservation" => harness::preservation(case),
         "well-formed" => harness::well_formed(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),

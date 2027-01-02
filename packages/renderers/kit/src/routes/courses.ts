@@ -1,7 +1,7 @@
 // Where two routes run on one course: one drawn over the other hides it there.
 import type {Point} from '../edge-arrows.js'
-import {sampleSpline, type Spline} from '../splines.js'
-import {cellKeyOffset, cellKeyStride, hidingLength} from '../constants.js'
+import {pieceSampleCount, pieceSamples, type Spline} from '../splines.js'
+import {cellKeyOffset, cellKeyStride, hidingLength, segmentPoints} from '../constants.js'
 export {hidingLength} from '../constants.js'
 
 /** How near, in layout units, two strokes run to read as one line: within a stroke's width of each other. */
@@ -30,18 +30,42 @@ interface Entry<K> {
   y: number
 }
 
+/** Left, right, top and bottom. */
+type Box = readonly [number, number, number, number]
+
+const meets = (a: Box, b: Box) => a[0] <= b[1] && a[1] >= b[0] && a[2] <= b[3] && a[3] >= b[2]
+
+/** The bounds of `points`, `touching` wider on every side. */
+function widened(points: Iterable<Point>): Box {
+  let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity]
+  for (const point of points) {
+    left = Math.min(left, point.x)
+    right = Math.max(right, point.x)
+    top = Math.min(top, point.y)
+    bottom = Math.max(bottom, point.y)
+  }
+  return [left - touching, right + touching, top - touching, bottom + touching]
+}
+
 interface Course {
   route: Spline
   group: string
   /** Bounds of its control points (which hold the whole curve), `touching` wider on every side. */
-  box: readonly [number, number, number, number]
-  /** Its samples and their cells, once a route drawn differently comes near enough to need them. */
-  sampled?: {cells: number[]; points: Point[]}
+  box: Box
+  /** Each cubic segment's bounds likewise: a point of another route can come near only where one of these meets its own. */
+  pieces: Box[]
+  /** Each segment's samples (`pieceSamples`; the first also holds the route's start), once a route needs them. */
+  samples: (Point[] | undefined)[]
+  /** The cells its sampled segments' entries are in. */
+  cells: Set<number>
 }
 
 /**
  * An empty `CourseIndex` of routes drawn as `drawing` says: only routes drawn differently can hide one another. A route
- * is sampled into cells only once a route drawn differently has bounds that meet its own: most never are.
+ * is sampled into cells segment by segment, and only where a route drawn differently comes near enough to need it: a
+ * point can be within `touching` of another route only inside the bounds of one of that route's segments, so the long
+ * stretches of a route that no other comes near are never sampled or looked up. The result is as if every route were
+ * sampled whole.
  */
 export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
   // Each cell's samples by drawing, so a route's own drawing (a trunk of routes drawn alike) costs nothing to pass over.
@@ -50,7 +74,7 @@ export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
   const remove = (key: K) => {
     const known = courses.get(key)
     if (!known) return
-    for (const cell of new Set(known.sampled?.cells ?? [])) {
+    for (const cell of known.cells) {
       const groups = cells.get(cell)
       if (!groups) continue
       const list = (groups.get(known.group) ?? []).filter(entry => entry.key !== key)
@@ -60,13 +84,18 @@ export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
     }
     courses.delete(key)
   }
-  const sample = (key: K, course: Course) => {
-    if (course.sampled) return course.sampled
-    const points = course.route.length ? sampleSpline(course.route, spacing) : []
-    const keys: number[] = []
+  /** How many samples segment `piece` has, without entering them into the cells. */
+  const pieceCount = (course: Course, piece: number) =>
+    course.samples[piece]?.length ?? pieceSampleCount(course.route, piece * segmentPoints, spacing) + (piece === 0 ? 1 : 0)
+  /** Segment `piece`'s samples, entered into the cells the first time they are needed. */
+  const sample = (key: K, course: Course, piece: number): Point[] => {
+    const known = course.samples[piece]
+    if (known) return known
+    const points = pieceSamples(course.route, piece * segmentPoints, spacing)
+    if (piece === 0) points.unshift(course.route[0]!)
     for (const point of points) {
       const cell = cellOf(point.x, point.y)
-      keys.push(cell)
+      course.cells.add(cell)
       const groups = cells.get(cell) ?? new Map<string, Entry<K>[]>()
       cells.set(cell, groups)
       const entry = {key, x: point.x, y: point.y}
@@ -74,18 +103,16 @@ export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
       if (list) list.push(entry)
       else groups.set(course.group, [entry])
     }
-    return (course.sampled = {cells: keys, points})
+    course.samples[piece] = points
+    return points
   }
   const set = (key: K, route: Spline) => {
     remove(key)
-    let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity]
-    for (const point of route) {
-      left = Math.min(left, point.x)
-      right = Math.max(right, point.x)
-      top = Math.min(top, point.y)
-      bottom = Math.max(bottom, point.y)
+    const pieces: Box[] = []
+    for (let index = 0; index + segmentPoints < route.length; index += segmentPoints) {
+      pieces.push(widened(route.slice(index, index + segmentPoints + 1)))
     }
-    courses.set(key, {route, group: drawing(key), box: [left - touching, right + touching, top - touching, bottom + touching]})
+    courses.set(key, {route, group: drawing(key), box: widened(route), pieces, samples: [], cells: new Set()})
   }
   const nearby = (point: Point, group: string, counted: ((other: K) => boolean) | undefined, found: Set<K>) => {
     const [column, row] = [Math.floor(point.x / touching), Math.floor(point.y / touching)]
@@ -107,28 +134,51 @@ export function courseIndex<K>(drawing: (key: K) => string): CourseIndex<K> {
   const along = (key: K, counted?: (other: K) => boolean) => {
     const own = courses.get(key)
     if (!own) return []
-    // Only routes drawn differently whose bounds meet this one's can run along it; they are sampled now, if they weren't.
-    const [left, right, top, bottom] = own.box
-    const reachable = [...courses].filter(
-      ([other, {box, group}]) =>
-        group !== own.group && other !== key && box[0] <= right && box[1] >= left && box[2] <= bottom && box[3] >= top,
-    )
-    if (!reachable.length) return []
-    for (const [other, course] of reachable) sample(other, course)
-    const runs = new Map<K, number>()
-    const hidden = new Set<K>()
-    const near = new Set<K>()
-    for (const point of sample(key, own).points) {
-      near.clear()
-      nearby(point, own.group, counted, near)
-      for (const other of runs.keys()) if (!near.has(other)) runs.delete(other)
-      for (const other of near) {
-        const run = (runs.get(other) ?? 0) + spacing
-        runs.set(other, run)
-        if (run > hidingLength) hidden.add(other)
-      }
+    // Its segments another route drawn differently can come near, the other route's segments that can come near it
+    // sampled now, if they weren't.
+    const near = own.pieces.map(() => false)
+    for (const [other, course] of courses) {
+      if (course.group === own.group || other === key || !meets(course.box, own.box)) continue
+      course.pieces.forEach((box, piece) => {
+        if (!meets(box, own.box)) return
+        let reaches = false
+        own.pieces.forEach((ownBox, ownPiece) => {
+          if (!meets(box, ownBox)) return
+          near[ownPiece] = true
+          reaches = true
+        })
+        if (reaches) sample(other, course, piece)
+      })
     }
-    return [...hidden]
+    const runs = new Map<K, number>()
+    // Each hidden route by the sample where its run first passed `hidingLength`.
+    const hidden = new Map<K, number>()
+    const found = new Set<K>()
+    let at = 0
+    near.forEach((reached, piece) => {
+      // A segment no other route comes near breaks every run along it.
+      if (!reached) {
+        runs.clear()
+        at += pieceCount(own, piece)
+        return
+      }
+      for (const point of sample(key, own, piece)) {
+        at++
+        found.clear()
+        nearby(point, own.group, counted, found)
+        for (const other of runs.keys()) if (!found.has(other)) runs.delete(other)
+        for (const other of found) {
+          const run = (runs.get(other) ?? 0) + spacing
+          runs.set(other, run)
+          if (run > hidingLength && !hidden.has(other)) hidden.set(other, at)
+        }
+      }
+    })
+    if (hidden.size < 2) return [...hidden.keys()]
+    // Ordered where each run passed `hidingLength`, then as the routes were added: never by the order they happened to be
+    // sampled in, so the result doesn't depend on which routes were asked about before.
+    const order = new Map([...courses.keys()].map((other, index) => [other, index]))
+    return [...hidden.keys()].sort((a, b) => hidden.get(a)! - hidden.get(b)! || order.get(a)! - order.get(b)!)
   }
   return {set, along}
 }

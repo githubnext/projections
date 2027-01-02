@@ -62,11 +62,27 @@ export function cubicPoint(p0: Point, c1: Point, c2: Point, p1: Point, t: number
 export function sampleSpline(points: Spline, spacing = sampleSpacing): Point[] {
   const samples: Point[] = [points[0]!]
   for (let index = 0; index + segmentPoints < points.length; index += segmentPoints) {
-    const [p0, c1, c2, p1] = points.slice(index, index + cubicPoints) as [Point, Point, Point, Point]
-    const length = Math.hypot(c1.x - p0.x, c1.y - p0.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(p1.x - c2.x, p1.y - c2.y)
-    const count = Math.max(1, Math.ceil(length / spacing))
-    for (let step = 1; step <= count; step++) samples.push(cubicPoint(p0, c1, c2, p1, step / count))
+    for (const point of pieceSamples(points, index, spacing)) samples.push(point)
   }
+  return samples
+}
+
+/** How many points `pieceSamples` takes along the segment starting at `index`, from its control polygon's length. */
+export function pieceSampleCount(points: Spline, index: number, spacing = sampleSpacing): number {
+  const [p0, c1, c2, p1] = points.slice(index, index + cubicPoints) as [Point, Point, Point, Point]
+  const length = Math.hypot(c1.x - p0.x, c1.y - p0.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(p1.x - c2.x, p1.y - c2.y)
+  return Math.max(1, Math.ceil(length / spacing))
+}
+
+/**
+ * The points `sampleSpline` takes along one segment of a chain, the one starting at `index`: about `spacing` apart, its
+ * end included and its start (the previous segment's end, or the chain's start) not.
+ */
+export function pieceSamples(points: Spline, index: number, spacing = sampleSpacing): Point[] {
+  const [p0, c1, c2, p1] = points.slice(index, index + cubicPoints) as [Point, Point, Point, Point]
+  const count = pieceSampleCount(points, index, spacing)
+  const samples: Point[] = []
+  for (let step = 1; step <= count; step++) samples.push(cubicPoint(p0, c1, c2, p1, step / count))
   return samples
 }
 

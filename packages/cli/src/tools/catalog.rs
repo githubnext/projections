@@ -123,7 +123,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "test",
             title: "Test projections",
-            description: "Run projections' tests, as `projections test` does, by kind: comparators (each comparator.test.yaml's cases, sandboxed), rules (each rules.test.yaml's cases, and that every rule fires and has a conforming witness), extractors (the working tree extracts, reruns and its scope and own files give the same extraction, the structural rules over it, and HEAD compares with it) and renderers (a custom renderer's build, then the renderer checks in a headless browser on the working tree, HEAD → working tree and its package's scenarios.json). Omit kinds for all of them. Reports each step as pass, fail, warn or skip, with why. Run it after check with scope static, before saying a projection works; kinds [\"comparators\", \"rules\"] is the fast loop. Never writes: update_snapshots rewrites comparator snapshots. Omitted projections default to the one the current view shows (current_view).",
+            description: "Run projections' tests, as `projections test` does, by kind: comparators (each comparator.test.yaml's cases, sandboxed), rules (each rules.test.yaml's cases, and that every rule fires and has a conforming witness), extractors (the working tree extracts and reruns the same, the structural rules over it, and HEAD compares with it) and renderers (a custom renderer's build, then the renderer checks in a headless browser). Omit kinds for all of them. Reports each step as pass, fail, warn or skip, with why. Run it after check with scope static, before saying a projection works; kinds [\"comparators\", \"rules\"] is the fast loop. The renderers kind builds a custom renderer that declares a build; it never updates snapshots (update_snapshots does). Omitted projections default to the one the current view shows (current_view); projections [] tests every projection, and with comparators, also the comparator test files no projection uses.",
             input_schema: object(
                 json!({
                     "projections": projection_ids("The projections to test; default the current view's (current_view), else every one the working tree defines"),
@@ -135,7 +135,7 @@ pub fn catalog() -> Vec<Tool> {
                 }),
                 &[],
             ),
-            read_only: true,
+            read_only: false,
             destructive: false,
             trust: Trust::Extract,
             view: false,

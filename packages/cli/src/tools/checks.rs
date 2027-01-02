@@ -68,7 +68,7 @@ pub(super) async fn prepare(service: &Service, input: &Value) -> Answer {
 }
 
 /// The strings of `input[key]`, an array.
-fn strings(input: &Value, key: &str) -> Vec<String> {
+pub(super) fn strings(input: &Value, key: &str) -> Vec<String> {
     input[key]
         .as_array()
         .into_iter()
@@ -79,45 +79,49 @@ fn strings(input: &Value, key: &str) -> Vec<String> {
 
 /// Runs `options` for the `check` or `test` tool and summarizes the report: each projection's steps, with a failed
 /// run as the tool's error.
-async fn run(runner: &crate::runtime::Runner, options: crate::check::Options) -> Answer {
+pub(super) async fn run(runner: &crate::runtime::Runner, options: crate::check::Options) -> Answer {
     let cancel = runner.cancel.clone();
     let _cancel = OnDrop(Some(move || cancel.store(true, std::sync::atomic::Ordering::SeqCst)));
     let report = crate::check::check(runner, options).await?;
+    let steps = |steps: &Value| -> Vec<Value> { steps.as_array().into_iter().flatten().map(summarized).collect() };
     let projections: Vec<Value> = report["projections"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|projection| {
-            let steps: Vec<Value> = projection["steps"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|step| {
-                    let mut value = json!({"id": step["id"], "title": step["title"], "status": step["status"], "message": step["message"]});
-                    // A failed scenario's rerun, the test command a moving step runs under, and a rules step's
-                    // findings at their places, for an editor's problems.
-                    for key in ["rerun", "moving", "problems"] {
-                        if let Some(field) = step.get(key) {
-                            value[key] = field.clone();
-                        }
-                    }
-                    value
-                })
-                .collect();
-            json!({"id": projection["id"], "title": projection["title"], "ok": projection["ok"], "steps": steps})
-        })
+        .map(|projection| json!({"id": projection["id"], "title": projection["title"], "ok": projection["ok"], "steps": steps(&projection["steps"])}))
         .collect();
     let mut structured = json!({"ok": report["ok"], "projections": projections});
     if let Some(kinds) = report.get("kinds") {
         structured["kinds"] = kinds.clone();
+    }
+    if let Some(suites) = report.get("suites") {
+        structured["suites"] = json!(steps(suites));
     }
     let mut outcome = Outcome::new(crate::check::text(&report), structured);
     outcome.error = report["ok"] != true;
     Ok(outcome)
 }
 
-/// The options both tools start from: the projections asked for, and 60 seconds per renderer scenario.
-fn options(runner: &crate::runtime::Runner, input: &Value, mode: crate::check::Mode, render: bool) -> crate::check::Options {
+/// A step as the tools report it: its status and message, a failed scenario's rerun, the test command a moving step
+/// runs under, a rules step's findings at their places (for an editor's problems), and a comparator tests step's
+/// coverage.
+fn summarized(step: &Value) -> Value {
+    let mut value = json!({"id": step["id"], "title": step["title"], "status": step["status"], "message": step["message"]});
+    for key in ["rerun", "moving", "problems", "coverage"] {
+        if let Some(field) = step.get(key) {
+            value[key] = field.clone();
+        }
+    }
+    value
+}
+
+/// The options both tools start from: the projections asked for, and for the check tool, 60 seconds per renderer
+/// scenario; the test tool's renderer checks take the measured budget `projections test` gives them.
+pub(super) fn options(runner: &crate::runtime::Runner, input: &Value, mode: crate::check::Mode, render: bool) -> crate::check::Options {
+    let timeout = match mode {
+        crate::check::Mode::Test(_) => None,
+        _ => Some(Duration::from_secs(60)),
+    };
     crate::check::Options {
         ids: strings(input, "projections"),
         render,
@@ -127,7 +131,7 @@ fn options(runner: &crate::runtime::Runner, input: &Value, mode: crate::check::M
         sandbox: crate::browser::Sandbox::from_environment(),
         png: None,
         from: None,
-        timeout: Some(Duration::from_secs(60)),
+        timeout,
         cancel: runner.cancel.clone(),
         update: false,
         coverage: input["coverage"] == true,
@@ -158,35 +162,6 @@ pub(super) async fn check(service: &Service, input: &Value) -> Answer {
     }
     let render = input["render"] == true;
     run(&runner, options(&runner, input, crate::check::Mode::Check, render)).await
-}
-
-/// `test`: the kinds of test asked for (every one by default), as `projections test` runs them, with the renderer checks
-/// in a headless browser unless `browser: false`.
-pub(super) async fn test(service: &Service, input: &Value) -> Answer {
-    use crate::check::Kind;
-    let runner = service.runner().without_trials();
-    let mut kinds = Vec::new();
-    for name in strings(input, "kinds") {
-        let Some(kind) = Kind::ALL.into_iter().find(|kind| kind.name() == name) else {
-            return Err(Failure(format!(
-                "No kind of test {name}: the kinds are comparators, rules, extractors and renderers"
-            )));
-        };
-        kinds.push(kind);
-    }
-    let browser = input["browser"] != false;
-    let renders = kinds.is_empty() || kinds.contains(&Kind::Renderers);
-    let narrows = !(strings(input, "scenarios").is_empty() && strings(input, "checks").is_empty());
-    if narrows && !(renders && browser) {
-        return Err(Failure::from(
-            "scenarios and checks narrow the renderer checks, which run only with the renderers kind and a browser",
-        ));
-    }
-    let mode = crate::check::Mode::Test(crate::check::Test {
-        kinds,
-        ci: crate::runtime::in_ci(),
-    });
-    run(&runner, options(&runner, input, mode, renders && browser)).await
 }
 
 /// A comparator test run's results: per file and projection, counts and failures.

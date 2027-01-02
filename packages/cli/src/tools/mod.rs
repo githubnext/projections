@@ -20,6 +20,7 @@ mod read;
 mod replay;
 mod screenshot;
 mod surface;
+mod testing;
 #[cfg(test)]
 mod tests;
 mod views;
@@ -295,7 +296,7 @@ pub async fn call_with_views(
         "explore" => read::explore(service).await,
         "sweep" => read::sweep(service, &input).await,
         "check" => checks::check(service, &input).await,
-        "test" => checks::test(service, &input).await,
+        "test" => testing::test(service, &input).await,
         "prepare" => checks::prepare(service, &input).await,
         "run_comparator_tests" => checks::run_comparator_tests(service, &input).await,
         "describe_part" => authoring::describe::describe_part(&input),

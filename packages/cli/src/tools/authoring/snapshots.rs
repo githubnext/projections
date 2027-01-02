@@ -99,12 +99,34 @@ pub(in crate::tools) async fn update_snapshots(service: &Service, host: Host, in
             structured["written"] = json!(files);
             Ok(Outcome::new(
                 format!(
-                    "Wrote {}: {}. Run test with kinds [\"comparators\"] to see them pass.\n",
+                    "Wrote {}: {}. {}\n",
                     plural(names.len(), "snapshot", "snapshots"),
-                    names.join(", ")
+                    names.join(", "),
+                    rerun(&written)
                 ),
                 structured,
             ))
         }
     }
+}
+
+/// How to see the updated snapshots pass: the test tool's comparator tests of the projections whose runs wrote them, or
+/// of every projection (projections []), which also runs the test files no projection uses.
+fn rerun(written: &Value) -> String {
+    let results: Vec<&Value> = written["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|result| result["written"].as_array().is_some_and(|files| !files.is_empty()))
+        .collect();
+    let mut projections: Vec<&str> = results.iter().filter_map(|result| result["projection"].as_str()).collect();
+    projections.sort_unstable();
+    projections.dedup();
+    let standalone = results.iter().any(|result| result["projection"].is_null());
+    let named = if standalone || projections.is_empty() {
+        "[]".to_owned()
+    } else {
+        serde_json::to_string(&projections).unwrap_or_else(|_| "[]".to_owned())
+    };
+    format!("Run test with kinds [\"comparators\"] and projections {named} to see them pass.")
 }

@@ -303,6 +303,27 @@ async fn read_only_tools_answer_from_the_repository() {
     assert_eq!(tested.structured["kinds"], json!(["comparators"]));
     assert!(tested.text.contains("fail Comparator tests: 1 of 1 case failed"), "{}", tested.text);
     assert!(tested.text.ends_with("Some tests failed.\n"), "{}", tested.text);
+    // Coverage reaches the structured result, and an option of a kind the run leaves out is refused.
+    let covered = call(
+        &service,
+        "test",
+        json!({"projections": ["deps"], "kinds": ["comparators"], "coverage": true}),
+    )
+    .await;
+    let step = &covered.structured["projections"][0]["steps"][1];
+    assert!(step["coverage"].is_object(), "{step}");
+    let refused = call(
+        &service,
+        "test",
+        json!({"projections": ["deps"], "kinds": ["rules"], "coverage": true}),
+    )
+    .await;
+    assert!(refused.error, "{}", refused.text);
+    assert!(
+        refused.text.starts_with("coverage belongs to the comparators tests"),
+        "{}",
+        refused.text
+    );
 
     // The snapshot isn't written yet, so the case fails, saying so.
     let tested = call(&service, "run_comparator_tests", json!({})).await;
@@ -459,6 +480,13 @@ async fn writes_preview_then_confirm_and_refuse_a_stale_preview() {
     let updated = call(&service, "update_snapshots", json!({"confirm": token})).await;
     assert!(!updated.error, "{}", updated.text);
     assert!(updated.text.contains("tools/snapshots/plain.json"), "{}", updated.text);
+    assert!(
+        updated
+            .text
+            .contains("Run test with kinds [\"comparators\"] and projections [\"deps\"] to see them pass."),
+        "{}",
+        updated.text
+    );
     assert!(root.join("tools/snapshots/plain.json").is_file());
     let current = call(&service, "update_snapshots", json!({})).await;
     assert!(current.text.contains("nothing to update"), "{}", current.text);

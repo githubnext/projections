@@ -1,8 +1,8 @@
 # Fact editions: a fact missing on one side is never ambiguous
 
-Status: accepted as decision [0071](../../../.decisions/0071-fact-editions.md);
-nothing here is implemented yet. Its design questions are settled
-([Settled](#settled)).
+Status: accepted, under decision
+[0206](../../../.decisions/0206-unknown-rather-than-a-guess.md); nothing here is
+implemented yet. Its design questions are settled ([Settled](#settled)).
 
 A pull request's base is often extracted by an older release than its head, and
 one CLI compares both files. When a fact (a field of an item's `data`) is
@@ -19,47 +19,41 @@ sides know, recovering a fact from the declaration itself where they can.
 
 ## Settled decisions this touches
 
-- [0043](../../../.decisions/0043-public-api-fidelity.md), _a public API change
-  is never silently invisible_. It made `contract.printed` the one fact whose
+- [0205](../../../.decisions/0205-correctness-first.md), _correctness comes
+  first_. An earlier decision made `contract.printed` the one fact whose
   one-sided presence is no change, "only `printed`", and set the readers-first
   rollout. This proposal generalizes that exception into a declaration any fact
-  can make, and keeps readers first. Its record, 0071, supersedes the "Only
-  `printed`" implication of 0043 and nothing else.
-- [0012](../../../.decisions/0012-additive-schemas.md), _additive schemas_.
-  Everything here is additive within `v0`: optional envelope and item fields,
-  and annotations on existing properties. An edition only grows, and a fact is
-  never removed from one.
-- [0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md), _a
-  schema field is replaced in three steps_. A fact's meaning, `since` and
+  can make, and keeps readers first. Its record superseded the "Only `printed`"
+  implication of the public API fidelity record and nothing else.
+- [0212](../../../.decisions/0212-schemas-evolve-additively.md), _additive
+  schemas_. Everything here is additive within `v0`: optional envelope and item
+  fields, and annotations on existing properties. An edition only grows, and a
+  fact is never removed from one.
+- [replacing a field](../../maintainers/schema-publishing.md#replacing-a-field),
+  _a schema field is replaced in three steps_. A fact's meaning, `since` and
   default never change within a major; a fact that must change is replaced this
   way, as `database/v0`'s `namespace` will be.
-- [0003](../../../.decisions/0003-ci-job-projects-own-commit.md), _a CI job
+- [0203](../../../.decisions/0203-ci-job-projects-own-commit.md), _a CI job
   projects only its own commit_. It is why the base and head come from different
   releases: the base's artifact was made by whatever release its own CI ran, and
   the consumer never re-extracts it. This proposal makes those artifacts
   comparable as they are, rather than asking anyone to re-extract.
-- [0004](../../../.decisions/0004-one-engine.md), _one Engine_. The rule lives
+- [0207](../../../.decisions/0207-one-engine.md), _one Engine_. The rule lives
   in the Rust Engine (change detection and integrity) and in the comparator
   runtime that feeds the rules, never in JavaScript. Reading an ecosystem's
   signature syntax to recover a fact stays in that ecosystem's rules.
-- [0009](../../../.decisions/0009-public-sdks-for-first-party.md) and
-  [0021](../../../.decisions/0021-built-ins-from-public-parts.md). The SDKs
-  write the edition for every extractor, first-party or not, from a public
-  constant generated from the schema.
-- [0018](../../../.decisions/0018-integrations-as-extractors.md),
-  [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md) and
-  [0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md).
+- [0209](../../../.decisions/0209-built-ins-from-public-parts.md), _built-ins
+  are made of public parts_. The SDKs write the edition for every extractor,
+  first-party or not, from a public constant generated from the schema. A team
+  can drop a stage, so one release can leave out a fact another run of the same
+  release records. The extraction has to be able to say so.
+- [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md).
   Extractors are versioned separately, in five ecosystems, and some aren't ours.
   So what an extraction knows has to be stated in the extraction, not looked up
   from a table of our releases.
-- [0019](../../../.decisions/0019-extractors-are-stage-pipelines.md),
-  _extractors are stage pipelines_. A team can drop a stage, so one release can
-  leave out a fact another run of the same release records. The extraction has
-  to be able to say so.
-- [0017](../../../.decisions/0017-correctness-over-zero-setup.md) and
-  [0011](../../../.decisions/0011-debt-only-steps-down.md). An honest `unknown`
-  beats a confident wrong answer, and the upgrade test's known failures only
-  shrink.
+- [0206](../../../.decisions/0206-unknown-rather-than-a-guess.md) and
+  [AGENTS.md](../../../AGENTS.md). An honest `unknown` beats a confident wrong
+  answer, and the upgrade test's known failures only shrink.
 
 The [subject presence](subject-presence.md) proposal made the same move at the
 envelope level: `presence` omitted means "not reported, which is unknown", never
@@ -226,7 +220,7 @@ declarations is `{"id": …}`, so a reported path names the member, not just
 
 **Fixed meaning.** A fact's meaning, `since` and `default` never change within a
 major. A fact whose meaning has to change is replaced in three steps
-([0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)):
+([replacing a field](../../maintainers/schema-publishing.md#replacing-a-field)):
 during the overlap, readers read the old form as the new one before comparing,
 and an item that writes both with values that disagree is invalid.
 
@@ -247,11 +241,10 @@ addition takes the next edition. An edition only grows.
 
 An extraction declares the edition its extractor writes for each schema and
 vocabulary it follows, and the facts it didn't record, for the whole run (a
-dropped stage,
-[0019](../../../.decisions/0019-extractors-are-stage-pipelines.md)) or for one
-item, an entity or a relationship (one declaration whose emit failed, one table
-whose namespace couldn't be resolved, one dependency whose `optional` couldn't
-be read):
+dropped stage, [0209](../../../.decisions/0209-built-ins-from-public-parts.md))
+or for one item, an entity or a relationship (one declaration whose emit failed,
+one table whose namespace couldn't be resolved, one dependency whose `optional`
+couldn't be read):
 
 ```json
 {
@@ -278,8 +271,7 @@ SDKs write `editions` from a constant generated from the schema (tools/sdkgen),
 and `unrecorded` from the stages that ran: each stage registers the facts it
 writes, and every fact of those editions that no stage registered is listed. So
 a third-party extractor that has no stage for a fact lists it without trying
-([0009](../../../.decisions/0009-public-sdks-for-first-party.md),
-[0021](../../../.decisions/0021-built-ins-from-public-parts.md)). A writer
+([0209](../../../.decisions/0209-built-ins-from-public-parts.md)). A writer
 outside the SDKs that writes `editions` claims every fact in them except the
 ones it lists.
 
@@ -354,9 +346,9 @@ fact held a non-default value and the other side holds the default (a
 `ref struct` that became a plain struct, against a base from before `refLike`),
 this fact reports nothing. The change still shows where another fact or the
 signature records it, and the rules' recovery (section 4) classifies it. That is
-the limit beside [0043](../../../.decisions/0043-public-api-fidelity.md): an
-older extraction can't report what it never recorded, and nothing here claims it
-did.
+the limit beside
+[0206](../../../.decisions/0206-unknown-rather-than-a-guess.md): an older
+extraction can't report what it never recorded, and nothing here claims it did.
 
 Facts are compared after the volatile and presentation paths the Engine already
 sets aside, such as `data.written`, which stay outside this rule.
@@ -393,7 +385,7 @@ itself: a reading that only shows the fact exists, such as a generic header
 without its parameters, recovers nothing. Recovery reads the declaration's facts
 and its `signature`, never the presentation in `data.written`. It belongs to the
 ecosystem's rules, which know its syntax, not to the Engine
-([0004](../../../.decisions/0004-one-engine.md)). It applies however the fact
+([0207](../../../.decisions/0207-one-engine.md)). It applies however the fact
 came to be unknown, an older writer or an unrecorded stage. A signature the
 rules can't read recovers nothing, and the fact stays unknown. Each ecosystem's
 rules declare the facts they recover and the forms of declaration each recovery
@@ -435,8 +427,7 @@ old and new value.
 The upgrade test ([#1848](https://github.com/githubnext/projections/pull/1848),
 `tools/scripts/upgrade.mjs`) compares the pinned release's extractions of every
 built-in fixture with this checkout's. It becomes edition-aware without adding
-to its known failures, which only shrink
-([0011](../../../.decisions/0011-debt-only-steps-down.md)).
+to its known failures, which only shrink ([AGENTS.md](../../../AGENTS.md)).
 
 **Identity.** A change passes only when the Engine marks it `unrecordedOnly` and
 each of its `unrecorded` facts has a finding for that path that is either
@@ -506,7 +497,7 @@ presentation or volatile. An SDK conformance case checks `editions` and
 author remembers, and four .NET facts got three different mechanisms. It also
 hides changes: a path in `ONE_SIDED` is skipped whenever one side lacks it, so
 if the head's value is one the base's extractor couldn't have seen, the change
-is silently nothing. 0043 forbids exactly that. And the allowlist lives in the
+is silently nothing. 0206 forbids exactly that. And the allowlist lives in the
 Engine, so third-party extractors can't add their facts to it.
 
 **B. Defaults alone, with no editions.** The schema declares defaults, and an
@@ -516,22 +507,22 @@ extractor couldn't see a non-default value. Take an unchanged `ref int F` with a
 base extracted before `fieldRefKind`: the base reads as the default `value`, the
 head records `ref`, and the comparator reports `value → ref`, CP0002, on an API
 nobody changed. A false `breaking` is worse than an honest `unknown`: reviewers
-learn to ignore the label (0017). Defaults are half of the answer; editions are
+learn to ignore the label (0205). Defaults are half of the answer; editions are
 the other half.
 
 **C. The producer's version, plus a minimum extractor version per fact.** The
 saved document's `provenance.extractor.version` (or `release`) is compared with
 a version on each fact. It needs no new envelope field. But raw extractor output
 has no provenance, and saved documents from command extractors have no release.
-Extractors are versioned per ecosystem (0018, 0048), and some are third-party,
-so each fact would need a version per extractor ID, kept in the schema or the
-Engine for extractors we don't own. And it can't express a dropped stage.
+Extractors are versioned per ecosystem (0208), and some are third-party, so each
+fact would need a version per extractor ID, kept in the schema or the Engine for
+extractors we don't own. And it can't express a dropped stage.
 
 **D. The full set of recorded facts in each extraction.** For example a list of
 every fact path. It is exact and handles dropped stages. But it costs a list of
 paths in every extraction (dozens for `api/v0` with a vocabulary), and the list
 can drift from what the extractor writes. Editions plus `unrecorded` say the
-same thing compactly, because facts are only ever appended (0012).
+same thing compactly, because facts are only ever appended (0212).
 
 **E. Placing an extraction without editions by its provenance release.** For
 bundled built-ins, `provenance.extractor.release` could map an old artifact to
@@ -603,8 +594,8 @@ each ecosystem's rules.
    the rest of the major: removing one would change how a saved document reads,
    and a moving upgrade pin can't show that no such document is still in use.
    The next major's upgrade step
-   ([0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)) is
-   where they can go.
+   ([replacing a field](../../maintainers/schema-publishing.md#replacing-a-field))
+   is where they can go.
 3. **Writers.** The SDKs (TypeScript, Python, .NET, Java, Go, Rust) write
    `editions` and `unrecorded`, with an SDK conformance case. Built-ins follow
    in the next release.
@@ -613,10 +604,12 @@ each ecosystem's rules.
    stage registers it. No Engine or rule edits for absence.
 5. **`database/v0` next.** Its `namespace` is "null or absent when the item is
    in the default one, or it's unknown". An edition alone can't split that, so
-   `database/v0` replaces it in three steps (0093) with a fact whose `default`
-   is the default namespace and whose unknown value an extractor lists in the
-   item's `unrecorded`. The old `namespace` reads as the new fact where it names
-   a namespace, and as unknown for that item where it's null or absent.
+   `database/v0` replaces it in three steps
+   ([replacing a field](../../maintainers/schema-publishing.md#replacing-a-field))
+   with a fact whose `default` is the default namespace and whose unknown value
+   an extractor lists in the item's `unrecorded`. The old `namespace` reads as
+   the new fact where it names a namespace, and as unknown for that item where
+   it's null or absent.
 
 ## Effects on the .NET facts
 

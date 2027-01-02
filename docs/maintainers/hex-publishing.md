@@ -20,7 +20,7 @@ for how a team adds it.
 `packages/extractors/sdk-elixir`: the files its `mix.exs` lists under `package`
 (`lib/`, `mix.exs`, `.formatter.exs`, the README and the license), never its
 tests, conformance driver or scripts. It depends on Elixir and OTP alone
-([0111](../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md)),
+([0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md)),
 and has the release version, in lockstep with the CLI: `@version` in `mix.exs`,
 which `npm run tools -- version <version>` writes and `tools version --tag`
 checks (see [releasing](releasing.md)).

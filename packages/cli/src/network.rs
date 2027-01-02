@@ -1,5 +1,5 @@
 //! The one gate every network access the CLI starts itself goes through ([no surprise network
-//! use](../../../docs/design/proposals/network.md), [0040](../../../.decisions/0040-no-surprise-network-use.md)).
+//! use](../../../docs/design/proposals/network.md), [0214](../../../.decisions/0214-network-never-a-surprise.md)).
 //!
 //! An access is allowed only on a [`Basis`]: it is the purpose of a command that is remote by name (`projections pr`,
 //! the Pull request… choice), the person turned remote use on by name, or it is a partial clone's own fetch. [`allow`]

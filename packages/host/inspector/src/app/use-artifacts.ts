@@ -1,5 +1,5 @@
 import {useMemo, useRef, useState, type Dispatch, type SetStateAction} from 'react'
-import {maxArtifactBytes} from '@githubnext/projections-engine/artifacts'
+import {maxArtifactBytes} from '@githubnext/projections-engine/artifacts/written'
 import {artifactChoices, type Artifact} from './artifacts.js'
 import {errorText} from './errors.js'
 import type {Marks} from './pairs.js'

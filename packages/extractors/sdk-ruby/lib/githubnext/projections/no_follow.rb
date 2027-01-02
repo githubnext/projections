@@ -3,7 +3,7 @@
 module GitHubNext
   module Projections
     # Reading a file beneath a directory without following a symbolic link or junction at any component below it, even
-    # one swapped in after the path was checked (.decisions/0073-reads-open-relative-to-each-directory.md): each
+    # one swapped in after the path was checked (.decisions/0218-declared-paths-stay-in-the-repository.md): each
     # directory is opened relative to the one before it, held open while the next is, as the runner and the other SDKs
     # read. Ruby's own `File.open` follows every component but the last, so the SDK calls the operating system through
     # Fiddle, which Ruby ships: `openat` with `O_NOFOLLOW` on Linux and macOS, and on Windows `NtCreateFile` relative to

@@ -29,7 +29,7 @@ pub fn main(id: &str, helpers: Helpers, script: Option<PathBuf>) -> ExitCode {
         .with_comparisons(compare)
     });
     // A built-in shares only the failures it reports with `fail`, in its own words; any other error is said in the
-    // SDK's (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+    // SDK's (.decisions/0216-shared-summaries-hold-authored-words.md).
     projections_extractor_sdk::serve(context, |cx| match &script {
         Some(script) => collect_script(id, cx, script),
         None => projections_extractor_catalog::collect(id, cx),

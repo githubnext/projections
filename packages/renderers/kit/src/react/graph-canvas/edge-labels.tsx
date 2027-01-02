@@ -10,7 +10,7 @@ import {useFilteredWith} from './filtered-with.js'
 import {formatKitMessage} from '../../messages.js'
 import {useKitMessages} from '../messages.js'
 
-/** A point as the `data-edge-label-centre` attribute writes it: `x,y`. */
+/** A point as the `data-edge-label-center` attribute writes it: `x,y`. */
 const pointText = ({x, y}: {x: number; y: number}) => `${x},${y}`
 
 /**
@@ -59,7 +59,7 @@ export function EdgeLabelLayer({
           {...(crowded ? {'data-edge-label-crowded': ''} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
-          data-edge-label-centre={pointText(center)}
+          data-edge-label-center={pointText(center)}
         >
           <title>{labelText(label)}</title>
           <PillShape box={box} />

@@ -24,3 +24,18 @@ fn a_run_with_remote_use_never_reuses_an_extraction_whose_need_only_remote_use_m
     assert_eq!(remote.remote_network(&chart), Some(true));
     assert_eq!(remote.remote_network(&plain), None);
 }
+
+#[test]
+fn a_scope_check_recorded_under_another_resolution_no_longer_vouches_for_it() {
+    use super::super::scope::Entry;
+    let scope = [Entry::File("obj/project.assets.json".to_owned())];
+    assert!(super::vouches(&super::record(&scope), &scope));
+    // One recorded before the runner recorded how it resolved a scope, or by another resolution, is checked again.
+    let earlier = serde_json::json!({"scope": ["obj/project.assets.json"], "at": "2026-12-01T00:00:00Z"});
+    assert!(!super::vouches(&earlier, &scope));
+    let mut other = super::record(&scope);
+    other["resolution"] = serde_json::json!(super::SCOPE_RESOLUTION - 1);
+    assert!(!super::vouches(&other, &scope));
+    // Nor does one for another scope.
+    assert!(!super::vouches(&super::record(&scope), &[Entry::Path("obj".to_owned())]));
+}

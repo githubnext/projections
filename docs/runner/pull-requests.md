@@ -29,11 +29,12 @@ named with `--id` that neither revision defines fails with a message saying
 where `pr` looked.
 
 `changedProjections` lists every projection whose definition or component code
-the pull request modifies, along with its notices; any projection newly added by
-the pull request is shown at the head revision alone (`head-only`). Parser-only
-installed adapters can run normally, whereas repository executables and
-tool-running adapters report explicit per-item `TRUST_REQUIRED` errors without
-discarding valid sibling projections.
+the pull request modifies, along with its notices (`noticeEntries`, and in
+English alone the deprecated `notices`); any projection newly added by the pull
+request is shown at the head revision alone (`head-only`). Parser-only installed
+adapters can run normally, whereas repository executables and tool-running
+adapters report explicit per-item `TRUST_REQUIRED` errors without discarding
+valid sibling projections.
 
 By default the command prints each comparison as text. Pass `--json` to print
 the review document, or `--output FILE` to write it to a new file that you can

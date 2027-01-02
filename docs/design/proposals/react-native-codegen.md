@@ -1,15 +1,14 @@
 # Proposal: React Native's native modules and components, linked through codegen
 
-Status: **the reading approach is decided
-([0096](../../../.decisions/0096-foreign-source-read-with-pinned-parsers.md));
-building the extractor is deferred until someone offers to
+Status: **the reading approach is decided; building the extractor is deferred
+until someone offers to
 ([#871](https://github.com/githubnext/projections/issues/871)).** Nothing here
 is implemented. The design is settled first, so that a contributor who offers to
 build `react-native-modules` gets an answer to every detail. It recommends how
-one extractor, in TypeScript, reads the native side of a React Native project;
-[decision 0096](../../../.decisions/0096-foreign-source-read-with-pinned-parsers.md)
-records the general rule that answer implies. The
-[open questions](#open-questions) remain open.
+one extractor, in TypeScript, reads the native side of a React Native project,
+and the general rule that answer implies, within the one seam of
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md).
+The [open questions](#open-questions) remain open.
 
 ## The recommendation
 
@@ -37,21 +36,15 @@ what would make it worth revisiting.
 
 ## Settled decisions this touches
 
-- [0018](../../../.decisions/0018-integrations-as-extractors.md): an integration
-  with a code ecosystem is an extractor in that ecosystem's language, installed
-  by its package manager; core has one seam, the extractor protocol, and no
-  facts layer. React Native's ecosystem is npm: specs are TypeScript or Flow,
-  `codegenConfig` is in `package.json` and codegen is a JavaScript package. So
-  the extractor is TypeScript, on the TypeScript SDK, even though most of what
-  it reads is Objective-C, Swift, Kotlin, Java and C++. How it reads that source
-  is its own concern ("how an extractor reads its source, and any helper it
-  runs, are its own"). The recommendation adds no seam to core.
-- [0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)
-  (superseding
-  [0067](../../../.decisions/0067-built-ins-move-to-their-ecosystem-runtime.md)):
-  a built-in for a code ecosystem is written in that ecosystem's language and
-  may require its runtime. It requires Node.js, which every React Native project
-  has, and never installs it.
+- [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
+  an integration with a code ecosystem is an extractor in that ecosystem's
+  language, installed by its package manager; core has one seam, the extractor
+  protocol, and no facts layer. React Native's ecosystem is npm: specs are
+  TypeScript or Flow, `codegenConfig` is in `package.json` and codegen is a
+  JavaScript package. So the extractor is TypeScript, on the TypeScript SDK,
+  even though most of what it reads is Objective-C, Swift, Kotlin, Java and C++.
+  How it reads that source, and any helper it runs, are its own concern. The
+  recommendation adds no seam to core.
 - [The extractor SDKs plan](extractor-sdks.md)
   ([#1876](https://github.com/githubnext/projections/pull/1876) revises it): the
   package is `@githubnext/projections-react-native`, bundled with the CLI until
@@ -62,50 +55,48 @@ what would make it worth revisiting.
   one language. The exception's mechanism, one conformance corpus that every
   implementation passes, is what would let another SDK reuse the native-syntax
   queries later ([why not now](#why-not-a-parsing-service-in-core)).
-- [0016](../../../.decisions/0016-like-a-test-runner.md): running repository
-  code requires `--trust`. Loading the project's installed codegen parser is the
-  same footing as `typescript-public-api` loading the project's `typescript`,
-  which needs no trust: it parses spec files, and runs none of the project's
-  code or configuration. Running the project's codegen executor, a script that
-  can load the project's configuration (`react-native.config.js`), is repository
-  tooling, so the optional mode that does it ([inputs](#inputs)) requires
-  `--trust`.
-- [0040](../../../.decisions/0040-no-surprise-network-use.md): no surprise
+- [0204](../../../.decisions/0204-projections-run-like-a-test-runner.md):
+  running repository code requires `--trust`. Loading the project's installed
+  codegen parser is the same footing as `typescript-public-api` loading the
+  project's `typescript`, which needs no trust: it parses spec files, and runs
+  none of the project's code or configuration. Running the project's codegen
+  executor, a script that can load the project's configuration
+  (`react-native.config.js`), is repository tooling, so the optional mode that
+  does it ([inputs](#inputs)) requires `--trust`. A built-in for a code
+  ecosystem may also require its runtime: this one requires Node.js, which every
+  React Native project has, and Projections never installs it
+  ([0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)).
+- [0214](../../../.decisions/0214-network-never-a-surprise.md): no surprise
   network use. Nothing here touches the network: the grammars are files inside
   the package, loaded from disk, and codegen reads only what is installed.
-- [0009](../../../.decisions/0009-public-sdks-for-first-party.md) and
-  [0035](../../../.decisions/0035-sdk-functions-for-built-ins.md): first-party
+- [0209](../../../.decisions/0209-built-ins-from-public-parts.md): first-party
   extractors use the public SDKs, never the runner. A parsing service the CLI
   provides would be the first runner capability an out-of-process extractor
-  depends on; the recommendation needs none.
-- [0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md)
-  and [0037](../../../.decisions/0037-compose-parts-of-any-extractors.md):
-  extractions combine only within one extractor, and stages compose only within
-  one language. That rules out composing `swift-public-api` or a Java extractor
-  into a TypeScript one
-  ([option 3](#option-3-composing-per-language-extractors)).
-- [0021](../../../.decisions/0021-built-ins-from-public-parts.md): the built-in
-  is a pipeline of public, named stages, and the native-syntax reader is one of
-  its public parts, so a team (or an Expo Modules extractor) can reuse it.
-- [0043](../../../.decisions/0043-public-api-fidelity.md): a change is never
-  silently invisible. That is why presence has an `unknown` state, and why IDs
-  that would collide fail the extraction.
-- [0052](../../../.decisions/0052-yaml-with-granit-parser.md): a parser is
+  depends on; the recommendation needs none. Extractions combine only within one
+  extractor, and stages compose only within one language. That rules out
+  composing `swift-public-api` or a Java extractor into a TypeScript one
+  ([option 3](#option-3-composing-per-language-extractors)). The built-in is a
+  pipeline of public, named stages, and the native-syntax reader is one of its
+  public parts, so a team (or an Expo Modules extractor) can reuse it.
+- [0206](../../../.decisions/0206-unknown-rather-than-a-guess.md): unsure is
+  unknown, never a guess. That is why presence has an `unknown` state, and why
+  IDs that would collide fail the extraction.
+- [the pin](../../../packages/comparators/rules/yaml/Cargo.toml): a parser is
   pinned exactly, and upgrading it is a pull request of its own that diffs a
   corpus. The grammars follow the same rule.
-- [0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md): the
-  Prisma extractor reads the contract Prisma generated when it's committed, and
+- [prisma-schema](../../builtins/extractors/prisma-schema.md): the Prisma
+  extractor reads the contract Prisma generated when it's committed, and
   generates it only when asked, with `--trust`. Codegen output usually isn't
   committed, which is why
   [option 4](#option-4-codegens-outputs-or-running-codegen-behind---trust) isn't
   the default.
-- [0015](../../../.decisions/0015-synthetic-fixtures.md): fixtures are
+- [0229](../../../.decisions/0229-fixtures-are-synthetic.md): fixtures are
   synthetic. The react-native-netinfo commit in #871 is the bar the design must
   clear, and a synthetic fixture reproduces its shape; none of its code is
   copied.
-- [0001](../../../.decisions/0001-extraction-on-owners-compute.md),
-  [0002](../../../.decisions/0002-runs-last-in-ci.md) and
-  [0003](../../../.decisions/0003-ci-job-projects-own-commit.md): it runs last,
+- [0201](../../../.decisions/0201-extraction-on-owners-compute.md),
+  [0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md) and
+  [0203](../../../.decisions/0203-ci-job-projects-own-commit.md): it runs last,
   in the job that installed the project's packages, and projects that job's
   commit.
 
@@ -226,7 +217,7 @@ The extractor reads specs with the project's own codegen, from its install
   methods, constants and event emitters, components with their props, events and
   commands. A spec codegen rejects fails the extraction with codegen's message
   as the diagnostic and a summary in the SDK's words
-  ([0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)).
+  ([0216](../../../.decisions/0216-shared-summaries-hold-authored-words.md)).
 - **Where a member is**, for evidence only, comes from the same parser's
   `getAst`.
 - **Its signature** is printed from the schema in one canonical, TypeScript-like
@@ -234,13 +225,13 @@ The extractor reads specs with the project's own codegen, from its install
   specs print alike.
 
 This needs the project's packages installed, which
-[0002](../../../.decisions/0002-runs-last-in-ci.md) already assumes. A missing
-`@react-native/codegen` fails, saying to run the projection after the install
-step; there's no fallback reader. Codegen's internal paths aren't a public API,
-so the library keeps a small table of where each supported codegen version keeps
-its parser and filter, and the [codegen oracle](#tests) holds it to every
-supported version. A project with only legacy modules has no specs, and the
-extractor never loads codegen.
+[0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md) already
+assumes. A missing `@react-native/codegen` fails, saying to run the projection
+after the install step; there's no fallback reader. Codegen's internal paths
+aren't a public API, so the library keeps a small table of where each supported
+codegen version keeps its parser and filter, and the [codegen oracle](#tests)
+holds it to every supported version. A project with only legacy modules has no
+specs, and the extractor never loads codegen.
 
 **Which codegen.** `@react-native/codegen` is a dependency of `react-native`,
 not usually of the project, and strict package managers (pnpm, Yarn's
@@ -338,8 +329,8 @@ captures back, rather than parsing anything itself.
 
 **How it would work.** The protocol is one-shot today: one request in, one
 result file out, stdout only log
-([0070](../../../.decisions/0070-extractor-result-file.md)). A service fits one
-of two ways:
+([extractor result](../../contracts/extractor-result.md)). A service fits one of
+two ways:
 
 - **Declared up front.** The definition or descriptor lists globs, a grammar per
   glob and named queries; the runner parses before it starts the extractor and
@@ -351,15 +342,16 @@ of two ways:
 - **Interactive.** A second channel (a socket or a pair of pipes) on which the
   extractor sends queries as it goes. Flexible, but a new protocol concept with
   a lifecycle of its own (an explicit state machine,
-  [0010](../../../.decisions/0010-explicit-state-machines.md)), its own timeouts
-  and cancellation, implemented in every SDK.
+  [0224](../../../.decisions/0224-lifecycles-are-state-machines.md)), its own
+  timeouts and cancellation, implemented in every SDK.
 
 **How it fits the decisions.** It strains three of them:
 
 - **A second contract, per language.** A query's captures are named by the
   grammar's node kinds, which change between grammar versions. The protocol
   would then version every grammar the CLI carries, which is the shape of the
-  facts layer [0018](../../../.decisions/0018-integrations-as-extractors.md)
+  facts layer
+  [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)
   rejected: "a second contract to version for every ecosystem, with one
   integration split across two languages" (here, the queries in TypeScript and
   their meaning in Rust).
@@ -370,14 +362,14 @@ of two ways:
   extractor version would extract differently under two CLIs. That needs grammar
   versions in each extraction's provenance and cache key, and the CLI carrying
   old grammars as it carries two majors of each bundled extractor
-  ([0030](../../../.decisions/0030-bundled-extractors.md)).
+  ([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
 - **The public SDKs.** The extractor would depend on a runner capability, so it
   couldn't run, or be tested, without the CLI
-  ([0009](../../../.decisions/0009-public-sdks-for-first-party.md)). The one
+  ([0209](../../../.decisions/0209-built-ins-from-public-parts.md)). The one
   precedent, the Rust SDK's `Context::compare`, is in process, for built-ins
   only, and fails for any runner that doesn't provide it.
 
-None of trust, network or the own-commit invariant is a problem: parsing runs no
+None of trust, network or the own-commit decision is a problem: parsing runs no
 repository code, needs no network and reads only the examined revision.
 
 **Cost.** A grammar per language compiled into the CLI for every release target
@@ -392,9 +384,8 @@ error itself unless the service grows those features too.
 
 **What a contributor would build.** Not much of it is React Native work: the
 runner's parse step or channel, its schema and docs, its provenance, the grammar
-builds, a TypeScript client, and an owner's sign-off on a new SDK concept
-([0035](../../../.decisions/0035-sdk-functions-for-built-ins.md)), all before
-the extractor.
+builds, a TypeScript client, and an owner's sign-off on a new SDK concept, all
+before the extractor.
 
 ### Option 2: tree-sitter in WebAssembly, in the extractor's package
 
@@ -410,14 +401,14 @@ parsers belong to the extractor: a public `syntax` export of
 second extractor (Expo Modules, say) wants it.
 
 **How it fits the decisions.** Squarely within
-[0018](../../../.decisions/0018-integrations-as-extractors.md): the reader is
-the extractor's own, the lockfile pins it with the extractor, and a comparison
-pins each side's grammars along with each side's extractor. No trust (parsing
-runs nothing) and no network (the grammars load from the package's files; the
-loader is given paths, never URLs, and a test runs it under the offline job).
-WebAssembly rather than native Node addons: one artifact for every operating
-system, so an extraction doesn't vary by platform, and no install scripts, which
-recent npm versions ask a project to approve.
+[0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
+the reader is the extractor's own, the lockfile pins it with the extractor, and
+a comparison pins each side's grammars along with each side's extractor. No
+trust (parsing runs nothing) and no network (the grammars load from the
+package's files; the loader is given paths, never URLs, and a test runs it under
+the offline job). WebAssembly rather than native Node addons: one artifact for
+every operating system, so an extraction doesn't vary by platform, and no
+install scripts, which recent npm versions ask a project to approve.
 
 **Cost.** What exists on npm today:
 
@@ -437,7 +428,7 @@ helper with third-party code rather than first-party code only, so it needs
 third-party notices and a line in the
 [embedded helpers](../../../packages/extractors/README.md#embedded-helpers)
 table. Grammars are pinned exactly and upgraded deliberately, with a corpus
-diff, as [0052](../../../.decisions/0052-yaml-with-granit-parser.md) does for
+diff, as [the pin](../../../packages/comparators/rules/yaml/Cargo.toml) does for
 YAML.
 
 **On real code.** Tree-sitter recovers from errors locally, so one construct it
@@ -489,16 +480,13 @@ Reuse what each language's own extractor already reads: `swift-public-api` for
 Swift, a Java or Kotlin extractor for Android.
 
 **How it fits the decisions.** It doesn't. Stages compose only within one
-language
-([0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md),
-whose implications say so), so a TypeScript extractor can't compose the Rust
-`swift-api` library or a Java SDK library, and no extractor reads another's
-output. Without a facts layer
-([0018](../../../.decisions/0018-integrations-as-extractors.md)) there's no
-place for a Swift reader's findings to meet a Kotlin reader's. Making it work
-means superseding 0045 with a way to combine across languages, which 0045 says
-needs a record of its own, or writing the extractor in Rust, against 0018
-and 0092.
+language ([0209](../../../.decisions/0209-built-ins-from-public-parts.md)), so a
+TypeScript extractor can't compose the Rust `swift-api` library or a Java SDK
+library, and no extractor reads another's output. Without a facts layer
+([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md))
+there's no place for a Swift reader's findings to meet a Kotlin reader's. Making
+it work means a new record superseding 0209 with a way to combine across
+languages, or writing the extractor in Rust, against 0208.
 
 **On real code.** Worse than it sounds even if allowed:
 
@@ -512,13 +500,13 @@ and 0092.
   covers Java and Kotlin) needs Xcode on macOS for iOS and Gradle for Android.
   One CI job seldom builds both, and combining two jobs' artifacts is a
   consumer's work, never an extractor's
-  ([0003](../../../.decisions/0003-ci-job-projects-own-commit.md)).
+  ([0203](../../../.decisions/0203-ci-job-projects-own-commit.md)).
 
 **What a contributor would build.** A superseding decision first, then a build
 in each platform's toolchain. A team that already builds both platforms in one
 job can still add a stage of its own that reads that build's output
-([0037](../../../.decisions/0037-compose-parts-of-any-extractors.md)); it isn't
-the built-in's default.
+([0209](../../../.decisions/0209-built-ins-from-public-parts.md)); it isn't the
+built-in's default.
 
 ### Option 4: codegen's outputs, or running codegen behind `--trust`
 
@@ -536,8 +524,8 @@ native reader; options 1, 2 or 5 are still needed for the central question.
 - **Committed**: a library with `codegenConfig.includesGeneratedCode` commits
   its generated code. Reading it is exact and runs none of the project's code,
   as `@githubnext/projections-prisma` reads Prisma's committed contract
-  ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). But
-  apps don't commit it, and a committed copy can be stale.
+  ([prisma-schema](../../builtins/extractors/prisma-schema.md)). But apps don't
+  commit it, and a committed copy can be stale.
 - **Built**: an app's `pod install` or Gradle build writes it under `ios/build`
   and `android/app/build`, which a definition can declare as
   [build outputs](../../runner/execution.md#build-outputs) when the CI job ran
@@ -547,9 +535,9 @@ native reader; options 1, 2 or 5 are still needed for the central question.
   temporary directory). That is a script of the project's install that can load
   the project's and its dependencies' configuration (`react-native.config.js`),
   which is repository code, so it needs `--trust`
-  ([0016](../../../.decisions/0016-like-a-test-runner.md)). It needs no network
-  and no Xcode or Android SDK: codegen is JavaScript and generates both
-  platforms on Linux.
+  ([0204](../../../.decisions/0204-projections-run-like-a-test-runner.md)). It
+  needs no network and no Xcode or Android SDK: codegen is JavaScript and
+  generates both platforms on Linux.
 
 **How it fits the decisions.** All three are fine as an option beside the
 default; none can be the default, which must work on a revision with nothing
@@ -600,7 +588,7 @@ them.
 | | 1. Core service | 2. WASM grammars in the extractor | 3. Composing extractors | 4. Codegen's outputs | 5. Text matching |
 |---|---|---|---|---|---|
 | Answers which native code conforms | yes | yes | partly (Swift only, built) | no: the expected side only | yes, loosely |
-| Fits 0018 and the one seam | strains it: a second, per-language contract | yes | no: needs 0045 superseded | yes | yes |
+| Fits 0208 and the one seam | strains it: a second, per-language contract | yes | no: needs 0209 superseded | yes | yes |
 | Pinned with the extractor | no: by the CLI | yes | yes | the project's codegen | yes |
 | Trust | none | none | build: yes | committed: none; run: yes | none |
 | Network | none | none | builds may fetch | none | none |
@@ -640,10 +628,10 @@ Plainly, why:
   reason, and the corpus pins exactly the constructs the extractor relies on, so
   a grammar upgrade that loses one fails a test, not a projection.
 
-[Decision 0096](../../../.decisions/0096-foreign-source-read-with-pinned-parsers.md)
-records the rule this implies for any extractor that reads another language's
-source: a parser it pins, not a core service and not text matching to find
-declarations.
+For any extractor that reads another language's source, this implies a parser it
+pins, not text matching to find declarations, and not a core service, which
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)
+rules out.
 
 ### Why not a parsing service in core
 
@@ -662,7 +650,7 @@ and the corpus of native snippets with the facts expected from each. Tree-sitter
 has bindings in Rust, Node, Python, Go, Java, .NET, Ruby and Swift, so an
 extractor in another SDK can run the same queries against the same corpus, the
 way the SDK plan's "one format in several languages" keeps implementations in
-step. Revisit a core service, with a record superseding 0096, if extractors in
+step. Revisit a core service, with a record superseding 0208, if extractors in
 three or more SDK languages need the same grammars, or one needs a grammar its
 language has no binding for.
 
@@ -671,7 +659,7 @@ language has no binding for.
 ### Pipeline
 
 A short pipeline of public, named stages
-([0019](../../../.decisions/0019-extractors-are-stage-pipelines.md)), each
+([0209](../../../.decisions/0209-built-ins-from-public-parts.md)), each
 replaceable:
 
 1. `projects`: the app or library at `packagePath`, whether or not its
@@ -851,14 +839,15 @@ JavaScript calls a module's members by name, so a member's name identifies it
 within its module; a schema holding two members with one name (an overloaded
 method, if a codegen version accepts one) fails the extraction, naming both. Two
 specs registering one JavaScript name for one platform fail the extraction,
-naming both files ([0043](../../../.decisions/0043-public-api-fidelity.md)); one
-per platform (`NativeFoo.ios.ts`, `NativeFoo.android.ts`) is one row. The
-catalog's `IDENTITY_VERSIONS` gets an entry from the start.
+naming both files
+([0206](../../../.decisions/0206-unknown-rather-than-a-guess.md)); one per
+platform (`NativeFoo.ios.ts`, `NativeFoo.android.ts`) is one row. The catalog's
+`IDENTITY_VERSIONS` gets an entry from the start.
 
 ### Inputs
 
 Each input is sugar over a stage
-([0021](../../../.decisions/0021-built-ins-from-public-parts.md)):
+([0209](../../../.decisions/0209-built-ins-from-public-parts.md)):
 
 <!-- prettier-ignore -->
 | Input | Meaning | Default |
@@ -879,8 +868,8 @@ catalog's `candidacy.rs`, never restated in `explore`.
 
 ### Fixtures
 
-All synthetic ([0015](../../../.decisions/0015-synthetic-fixtures.md)), each at
-two revisions:
+All synthetic ([0229](../../../.decisions/0229-fixtures-are-synthetic.md)), each
+at two revisions:
 
 - **A connectivity library with netinfo's shape**: a spec under a `jsSrcsDir`;
   `javaPackageName`; Android new and legacy classes with one qualified name in
@@ -937,7 +926,7 @@ two revisions:
   [what any option has to survive](#what-any-option-has-to-survive)) with the
   facts the `syntax` stage must return. Upgrading a grammar is a pull request of
   its own that diffs the corpus's facts, as
-  [0052](../../../.decisions/0052-yaml-with-granit-parser.md) upgrades YAML.
+  [the pin](../../../packages/comparators/rules/yaml/Cargo.toml) upgrades YAML.
 - **A compiler oracle for Android**, in our CI only: compile each Java fixture
   against the abstract class codegen generated, with the JDK CI already has, and
   check that what the extractor calls `missing` is what `javac` rejects. iOS has

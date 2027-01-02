@@ -3,8 +3,7 @@
 Status: **removed**. A command extractor used to be able to declare built-in
 extractors under `extractor.upstream` and receive their extractions in its
 request. That's gone: extractions now combine only within one extractor, by
-composing stages
-([0045](../../.decisions/0045-extractions-combine-within-one-extractor.md)).
+composing stages ([0209](../../.decisions/0209-built-ins-from-public-parts.md)).
 This page records what the feature was, why we added it, why we removed it, what
 to do instead, and what the current design can't do yet.
 
@@ -71,17 +70,17 @@ add facts to them, and letting command extractors build on other command
 extractors, which would have turned a definition into a dependency graph of
 programs with transitive trust decisions.
 
-Decision 0028 later made `extractor.upstream` the only sanctioned way to combine
-extractions: one extractor's output never referred to another's implicitly, only
-through an explicit downstream extractor that declared the others.
+An earlier decision later made `extractor.upstream` the only sanctioned way to
+combine extractions: one extractor's output never referred to another's
+implicitly, only through an explicit downstream extractor that declared the
+others.
 
 ## What changed
 
 Extractors became pipelines. An extractor now exports small, typed stages with
-stable names, and its default extractor is a short pipeline of them
-([0019](../../.decisions/0019-extractors-are-stage-pipelines.md)). Every
+stable names, and its default extractor is a short pipeline of them. Every
 built-in is a composition of public parts
-([0021](../../.decisions/0021-built-ins-from-public-parts.md)), so a team's own
+([0209](../../.decisions/0209-built-ins-from-public-parts.md)), so a team's own
 extractor takes a built-in library's `defaults(options)` and puts its own stages
 `before` or `after` one of the built-in's, `replace`s one or drops one
 (`without`).
@@ -103,8 +102,8 @@ real cost for a feature nothing in the repository used outside its schemas and
 SDK test fixtures: nested runs inside an extraction, with their own freshness
 checks, prepare steps and cache-key contributions; an exception for container
 isolation; and a second request-size constant in every SDK. Before 1.0 there's
-no deprecation window ([0030](../../.decisions/0030-bundled-extractors.md)), so
-we removed it outright. A definition that still declares `extractor.upstream`
+no deprecation window ([0213](../../.decisions/0213-deprecation-before-1-0.md)),
+so we removed it outright. A definition that still declares `extractor.upstream`
 now fails to load and says what replaced it.
 
 ## What we recommend now
@@ -123,12 +122,10 @@ now fails to load and says what replaced it.
   `openapi-spec`, write a script that composes its pipeline
   ([customize a built-in with a Starlark script](../guides/starlark-scripts.md),
   which lists the built-ins that offer one). It's experimental and runs only
-  with `--trust`
-  ([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
-  Every built-in with no programming language of its own, including those that
-  read the repository itself or a tool's output, is to offer scripts
-  ([0120](../../.decisions/0120-every-built-in-can-be-customized.md)); until one
-  does, a definition that gives it a script fails to load.
+  with `--trust`. Every built-in with no programming language of its own,
+  including those that read the repository itself or a tool's output, is to
+  offer scripts ([0210](../../.decisions/0210-conventions-are-code.md)); until
+  one does, a definition that gives it a script fails to load.
 
 ## Limitations
 
@@ -157,7 +154,7 @@ We may reconsider this design, or something like it, if the cross-language need
 turns out to matter in practice, or if other needs turn up that composing stages
 can't meet. Bringing back a way for one extractor to build on another's output
 needs a decision record that supersedes
-[0045](../../.decisions/0045-extractions-combine-within-one-extractor.md). The
-bounds the original design chose are a reasonable place to start: built-ins
-only, no recursion, the downstream definition's scope and limits, and the
-upstream's identity in the cache key.
+[0209](../../.decisions/0209-built-ins-from-public-parts.md). The bounds the
+original design chose are a reasonable place to start: built-ins only, no
+recursion, the downstream definition's scope and limits, and the upstream's
+identity in the cache key.

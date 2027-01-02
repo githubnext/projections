@@ -2,26 +2,18 @@
 // the card's unchanged neighbours, with the neighbours nothing else needs grouped into one card.
 import {isContainment, isScopeChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from './model.js'
-import {foldPrefix, holdsDrawn, partsOf, sides} from './scope-parts.js'
+import {holdsDrawn, partsOf, sides} from './scope-parts.js'
 import type {ScopedParts} from './scope.js'
 import {neighborSets} from './scope-neighbor-sets.js'
+import {isNeighborGroup, neighborGroupPrefix} from './scope-neighbor-ids.js'
+
+export {currentFocus, currentRowId, isNeighborGroup, neighborGroupPrefix} from './scope-neighbor-ids.js'
 
 /**
  * The fewest of a card's unchanged neighbours, by direction and relationship kind, that `connectingContext` draws as one
  * group card (`NeighborGroup`): a group of one takes as much room as its neighbour, and says less.
  */
 export const neighborGroupMinimum = 2
-
-/** The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it. */
-export const neighborGroupPrefix = `${foldPrefix}neighbours:`
-
-/**
- * Whether `id` is a neighbour group's card (`NeighborGroup.id`) or its link (the card's ID and `:link`), whatever the
- * scope: a canvas still draws a group card as one while it fades out of a view that no longer has it.
- */
-export function isNeighborGroup(id: string): boolean {
-  return id.startsWith(neighborGroupPrefix)
-}
 
 /**
  * Unchanged neighbours of one card, by direction and relationship kind, drawn as one card that counts them (`3 unchanged

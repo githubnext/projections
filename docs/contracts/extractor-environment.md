@@ -28,10 +28,10 @@ name. `NoDefaultCurrentDirectoryInExePath` is set, so Windows' own lookup of a
 name doesn't search the working directory first.
 
 What an extractor gets by default follows one rule
-([decision 0032](../../.decisions/0032-extractors-get-the-machine.md)): what it
-needs to find and run programs, the same for every user of the machine, and a
-stand-in or nothing for anything of the user's. On Windows, that is `SystemRoot`
-and `SystemDrive`, `windir`, `ProgramFiles`, `ProgramFiles(x86)`,
+([decision 0215](../../.decisions/0215-extractors-get-the-machine-not-the-user.md)):
+what it needs to find and run programs, the same for every user of the machine,
+and a stand-in or nothing for anything of the user's. On Windows, that is
+`SystemRoot` and `SystemDrive`, `windir`, `ProgramFiles`, `ProgramFiles(x86)`,
 `ProgramW6432`, `CommonProgramFiles`, `CommonProgramFiles(x86)`,
 `CommonProgramW6432`, `ProgramData`, `ALLUSERSPROFILE`,
 `PROCESSOR_ARCHITECTURE`, `PROCESSOR_ARCHITEW6432`, `PATHEXT`, `ComSpec`,

@@ -9,6 +9,11 @@ export function locale(): string {
   return typeof navigator === 'undefined' ? 'en' : navigator.language || 'en'
 }
 
+/** The locale the view words and formats in: the one its options name (`ProjectionOptions.locale`), else the browser's. */
+export function viewLocale(options: Pick<ProjectionOptions, 'locale'>): string {
+  return options.locale ?? locale()
+}
+
 /**
  * Whether anything can be selected in the view: unless its options say not (`ProjectionOptions.selectable`), and never in
  * a static medium, where nobody can point at anything (`ProjectionOptions.medium`).

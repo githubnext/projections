@@ -6,7 +6,7 @@
 //
 // The checkout is a depth-1 clone of the merge commit alone, as actions/checkout makes by default, with no remote, no
 // refs and none of the pull request's other commits, whose source repository is then deleted: the Action projects only
-// the commit its job checked out (AGENTS.md#invariants), so it must succeed with nothing else there to read or fetch.
+// the commit its job checked out (AGENTS.md#own-commit), so it must succeed with nothing else there to read or fetch.
 //
 //   node packages/integrations/github-action/test/e2e/fixture.mjs DIRECTORY
 //

@@ -1,6 +1,7 @@
 import {useCallback, useMemo, useState} from 'react'
 import type {ExtractionDocument} from '@githubnext/projections-schemas'
-import type {ExtractionChoice} from '@githubnext/projections-host'
+import {revisionLabelText, type ExtractionChoice} from '@githubnext/projections-host'
+import {useHostMessages} from '@githubnext/projections-host/ui'
 import type {InspectorApi} from '../client/api.js'
 import {useHostRevisionLabels} from '../host.js'
 import type {PartOverrides} from '../parts/model.js'
@@ -8,7 +9,7 @@ import type {InspectorDefinitionList, InspectorRevision} from '../types.js'
 import type {Artifact} from './artifacts.js'
 import type {Marks} from './pairs.js'
 import {historyRows, overriddenDocument, presentedSides, type HeldPair} from './presented-pair.js'
-import {choiceLabel, type RevisionRow} from './revisions.js'
+import {choiceRevision, type RevisionRow} from './revisions.js'
 import type {Rows} from './use-extractions.js'
 
 /**
@@ -64,15 +65,21 @@ export function usePresentedPair({
   // What the main view presents: the live extractions of this projection, or a saved artifact.
   // The host's names for the pair's revisions (an editor names them as its own pickers do).
   const hostLabels = useHostRevisionLabels()
+  // The viewer's words, which the Inspector's own labels are worded in.
+  const messages = useHostMessages()
   const liveChoices = useMemo<ExtractionChoice[]>(
     () =>
       revisionRows.flatMap(row => {
         const extracted = projectionRows[row.ref]?.document
         if (!extracted) return []
         const document = effectiveDocument(extracted)
-        return [{key: row.ref, label: hostLabels?.[row.ref] ?? choiceLabel(row.ref, document, revisions), document}]
+        // A host's own label is its text alone, whose parts only the host knows: the chips read it back.
+        const hostLabel = hostLabels?.[row.ref]
+        if (hostLabel !== undefined) return [{key: row.ref, label: hostLabel, document}]
+        const revision = choiceRevision(row.ref, document, revisions)
+        return [{key: row.ref, label: revisionLabelText(revision, messages), revision, document}]
       }),
-    [revisionRows, projectionRows, effectiveDocument, hostLabels, revisions],
+    [revisionRows, projectionRows, effectiveDocument, hostLabels, revisions, messages],
   )
   const showing: 'live' | 'artifact' = source === 'artifact' && artifact ? 'artifact' : 'live'
   const choices = showing === 'artifact' ? artifact!.choices : liveChoices

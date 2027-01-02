@@ -62,3 +62,11 @@ pub fn is_workflow(path: &str, content: &str) -> bool {
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
 }
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_agentic_workflows::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `agentic-workflows` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_agentic_workflows::script::Script) -> Result<Value> {
+    projections_extractor_agentic_workflows::script::collect_script(cx, script)
+}

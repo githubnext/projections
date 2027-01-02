@@ -9,7 +9,7 @@ import type {
 } from '@githubnext/projections-renderer-sdk/protocol'
 import type {ComparisonMode, Side} from '../modes.js'
 import type {RendererEntry} from '../registry.js'
-import {locale, viewSelectable} from './environment.js'
+import {viewLocale, viewSelectable} from './environment.js'
 import {selector, type Selector} from './memo.js'
 import type {Highlighting, ProjectionOptions} from './types.js'
 
@@ -88,7 +88,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
     // of the call that makes it, and isn't remade when only the environment changes. Its catalogs (`messages`) stay out
     // of it: a pane sent a kept init again (switching to diff and back) would otherwise bring back the catalogs of its
     // day over the environment's (`RendererFrame.setInit`), which always carries them.
-    let environment: {theme: RendererTheme; reducedMotion: boolean; selectable?: false; medium?: 'static'}
+    let environment: {theme: RendererTheme; reducedMotion: boolean; locale: string; selectable?: false; medium?: 'static'}
     const initOf = (
       subject: ProjectionOptions['subject'],
       id: string,
@@ -104,7 +104,6 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
         projection: {id, title, renderer: declared ?? name ?? '', ...(kinds ? {kinds} : {}), ...(noun ? {noun} : {})},
         ...(focus ? {focus} : {}),
         ...environment,
-        locale: locale(),
       }
       return subject.mode === 'extraction'
         ? {...base, mode: 'extraction', extraction: subject.extraction}
@@ -144,12 +143,13 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       // A picture is never selectable (`viewSelectable`).
       const selectable = viewSelectable(options)
       const staticMedium = options.medium === 'static'
-      // The viewer's locale, read once, so the environment and its catalogs are made again when it changes.
-      const viewerLocale = locale()
+      // The view's locale, read once, so the environment and its catalogs are made again when it changes.
+      const viewerLocale = viewLocale(options)
       const messages = messagesOf(options.definitionCatalogs, viewerLocale)
       environment = {
         theme,
         reducedMotion,
+        locale: viewerLocale,
         ...(selectable ? {} : {selectable: false as const}),
         ...(staticMedium ? {medium: 'static' as const} : {}),
       }

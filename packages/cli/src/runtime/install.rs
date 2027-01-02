@@ -68,13 +68,17 @@ pub(super) struct Install {
 impl Install {
     /// The commands it runs, each with its lockfile: `npm ci --ignore-scripts … (package-lock.json)`.
     pub(super) fn commands(&self) -> String {
+        self.command_list().join("; ")
+    }
+
+    /// Each command it runs, with the lockfile it installs from: `npm ci (package-lock.json)`.
+    pub(super) fn command_list(&self) -> Vec<String> {
         self.environment
             .prepare
             .iter()
             .zip(&self.lockfiles)
             .map(|(step, lockfile)| format!("{} ({lockfile})", step.run.join(" ")))
-            .collect::<Vec<_>>()
-            .join("; ")
+            .collect()
     }
 
     /// Records the last install that ran (its `outcomes` say so) in the leased workspace whose prepare runs `records`
@@ -187,6 +191,12 @@ impl<'a> ProjectFiles<'a> {
     }
 
     /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
+    /// The definition's scope as the revision resolves it ([`Revision::scope`]); `None` when it may read the whole
+    /// revision.
+    pub(super) fn scope(&self) -> Option<&[String]> {
+        self.scope.as_deref()
+    }
+
     fn in_scope(&self, file: &str) -> bool {
         self.scope.as_ref().is_none_or(|scope| {
             scope
@@ -370,7 +380,7 @@ impl Runner {
             return None;
         }
         // Only those that concern it ([`super::borrowing`]): a renderer's beside what it reads is Projections' own.
-        let reads = super::borrowing::Reads::of(definition, Some(&files));
+        let reads = super::borrowing::Reads::of(definition, Some(&files)).resolved(files.scope());
         let mut lockfiles = governing(examined, definition);
         lockfiles.retain(|lockfile| reads.concerns(lockfile));
         let changed: Vec<String> = lockfiles.iter().filter(|path| differing.contains(path)).cloned().collect();

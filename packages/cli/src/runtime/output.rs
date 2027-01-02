@@ -6,12 +6,13 @@ use std::{
     fs,
     io::{Read, Write},
     path::PathBuf,
-    sync::mpsc,
+    sync::{Arc, Mutex, PoisonError, mpsc},
     thread,
 };
 
 /// What a stdout reader kept: at most its `maximum` first bytes, and, when it was given room for them, the last bytes
 /// past those; why it failed, if it did; on overflow, the bytes written if it counted them all; and how many it read.
+#[derive(Default)]
 pub(super) struct Bounded {
     pub(super) kept: Vec<u8>,
     pub(super) failure: Option<String>,
@@ -144,10 +145,34 @@ pub(super) fn append_to_log(log: &std::path::Path, printed: &[u8]) {
     let _ = file.write_all(&printed[..printed.len().min(LOG_LIMIT as usize)]);
 }
 
+/// Whether a reader may still write its log. The runner revokes it once it stops waiting for the reader, so a process
+/// that still held the pipe can't write into a log the run has since finished with, or into the next run's. Every write
+/// holds its lock, so none is under way once [`LogAccess::revoke`] returns.
+#[derive(Clone, Default)]
+pub(super) struct LogAccess(Arc<Mutex<bool>>);
+
+impl LogAccess {
+    /// Stops every later write.
+    pub(super) fn revoke(&self) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+    }
+
+    /// Runs `write` unless writing was revoked.
+    fn permits<R>(&self, write: impl FnOnce() -> R) -> Option<R> {
+        let revoked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        (!*revoked).then(write)
+    }
+}
+
 /// Reads `pipe` to its end on a thread, however much it writes, keeping its
 /// last `keep` bytes. Once it has written more, everything it writes goes to
-/// `log` (up to [`LOG_LIMIT`]) too, and what's kept starts by saying where.
-pub(super) fn read_tail(mut pipe: Box<dyn Read + Send>, keep: usize, log: Option<PathBuf>) -> thread::JoinHandle<Vec<u8>> {
+/// `log` (up to [`LOG_LIMIT`]) too, while `access` permits, and what's kept starts by saying where.
+pub(super) fn read_tail(
+    mut pipe: Box<dyn Read + Send>,
+    keep: usize,
+    log: Option<PathBuf>,
+    access: LogAccess,
+) -> thread::JoinHandle<Vec<u8>> {
     thread::spawn(move || {
         let mut kept = std::collections::VecDeque::<u8>::new();
         let mut file: Option<(fs::File, u64)> = None;
@@ -161,18 +186,21 @@ pub(super) fn read_tail(mut pipe: Box<dyn Read + Send>, keep: usize, log: Option
             kept.extend(&buffer[..count]);
             if kept.len() > keep {
                 if cut.is_none() {
-                    file = log.as_deref().and_then(|path| fs::File::create(path).ok()).map(|file| (file, 0));
+                    file = access
+                        .permits(|| log.as_deref().and_then(|path| fs::File::create(path).ok()))
+                        .flatten()
+                        .map(|file| (file, 0));
                 }
                 let excess: Vec<u8> = kept.drain(..kept.len() - keep).collect();
                 cut = excess.last().copied().or(cut);
-                spill(&excess, &mut file);
+                access.permits(|| spill(&excess, &mut file));
             }
         }
         let kept: Vec<u8> = kept.into();
         let Some(last) = cut else {
             return kept;
         };
-        spill(&kept, &mut file);
+        access.permits(|| spill(&kept, &mut file));
         let marker = match (&file, &log) {
             (Some(_), Some(path)) => format!("[earlier output omitted; all of it is in {}]\n", path.display()),
             _ => "[earlier output omitted]\n".to_owned(),
@@ -247,7 +275,7 @@ mod tests {
     /// What [`super::read_tail`] keeps of `written`, at most `keep` bytes of it, with no log.
     fn kept(written: &str, keep: usize) -> String {
         let pipe = Box::new(std::io::Cursor::new(written.as_bytes().to_vec()));
-        String::from_utf8(super::read_tail(pipe, keep, None).join().unwrap()).unwrap()
+        String::from_utf8(super::read_tail(pipe, keep, None, super::LogAccess::default()).join().unwrap()).unwrap()
     }
 
     #[test]

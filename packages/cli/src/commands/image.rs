@@ -18,10 +18,12 @@ use crate::{
 };
 
 mod color_mode;
+mod locale;
 mod pages;
 mod theme;
 
 pub use color_mode::ColorMode;
+use locale::locale_argument;
 pub(super) use theme::{screenshot_theme, theme_argument};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -138,7 +140,8 @@ impl Png {
     group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("colored").args(["png", "frames", "apng", "html"]).multiple(true)),
-    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true))
+    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true)),
+    group(clap::ArgGroup::new("shared").args(["png", "frames", "apng", "html", "pr_artifact"]).multiple(true))
 )]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
@@ -182,6 +185,12 @@ pub struct Png {
     /// drawn in `github` [default: the page's own theme, projector]
     #[arg(long, value_name = "THEME", value_parser = theme_argument)]
     pub theme: Option<String>,
+    /// The language images and pages are worded and formatted in, a BCP 47 locale tag (`de`, `pt-BR`): the browser
+    /// draws in it, renderers are told it and a definition's catalogs say their words in it, falling back to English
+    /// for any they don't have. The --html and --pr-artifact pages keep it whoever reads them, and carry only its
+    /// catalogs [default: English (en-US) for images; a page follows its reader's browser]
+    #[arg(long, value_name = "TAG", value_parser = locale_argument, requires = "shared")]
+    pub locale: Option<String>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
@@ -315,7 +324,7 @@ pub(super) async fn draw_with(
     let exported = document.clone();
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
-        let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.theme.clone());
+        let (repo, trust, theme, locale) = (runner.repo.clone(), runner.trust, png.theme.clone(), png.locale.clone());
         let color_mode = png.page_color_mode();
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
@@ -327,11 +336,12 @@ pub(super) async fn draw_with(
             withhold: None,
             theme: theme.clone(),
             color_mode,
+            locale: locale.clone(),
             target,
         }
     };
     if let Some(path) = &png.html {
-        export_html(path, export(html_export::Target::File))?;
+        export_html(path, html_export::export(&export(html_export::Target::File))?)?;
     }
     if let Some(path) = &png.pr_artifact {
         let page = |withhold: Option<String>| html_export::Request {
@@ -341,17 +351,11 @@ pub(super) async fn draw_with(
                 !png.no_pr_artifact_art,
             )))
         };
-        // The page carries its custom renderer unless that would make it larger than GitHub takes: then it draws with
-        // the built-in renderer, and says why.
-        let mut request = page(None);
-        if html_export::carries_custom(&export(html_export::Target::File))? {
-            let size = html_export::export(&request)?.html.len();
-            if size > html_export::MAX_PR_ARTIFACT_BYTES {
-                let reason = html_export::oversize_notice(&request, size)?;
-                request = page(Some(reason));
-            }
+        let (exported, without_custom) = html_export::pr_artifact_page(page)?;
+        let bytes = export_html(path, exported)?;
+        if let Some(warning) = html_export::pr_artifact_warning(path, bytes, without_custom) {
+            eprintln!("projections: warning: {warning}");
         }
-        export_html(path, request)?;
     }
     if png.png.is_none() && !png.plays() {
         return Ok(Drawn::Complete);
@@ -383,6 +387,7 @@ pub(super) async fn draw_with(
         focus: png.focus(),
         color_mode: png.color_modes()[0].snapshot(),
         page_theme: png.theme.clone(),
+        locale: png.locale.clone(),
         fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,
@@ -444,10 +449,11 @@ pub(super) async fn draw_with(
     Ok(drawn)
 }
 
-/// Writes the HTML export of `request` to the new file `path`, saying how large it is.
-fn export_html(path: &Path, request: html_export::Request) -> Result<()> {
-    let (notices, bytes) = html_export::write(path, &request)?;
-    for notice in &notices {
+/// Writes the HTML export `exported` to the new file `path`, saying how large it is; returns its size.
+fn export_html(path: &Path, exported: html_export::Exported) -> Result<usize> {
+    crate::create_file(path, &exported.html)?;
+    let bytes = exported.html.len();
+    for notice in &exported.notices {
         eprintln!("projections: note: {}", crate::render::printable_lines(notice));
     }
     if bytes > html_export::LARGE_BYTES {
@@ -458,7 +464,7 @@ fn export_html(path: &Path, request: html_export::Request) -> Result<()> {
         );
     }
     eprintln!("Wrote {} ({})", path.display(), html_export::size(bytes));
-    Ok(())
+    Ok(bytes)
 }
 
 /// Writes recorded frames into the new `directory`: `000.png`, `001.png` … and `frames.json`.

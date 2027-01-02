@@ -3,11 +3,11 @@ using System.Text.Json.Nodes;
 namespace GitHubNext.Projections.Extractor;
 
 /// <summary>
-/// One message of a failure's words (.decisions/0119-producer-words-are-a-catalog-beside-it.md): its ID in the extractor
+/// One message of a failure's words (.decisions/0222-words-chosen-at-the-edge.md): its ID in the extractor
 /// SDKs' English catalog (<c>packages/extractors/sdk/messages/en.json</c>), such as <c>sdk.tool-exited</c>, and its
 /// arguments, each text or a whole number (an exit code, a byte count), never text a number is written in. Every SDK
 /// emits the same for the same failure, beside the summary's English, which this SDK writes as it always has: it formats
-/// no catalog (.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md).
+/// no catalog (.decisions/0208-integrations-in-their-ecosystems-language.md).
 /// </summary>
 /// <param name="Id">The message's ID in the catalog.</param>
 /// <param name="Args">Its arguments by name, each a <see cref="string"/> or a <see cref="long"/>.</param>

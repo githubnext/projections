@@ -210,7 +210,7 @@ run them and the rest of the helpers.
   A region of one line, centred in its height, an inline-level one (a chip or
   pill) and text on a surface of its own inside it (a status band) aren't
   checked. Checked in the diff (or at progress 1) at full and phone width.
-- `label-centring`: A chip, bar or button centres its one line of text on its
+- `label-centering`: A chip, bar or button centres its one line of text on its
   capitals, within half a pixel: a capital E has as much room above it, inside
   the box's edge, as below its baseline. Measured from the engine's own font
   metrics (each font's ascent and cap height laid out on a hidden line) on every
@@ -221,7 +221,7 @@ run them and the rest of the helpers.
   capitals; text in a `pk-label` smaller than the label's own font (a muted
   lead-in, an identifier) is measured by the capitals the label centres, its
   own. Checked at full width in the diff (or the extraction).
-- `centred-pixels`: A painted box centred in a bar, chip or button (an icon, a
+- `centered-pixels`: A painted box centred in a bar, chip or button (an icon, a
   pill, a mark) sits at equal, whole-pixel gaps either side; a half pixel either
   side, or one more on one side, is drawn unevenly once snapped. Room is whole
   and even with the kit's `pk-label` (its line box is rounded up to a whole

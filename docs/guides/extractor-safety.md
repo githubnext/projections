@@ -44,7 +44,7 @@ file API on a path you joined to `root`. The reader reads a file only when:
 - **No component of its path is a link**: a symbolic link, a junction or another
   reparse point. So that a link swapped in after a check is refused too, most
   readers open each component relative to the directory before it
-  ([0073](../../.decisions/0073-reads-open-relative-to-each-directory.md)); a
+  ([0218](../../.decisions/0218-declared-paths-stay-in-the-repository.md)); a
   few open the file and then check that the path still leads to the file they
   opened; and where the runtime can do neither, the SDK reads from a copy with
   no links in it, or refuses. [In each SDK](#in-each-sdk) says which, and where
@@ -71,7 +71,7 @@ Also:
   declares them in its descriptor). For a revision on disk, the runner then
   gives the extractor a copy of the files it may read with no links in it, which
   an SDK that needs one reads from ([link-free copies](../runner/link-free.md),
-  [0072](../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+  [0218](../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
 - **A path you hand to a program is read by that program**, which follows what
   it follows: a compiler given a project, or `import()` of the project's own
   module. That's running the project's code, which rule 2 covers.
@@ -81,18 +81,17 @@ Also:
 - **Start a program only in a trusted run.** Reading files needs no trust;
   starting any program does, even one that never runs the repository's code: it
   reads the machine's configuration and credentials and can start other programs
-  ([0098](../../.decisions/0098-programs-need-trust-per-input.md),
-  [0016](../../.decisions/0016-like-a-test-runner.md)). Every SDK's tool runner
-  checks trust by default before it starts a program: leave that check on,
-  though each SDK lets you turn it off. (An SDK's own reads of Git objects start
-  `git` without trust.) A built-in declares its programs per input, so an input
-  that only reads files needs no trust.
+  ([0204](../../.decisions/0204-projections-run-like-a-test-runner.md)). Every
+  SDK's tool runner checks trust by default before it starts a program: leave
+  that check on, though each SDK lets you turn it off. (An SDK's own reads of
+  Git objects start `git` without trust.) A built-in declares its programs per
+  input, so an input that only reads files needs no trust.
 - **Pass an argument list, never shell text you built.** Don't run `sh -c` or
   `cmd /c` with a string you put together, and don't split or parse one. Shell
   text you read from the repository, such as a Containerfile's `RUN` lines, is
   data: read it, never run it
-  ([0055](../../.decisions/0055-shell-text-as-data.md)). Every SDK's tool runner
-  takes an argument list.
+  ([0217](../../.decisions/0217-shell-strings-are-never-parsed.md)). Every SDK's
+  tool runner takes an argument list.
 - **Find programs outside the repository.** A program named without a directory
   (`git`, `node`) is found on `PATH`, never in a relative or empty `PATH` entry,
   and, in a run without trust, never in the repository or the directory it runs
@@ -104,7 +103,7 @@ Also:
   runners pass the base environment and the definition's
   `execution.environment`: what's needed to find and run programs, never the
   user's profile or secrets unless granted
-  ([0032](../../.decisions/0032-extractors-get-the-machine.md),
+  ([0215](../../.decisions/0215-extractors-get-the-machine-not-the-user.md),
   [the extractor's environment](../contracts/extractor-environment.md)). The
   variables you add to a run are yours: add none the definition doesn't grant.
 - **Keep child processes attached**, so the runner's timeout stops them with the
@@ -116,7 +115,7 @@ Also:
 - **Reach the network only when `capabilities.network` is true.** It's true only
   when the definition says `"execution": {"network": true}` (or a built-in
   declares a need for its inputs) and the run isn't offline. `--trust` isn't
-  network permission ([0040](../../.decisions/0040-no-surprise-network-use.md),
+  network permission ([0214](../../.decisions/0214-network-never-a-surprise.md),
   [network use](../runner/network.md#extractors-and-other-repository-code)).
 - **When it's false, reach nothing**: run tools in their offline modes yourself.
   It can be false in an online run as well as an offline one, and the
@@ -133,7 +132,7 @@ Also:
 - **Treat URLs in the repository as text.** Never fetch, open or resolve one,
   and never render one as a link or a resource reference
   ([the contract](../contracts/extractors.md),
-  [0055](../../.decisions/0055-shell-text-as-data.md)).
+  [0217](../../.decisions/0217-shell-strings-are-never-parsed.md)).
 
 ## 4. Give the same output for the same revision
 
@@ -168,18 +167,18 @@ summaries and CI artifacts. Details belong in the run's log, stderr.
   SDK's summary of an error you didn't report says only the SDK's words, unless
   you opt in to sharing your errors' messages; then keeping tool output and
   secrets out of them is yours
-  ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md),
+  ([0216](../../.decisions/0216-shared-summaries-hold-authored-words.md),
   [failures and warnings](../contracts/extractors.md#failures-and-warnings)).
 - **Keep a tool's `purpose` a fixed phrase** ("Building the application"): when
   the SDK reports that tool's failure, the purpose leads it.
 - **Say where, not what.** A warning or a failure names the file, line and kind
   of problem, never quotes the source or a parser's message that may quote it
-  ([0055](../../.decisions/0055-shell-text-as-data.md)).
+  ([0217](../../.decisions/0217-shell-strings-are-never-parsed.md)).
 - **Remove credentials from URLs** before they reach an ID, a label, data, a
   limitation or a diagnostic
-  ([0055](../../.decisions/0055-shell-text-as-data.md)). The Rust SDK's helper
-  removes a URL's password, and an HTTP or HTTPS URL's user name; a token in a
-  URL's path or query is yours to leave out.
+  ([0217](../../.decisions/0217-shell-strings-are-never-parsed.md)). The Rust
+  SDK's helper removes a URL's password, and an HTTP or HTTPS URL's user name; a
+  token in a URL's path or query is yours to leave out.
 - **Put no environment value or secret in the extraction.**
 
 ## 6. Finish on any input
@@ -191,12 +190,12 @@ extractor rather than describe anything.
   format with references such as YAML's aliases, how far it expands. Hostile
   input then ends in a skipped item with a warning, or a failure that says
   where, never a hang or an exhausted stack
-  ([0055](../../.decisions/0055-shell-text-as-data.md)). The SDKs' text readers
-  read at most 32 MiB by default, which bounds the read, not what a parser does
-  with it. Some SDKs' own parsers refuse deep nesting: Java's `Json.parse` and
-  Swift's `JSONValue.parse` past 512 levels, PHP's `Json::decode` at 4096, and
-  the Rust SDK's `parse_yaml` past 128, with `parse_yaml_within` bounding its
-  nodes and bytes too.
+  ([0217](../../.decisions/0217-shell-strings-are-never-parsed.md)). The SDKs'
+  text readers read at most 32 MiB by default, which bounds the read, not what a
+  parser does with it. Some SDKs' own parsers refuse deep nesting: Java's
+  `Json.parse` and Swift's `JSONValue.parse` past 512 levels, PHP's
+  `Json::decode` at 4096, and the Rust SDK's `parse_yaml` past 128, with
+  `parse_yaml_within` bounding its nodes and bytes too.
 - **End cycles.** When you follow references from file to file (imports,
   includes, `$ref`), keep a set of what you've visited.
 - **Build globs and patterns from repository text with care.** A pattern library

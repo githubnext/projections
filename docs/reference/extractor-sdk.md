@@ -110,10 +110,10 @@ Said when a subject anchor is empty or not a path.
 ### `contract::messages::ANCHOR_OUTSIDE_PROJECT`
 
 ```rust
-pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"
+pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the repository; name it relative to the project"
 ```
 
-Said when a subject anchor leaves the project.
+Said when a subject anchor leaves the repository.
 
 ### `contract::messages::ANCHOR_OUTSIDE_SCOPE`
 
@@ -330,6 +330,22 @@ pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"
 ```
 
 Said when a value to write as JSON holds a number JSON cannot hold.
+
+### `contract::messages::PATH_BACKSLASH`
+
+```rust
+pub const PATH_BACKSLASH: &str = "Use / to separate the folders of a declared path, not \\: {path}"
+```
+
+Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system.
+
+### `contract::messages::PATH_OUTSIDE_REPOSITORY`
+
+```rust
+pub const PATH_OUTSIDE_REPOSITORY: &str = "Path must stay within the repository: {path}"
+```
+
+Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`.
 
 ### `contract::messages::REQUEST_NO_PROTOCOL_VERSION`
 
@@ -746,6 +762,18 @@ pub fn item_id(kind: &str, parts: &[&str]) -> String
 
 The ID of an item of `kind`: `<kind>:` and its percent-encoded `parts`, joined with `/`.
 
+### `declared`
+
+```rust
+pub fn declared(declared: &str) -> Result<()>
+```
+
+Fails, with the shared words saying to use `/`, when `declared`, a path as a definition declares it (an input, a
+subject anchor or a scope), holds a `\`. A declared path has `/` as its only separator on every system, so a `\`
+is refused rather than read as a separator on Windows and a file-name character elsewhere. Only declared paths are
+held to it: a file the revision lists may hold a `\` in its name where the system allows one, and a path a tool
+recorded in a file it exported keeps either separator (`exported_path`).
+
 ### `exported`
 
 ```rust
@@ -808,6 +836,10 @@ pub fn glob(pattern: &str) -> Result<Regex>
 ```rust
 pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>>
 ```
+
+The globs `value`, a list of strings the definition declares as its input `label` (paths to read or leave out),
+each compiled by `glob`; none when it is absent. One that holds a `\` is an error saying to use `/`, as it is
+for every declared path (`declared`).
 
 ### `input`
 
@@ -1986,7 +2018,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | Member | Signature | Description |
 |---|---|---|
 | `ANCHOR_INVALID` | `pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"` | Said when a subject anchor is empty or not a path. |
-| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"` | Said when a subject anchor leaves the project. |
+| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the repository; name it relative to the project"` | Said when a subject anchor leaves the repository. |
 | `ANCHOR_OUTSIDE_SCOPE` | `pub const ANCHOR_OUTSIDE_SCOPE: &str = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"` | Said when a subject anchor is outside the definition's declared scope. |
 | `BASIS_PART_COUNT` | `pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}"` | Said when a basis has no parts, or too many. |
 | `BASIS_PART_NAME` | `pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -"` | Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. |
@@ -2014,6 +2046,8 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
 | `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
 | `NUMBER_NOT_FINITE` | `pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"` | Said when a value to write as JSON holds a number JSON cannot hold. |
+| `PATH_BACKSLASH` | `pub const PATH_BACKSLASH: &str = "Use / to separate the folders of a declared path, not \\: {path}"` | Said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system. |
+| `PATH_OUTSIDE_REPOSITORY` | `pub const PATH_OUTSIDE_REPOSITORY: &str = "Path must stay within the repository: {path}"` | Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`. |
 | `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
 | `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
 | `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |
@@ -2609,6 +2643,7 @@ same whoever starts it.
 | `cache_directory` | `pub fn cache_directory(&self) -> Option<PathBuf>` | The custom extractor's own cache directory for its projection (`cache.directory`, also in `EXTRACTOR_CACHE`): kept across runs and revisions for what it builds and downloads, never its extractions. `None` for a built-in and under container isolation. |
 | `checkout` | `pub fn checkout(&self) -> Result<PathBuf>` | Where the project's dependencies (such as `node_modules`) are installed for this run: the project's directory in the root itself in place or in a prepared workspace, or in the user's working checkout when a materialized revision borrows them. |
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
+| `declared_path` | `pub fn declared_path(&self, declared: &str) -> Result<String>` | `declared`, a path the definition declares (an input naming a file or folder to read), as a path in the project to read it by, with its `.` and `..` steps resolved by their text: it may leave the project, never the repository. One that holds a `\` is an error saying to use `/` (`crate::declared`), as is one that is absolute or climbs above the repository. Read a file the revision lists by its path as listed instead, which may hold a `\` where the system allows one. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |
 | `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, without the credentials of its URLs: removed before the diagnostics are cut to their end, which could keep a password without the `scheme://` that marks it as one. |
 | `diagnose_whole` | `pub fn diagnose_whole(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which `Context::diagnose` would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in the order it was added. Its size is what its writer kept, such as a tool's stderr as `crate::ToolCommand` keeps it (`crate::MAX_STDERR`); the runner keeps the last 1 MiB of an extractor's stderr. |
@@ -2626,7 +2661,7 @@ same whoever starts it.
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
 | `helper` | `pub fn helper(&self, installed: &str, source: PathBuf) -> Result<PathBuf>` | Locates a helper file or directory: `installed` relative to the helper directory, or `source`, its location in a source checkout. |
 | `helper_directory` | `pub fn helper_directory(&self) -> Result<Option<PathBuf>>` | The extractor's helper directory, or `None` when its helpers are in their source locations. |
-| `input_exists` | `pub fn input_exists(&self, relative: &str) -> Result<bool>` | Whether the declared input `relative` (a file or folder an input names) exists at the examined revision. One that doesn't is recorded as missing: the revision predates it, or it was removed, so the extraction describes the revision without it and says so (`Context::finish`) rather than failing. |
+| `input_exists` | `pub fn input_exists(&self, relative: &str) -> Result<bool>` | Whether the declared input `relative` (a file or folder an input names) exists at the examined revision. One that doesn't is recorded as missing: the revision predates it, or it was removed, so the extraction describes the revision without it and says so (`Context::finish`) rather than failing. One that holds a `\`, as no declared path may, is an error (`crate::declared`). |
 | `is_dir` | `pub fn is_dir(&self, relative: &str) -> Result<bool>` | Whether `relative` (in the project) is a directory of the revision: some file is inside it. |
 | `max_tool_output` | `pub fn max_tool_output(&self) -> usize` | The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes` (`DEFAULT_STDOUT` unless it says otherwise, never over `MAX_STDOUT`). A tool whose output becomes the extraction can't usefully write more, and the setting that raises one raises both. |
 | `missing_input` | `pub fn missing_input(&self, input: &str)` | Records a declared input the examined revision lacks: a path that doesn't exist, or a glob that matches no file. |
@@ -2648,7 +2683,7 @@ same whoever starts it.
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. When every anchor checked is missing, `Context::finish` marks the extraction absent and records them as its missing inputs; when any exists, it marks the extraction present, and those checked beside it (a fallback location, say) aren't missing. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: toward the extraction's `presence`, and as a missing input when it doesn't `exist` and no anchor does (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |
-| `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is a missing input when no anchor exists, as `Context::subject_exists` records it. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
+| `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is a missing input when no anchor exists, as `Context::subject_exists` records it. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. Its `.` and `..` steps are resolved by their text, as a path anchor's are, and one that climbs above the repository is an error. |
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `tool` | `pub fn tool(&self, tool: impl Into<String>) -> ToolCommand<'_>` | A `ToolCommand` running `tool`, a path or a name found on the tool's `PATH` as the runner finds a program (never in a relative directory, and without trust never in the repository: see the `programs` module), in the project's directory (`Context::root`), after checking trust, with `Context::environment` of the definition's grants, and nothing else until its builder methods say so. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
@@ -3792,7 +3827,7 @@ pub enum Summaries
 ```
 
 What a failure report's summary shares of an error the extractor didn't report with `fail`
-(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+(.decisions/0216-shared-summaries-hold-authored-words.md). Either way the whole error goes to stderr, the run's log,
 which the runner's summary points to.
 
 | Member | Signature | Description |

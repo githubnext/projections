@@ -17,7 +17,7 @@ projections-extractor-starlark = { path = "../starlark", optional = true }
 starlark = { version = "0.14.3", optional = true }
 
 [features]
-# Starlark scripts that compose the built-in's pipeline (experimental, decision 0100): the `@projections/bundler`
+# Starlark scripts that compose the built-in's pipeline (experimental, decision 0210): the `@projections/bundler`
 # module.
 scripts = ["dep:allocative", "dep:projections-extractor-starlark", "dep:starlark"]
 

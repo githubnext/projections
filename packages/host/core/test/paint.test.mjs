@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {paintedAtFrameSize, paintState} from '../dist/index.js'
+import {paintedAtFrameSize, paintState, unpaintedPane} from '../dist/index.js'
 
 const noop = () => undefined
 
@@ -59,4 +59,18 @@ test("a pane is painted at its frame's size only when the renderer's last paint 
   // A renderer that reports no size, or a frame not laid out yet, can't say otherwise.
   assert.equal(paintedAtFrameSize({frameSize}), true)
   assert.equal(paintedAtFrameSize({renderedSize: {width: 1280, height: 200}}), true)
+})
+
+test('a frame still painting names its pane, what it was asked and what it last acknowledged', () => {
+  assert.equal(unpaintedPane(state()), undefined)
+  assert.deepEqual(unpaintedPane(state({panes: panes(pane('ready', 0.25))})), {key: 'main', expected: 0.5, rendered: 0.25, earlier: false})
+  const twoPanes = state({mode: 'side-by-side', panes: panes(pane('loading'), pane('ready', 0), pane('ready'))})
+  assert.deepEqual(unpaintedPane(twoPanes), {key: 'after', expected: 1, rendered: undefined, earlier: false})
+  const earlier = {...pane('ready', 1), renderedInit: {comparisonMode: 'animated'}}
+  assert.deepEqual(unpaintedPane(state({mode: 'diff', panes: panes(earlier), stage: {init: {comparisonMode: 'diff'}}})), {
+    key: 'main',
+    expected: undefined,
+    rendered: 1,
+    earlier: true,
+  })
 })

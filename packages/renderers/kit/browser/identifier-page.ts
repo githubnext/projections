@@ -8,13 +8,13 @@ import {createRoot} from 'react-dom/client'
 import {Identifier} from '../src/react/components.js'
 import {Inline, RelationshipItem, RelationshipList, Stack} from '../src/react/layout-components.js'
 import {Text} from '../src/react/type.js'
-import {offCentreLabels} from '../../testing/src/measure/labels.js'
+import {offCenterLabels} from '../../testing/src/measure/labels.js'
 import '../react.css'
 
 declare global {
   var showIdentifiers: (names: readonly string[], width: number) => void
   var showLeadIns: () => void
-  var offCentre: () => ReturnType<typeof offCentreLabels>
+  var offCentre: () => ReturnType<typeof offCenterLabels>
 }
 
 const container = document.getElementById('root')
@@ -87,4 +87,4 @@ globalThis.showLeadIns = () =>
       ),
     ),
   )
-globalThis.offCentre = () => offCentreLabels()
+globalThis.offCentre = () => offCenterLabels()

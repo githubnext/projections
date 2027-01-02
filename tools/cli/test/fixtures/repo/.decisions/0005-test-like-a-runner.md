@@ -3,7 +3,6 @@ id: '0005'
 title: Run code like a test runner
 status: accepted
 date: 2026-12-18
-kind: principle
 supersedes: []
 superseded_by: []
 keywords: [trust, execution]

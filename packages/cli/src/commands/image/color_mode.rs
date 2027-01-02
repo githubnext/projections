@@ -1,5 +1,5 @@
-//! The color mode images draw in (`--color-mode`): light or dark (decision 0122: a color mode is light or dark, and a
-//! theme is what Projections looks like in both).
+//! The color mode images draw in (`--color-mode`): light or dark (docs/concepts/themes.md: a color mode is light or
+//! dark, and a theme is what Projections looks like in both).
 
 use clap::ValueEnum;
 

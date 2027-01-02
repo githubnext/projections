@@ -346,7 +346,7 @@ def set_summaries(summaries)
 ```
 
 Makes a failure report's summary share what `summaries` says, of an exception the extractor doesn't report with
-`fail()` (.decisions/0034-failure-summaries-are-the-sdks-words.md): `"sdk"`, only the SDK's words (the default), or
+`fail()` (.decisions/0216-shared-summaries-hold-authored-words.md): `"sdk"`, only the SDK's words (the default), or
 `"messages"`, the exception's message, then its causes' (`raise … from …`), outermost first, a failed subprocess still
 said only in the SDK's words. Choosing `"messages"` designates your exceptions' messages for output, shared beyond the
 run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a subprocess's

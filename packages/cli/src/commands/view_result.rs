@@ -4,8 +4,8 @@
 use anyhow::{Result, ensure};
 
 /// The viewer tool `tool`'s result, `structured`, as this version reports it: a screenshot's (unless it is a refusal,
-/// `error`) is `projections.screenshot` version 1 (decision 0122), and a viewer an earlier version started also names
-/// its color mode `theme`, or names it only that, which becomes `colorMode`.
+/// `error`) is `projections.screenshot` version 1 (docs/concepts/themes.md), and a viewer an earlier version started
+/// also names its color mode `theme`, or names it only that, which becomes `colorMode`.
 pub(super) fn screenshot_result(tool: &str, error: bool, structured: &mut serde_json::Value) {
     if tool != "screenshot" || error {
         return;
@@ -18,7 +18,7 @@ pub(super) fn screenshot_result(tool: &str, error: bool, structured: &mut serde_
 }
 
 /// The `format` and major `version` of the document the viewer tool `tool`'s result is printed as with `--json`: a
-/// screenshot's is version 1 (decision 0122: its color mode is `colorMode` alone).
+/// screenshot's is version 1 (docs/concepts/themes.md: its color mode is `colorMode` alone).
 pub(super) fn tool_document(tool: &str) -> (&'static str, u32) {
     if tool == "screenshot" {
         ("projections.screenshot", 1)

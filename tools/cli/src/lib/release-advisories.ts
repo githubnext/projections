@@ -1,4 +1,4 @@
-// Release preparation's advisory listing (decision 0123, docs/maintainers/dependency-advisories.md): the advisories OSV
+// Release preparation's advisory listing (decision 0227, docs/maintainers/dependency-advisories.md): the advisories OSV
 // knows in the dependencies a release adds, or moves to another version, since the previous release's tag, and the
 // accepted advisories (.github/advisory-allowances.json) due to be revisited by it. It's for the maintainer to weigh:
 // nothing in it fails the release. tools/scripts/osv-scan.mjs makes it.

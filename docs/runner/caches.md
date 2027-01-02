@@ -85,6 +85,13 @@ CLI seeds a temporary index from your real one and writes the tree that
 information changed, writing any new blobs to the object store just like
 `git stash` does, where `git gc` later cleans them up.
 
+A scope that [`projections check` verified](execution.md#scopes) keys
+extractions by its Git objects only while the runner resolves scopes as it did
+when `check` verified it. Each verification records that resolution, so one from
+before a release changed how scopes resolve (or one recorded without it) no
+longer counts: extractions key by the whole tree until `check` verifies the
+scope again.
+
 The extraction cache is capped at 512 MiB across all repositories (override with
 `PROJECTIONS_EXTRACTION_CACHE_BYTES`) and evicts least-recently-used entries.
 Pass `--no-cache` to bypass it; deleting it manually is always safe.

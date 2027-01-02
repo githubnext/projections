@@ -4,8 +4,20 @@ use std::path::Path;
 
 use super::{Sandbox, Transport};
 
-/// Chrome switches for a quiet, deterministic, offline headless browser, with its sandbox unless `sandbox` is off.
-pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height: u32, scale: f64, sandbox: Sandbox) -> Vec<String> {
+use super::ENGLISH;
+
+/// Chrome switches for a quiet, deterministic, offline headless browser, with its sandbox unless `sandbox` is off, in
+/// `locale` (English, [`ENGLISH`], when none).
+pub(super) fn arguments(
+    profile: &Path,
+    transport: Transport,
+    width: u32,
+    height: u32,
+    scale: f64,
+    sandbox: Sandbox,
+    locale: Option<&str>,
+) -> Vec<String> {
+    let locale = locale.unwrap_or(ENGLISH);
     let mut arguments = vec![
         "--headless=new".to_owned(),
         format!("--user-data-dir={}", profile.display()),
@@ -56,15 +68,15 @@ pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height
         // The same pixels for the same input: software rendering, whole tiles
         // rasterized (a tile partly re-rasterized while the page loads antialiases
         // the edges it clips differently), sRGB, no subpixel text or font
-        // hinting, no scrollbars, one locale.
+        // hinting, no scrollbars, one locale (the one asked for).
         "--disable-gpu".to_owned(),
         "--disable-partial-raster".to_owned(),
         "--force-color-profile=srgb".to_owned(),
         "--font-render-hinting=none".to_owned(),
         "--disable-lcd-text".to_owned(),
         "--hide-scrollbars".to_owned(),
-        "--lang=en-US".to_owned(),
-        "--accept-lang=en-US".to_owned(),
+        format!("--lang={locale}"),
+        format!("--accept-lang={locale}"),
     ];
     if sandbox == Sandbox::Off {
         arguments.push("--no-sandbox".to_owned());

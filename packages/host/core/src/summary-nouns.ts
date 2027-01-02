@@ -1,5 +1,5 @@
 // A summary figure's noun in the viewer's language: a renderer names the definition's noun a count is in
-// (`SummaryCountNoun.definition`), and the host words it from the definition's catalogs (decision 0099).
+// (`SummaryCountNoun.definition`), and the host words it from the definition's catalogs (decision 0222).
 import {catalogNounData, frameMessages, type NounData} from '@githubnext/projections-renderer-sdk/presentation'
 import type {FrameCatalog} from '@githubnext/projections-renderer-sdk/protocol'
 import type {SummaryFigure} from './summary.js'

@@ -1,4 +1,4 @@
-# The scheduled scan of what is already locked (decision 0123, docs/maintainers/dependency-advisories.md): OSV against
+# The scheduled scan of what is already locked (decision 0227, docs/maintainers/dependency-advisories.md): OSV against
 # the root npm and Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles, every night.
 # It's the report: a run fails when it finds an advisory .github/advisory-allowances.json doesn't accept, and the job
 # summary lists every finding, allowances left unused included. It blocks nothing else: `ci-ok`, the required check, and

@@ -21,8 +21,8 @@ permissions: {}
 jobs:
   pull-request:
     # Every completed run, a canceled one included: it may have uploaded its artifact before it was canceled, and a
-    # comparison that saw that artifact leaves the comment to this run's (decision 0066). One with none compares nothing
-    # new.
+    # comparison that saw that artifact leaves the comment to this run's
+    # (packages/integrations/github-action/README.md#the-pull-request-comment). One with none compares nothing new.
     uses: $/.github/workflows/pull-request.yml
     permissions:
       actions: read # plan and compare: the runs and their artifacts

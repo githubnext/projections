@@ -81,7 +81,8 @@ does the same for `--pr-artifact`.
 ## Turn it on
 
 Start from the workflow in [Pull request comments](pull-request-comments.md) and
-give the pull request workflow `pr-artifacts: true`:
+give the pull request workflow `pr-artifacts: true` (call it by a release's
+commit SHA to [pin it](pinning.md#the-pull-request-workflows-a-commit-sha)):
 
 ```yaml
 # .github/workflows/projections-pull-request.yml
@@ -163,6 +164,9 @@ jobs:
           pr-artifacts-unpublished: ${{ steps.artifact.outputs.unpublished }}
 ```
 
+A [lockfile](pinning.md#the-steps-a-lockfile) pins these steps as it does the
+project step.
+
 Keep compare in a job of its own, without write permissions, as here: only the
 job that publishes needs `pull-requests: write`. Compare reads commits
 (`contents: read`) to find the commit the merge commit it compares merges into,
@@ -189,10 +193,11 @@ workflow's names match another's. Each input is in the
 - **Renderers the base didn't vouch for.** A custom renderer is repository code,
   so the page draws with one only when the base branch's push run packaged it
   with `trust: true`, as the comment's images do; never the pull request's own.
-  A page that would be over GitHub's limit with the custom renderer is written
-  with the built-in renderer instead, and says so, naming the renderer and its
-  size against the limit. The `custom-renderers: false` input always draws with
-  the built-in renderers.
+  A page that would be over GitHub's limit with the custom renderer, and under
+  it without, is written with the built-in renderer instead, and says so, naming
+  the renderer and its size against the limit. A page over the limit either way
+  keeps its custom renderer, and compare warns that GitHub won't take it. The
+  `custom-renderers: false` input always draws with the built-in renderers.
 - **Large pages.** GitHub takes an artifact of up to 1 MiB (1,048,576 bytes; it
   took 16 MiB until December 30, 2026), and shows a page only once it has all of
   it. A typical page is 2 to 3 MB, most of it the renderer, the viewer and the

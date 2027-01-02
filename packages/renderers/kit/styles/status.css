@@ -130,7 +130,7 @@
  * deprecations: renderer-uk-names): a box its container centres down (`align-items: center`), whose
  * container's height needn't be whole or even, such as a table row as tall as its wrapped lines, moves up to the whole
  * pixel at or above its centre, as a table cell centres an odd leftover, so the pills or icon in it are drawn on whole
- * pixels (the centred-pixels check) however tall the row and the box are. It lands the whole pixels below its
+ * pixels (the centered-pixels check) however tall the row and the box are. It lands the whole pixels below its
  * container's middle, rounded down, less the whole pixels above its own, rounded down: its container's half comes from
  * `top` (a percentage of the container's height), its own from `translate` (a percentage of its own box), so neither
  * height is declared, and a box as tall as its container stays where it is. Its container has a definite height (a grid

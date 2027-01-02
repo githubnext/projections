@@ -349,7 +349,7 @@ export const noneInView = 0.01
 // measure/labels.ts
 
 /** The tallest a chip, bar or button is, in CSS px: anything taller is a panel, whose text isn't centred in it. */
-export const centredLabelTallest = 48
+export const centeredLabelTallest = 48
 /**
  * How far apart the room above and below the capitals may be, in CSS px: half a pixel, the capitals a quarter pixel
  * off centre (half a device pixel at 2×), with room for layout's rounding to 1/64px.
@@ -374,7 +374,7 @@ export const widestGap = 16
 /** How far from a whole pixel a gap may be and still be on one, and how far apart two gaps may be and still be equal. */
 export const wholePixelSlack = 0.02
 /** A child narrower or shorter than this, CSS px, isn't held to whole pixels: too small for a half pixel to show. */
-export const centredLeast = 4
+export const centeredLeast = 4
 
 // measure/region-insets.ts
 

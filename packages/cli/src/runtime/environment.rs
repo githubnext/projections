@@ -13,6 +13,7 @@ use super::{
     revision::{Revision, Storage, safe_path},
     short,
 };
+use crate::limitation::Limitation;
 
 /// The Git mode of a symbolic link.
 const SYMLINK_MODE: &str = "120000";
@@ -147,7 +148,7 @@ impl Runner {
         })?;
         Ok(json!({"format": "projections.prepare", "version": 0, "target": commit,
             "environment": environment.path, "root": lease.root, "strategy": lease.strategy.as_str(),
-            "notes": lease.notes, "steps": steps}))
+            "notes": lease.notes.iter().map(Limitation::english).collect::<Vec<_>>(), "steps": steps}))
     }
 
     /// The environment as `projections doctor` and the Inspector report it:
@@ -235,7 +236,7 @@ impl Runner {
     /// borrows, may be what it reads.
     pub(super) fn borrowed_lockfiles_for(&self, examined: &Revision, definition: &Value) -> Result<Vec<String>> {
         let files = super::install::ProjectFiles::new(self, examined, definition);
-        let reads = super::borrowing::Reads::of(definition, Some(&files));
+        let reads = super::borrowing::Reads::of(definition, Some(&files)).resolved(files.scope());
         let mut differing = self.borrowed_lockfiles(examined)?;
         differing.retain(|lockfile| reads.concerns(lockfile));
         Ok(differing)

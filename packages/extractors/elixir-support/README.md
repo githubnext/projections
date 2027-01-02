@@ -8,8 +8,8 @@ description: "Interim support for the Elixir built-ins: the bridge that runs the
 [`ecto-schema`](../ecto-schema/README.md) and
 [`phoenix-routes`](../phoenix-routes/README.md); it registers no extractor
 itself. It holds `program`, interim
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
-the bridge from a Rust built-in to its Elixir extractor, deleted when the Elixir
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)): the
+bridge from a Rust built-in to its Elixir extractor, deleted when the Elixir
 extractors publish to hex.pm and move out of the CLI. The built-ins read Elixir
 source in their programs, with
 [`githubnext_projections_elixir`](../sdk-elixir/elixir/README.md)'s reader.

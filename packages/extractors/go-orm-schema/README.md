@@ -136,7 +136,7 @@ code and no `--trust` ([Conventions](../../../docs/contracts/conventions.md)).
 The shared database `naming` convention names the tables the ORM derives; a
 table a `TableName()` names keeps its name, and foreign keys, declared or
 inferred, follow the renamed tables. `inputs.conventions` is deprecated
-([decision 0117](../../../.decisions/0117-conventions-are-code.md)): GORM's
+([decision 0210](../../../.decisions/0210-conventions-are-code.md)): GORM's
 naming strategy describes the framework, so once `go-orm-schema` moves out of
 the CLI as a Go module, `goorm` takes it as an option of its own.
 

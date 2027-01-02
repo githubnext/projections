@@ -241,11 +241,9 @@ impl Runner {
                 scope.join(", ")
             );
         }
-        placement.limitations.push(format!(
-            "Read {} matching execution.buildOutputs ({}) from disk: build output the examined tree doesn't hold, recorded with its digests.",
-            if files.len() == 1 { "1 file".to_owned() } else { format!("{} files", files.len()) },
-            globs.join(", ")
-        ));
+        placement
+            .limitations
+            .push(crate::limitation::build_outputs_read(files.len(), globs));
         digests(&root, &files)
     }
 }

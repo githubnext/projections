@@ -44,14 +44,16 @@ func protocol(text json.RawMessage) (any, error) {
 		}
 		return values, nil
 	}
-	checked := []bool{}
+	checked := []any{}
 	for _, check := range c.Checks {
-		var found bool
+		var found any
 		switch check[0] {
 		case "subjectExists":
 			found, err = request.SubjectExists(check[1])
 		case "subjectMatches":
 			found, err = request.SubjectMatches(check[1])
+		case "readText":
+			found, err = request.ReadText(check[1])
 		default:
 			return nil, errors.New("no check " + check[0])
 		}

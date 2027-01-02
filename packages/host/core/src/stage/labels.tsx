@@ -4,6 +4,7 @@ import {paneGeometry} from './arrangement.js'
 import {PaneHeading, paneRevisionLabel, srOnly} from './pane-heading.js'
 import {useWholePixels} from './whole-pixels.js'
 import {labelPadding, chipHeight, chipTop, chipPadding} from '../constants.js'
+import type {RevisionFacts} from '../revision-label.js'
 
 /** `PaneLabel`'s edge, which its heading's rule repeats. */
 const labelBorder = '1px solid var(--projections-color-border, #d1d9e0)'
@@ -40,6 +41,7 @@ const labelStyle: CSSProperties = {
 export function PaneLabel({
   side,
   children,
+  revision,
   id,
   corner = 'left',
   as: Element = 'span',
@@ -48,6 +50,8 @@ export function PaneLabel({
 }: {
   side: Side
   children: ReactNode
+  /** The revision's parts as data, which the heading draws rather than reading `children` back (`PaneHeading`). */
+  revision?: RevisionFacts | undefined
   id?: string
   corner?: 'left' | 'right'
   as?: 'span' | 'h3'
@@ -71,7 +75,7 @@ export function PaneLabel({
       }}
       {...titleOf(paneRevisionLabel(side, children))}
     >
-      <PaneHeading side={side} label={children} rule={labelBorder} />
+      <PaneHeading side={side} label={children} revision={revision} rule={labelBorder} />
     </Element>
   )
 }
@@ -105,6 +109,7 @@ const chipBorder = 'var(--ph-pane-chip-border, var(--ph-utility-border, 1px soli
 export function PaneChip({
   side,
   children,
+  revision,
   id,
   align,
   inset,
@@ -114,6 +119,8 @@ export function PaneChip({
 }: {
   side: Side
   children: ReactNode
+  /** The revision's parts as data, which the heading draws rather than reading `children` back (`PaneHeading`). */
+  revision?: RevisionFacts | undefined
   id: string
   align: 'left' | 'right'
   inset: number
@@ -165,7 +172,7 @@ export function PaneChip({
       }}
       {...titleOf(paneRevisionLabel(side, children))}
     >
-      <PaneHeading side={side} label={children} rule={chipBorder} tone="chip" />
+      <PaneHeading side={side} label={children} revision={revision} rule={chipBorder} tone="chip" />
     </Element>
   )
 }
@@ -189,6 +196,7 @@ export const paneChipClearance = chipTop + chipHeight + chipTop
 export function PaneBand({
   side,
   children,
+  revision,
   id,
   align,
   as: Element = 'span',
@@ -197,6 +205,8 @@ export function PaneBand({
 }: {
   side: Side
   children: ReactNode
+  /** The revision's parts as data, which the heading draws rather than reading `children` back (`PaneHeading`). */
+  revision?: RevisionFacts | undefined
   id: string
   align: 'left' | 'right'
   as?: 'span' | 'h3'
@@ -250,7 +260,7 @@ export function PaneBand({
       // A long revision name is cut to fit; the whole name shows on hover.
       {...titleOf(paneRevisionLabel(side, children))}
     >
-      <PaneHeading side={side} label={children} rule={rule} />
+      <PaneHeading side={side} label={children} revision={revision} rule={rule} />
     </Element>
   )
 }

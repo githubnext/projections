@@ -1,4 +1,4 @@
-"""Publishing the extractor's one document, the extraction or a failure report (.decisions/0070-extractor-result-file.md):
+"""Publishing the extractor's one document, the extraction or a failure report (docs/contracts/extractor-result.md):
 to the file the request names in `result`, written beside it and renamed to it once, so nothing else the process prints
 can mix with it; else to stdout, as the runner reads it from an extractor that doesn't publish one."""
 
@@ -7,7 +7,7 @@ import sys
 from collections.abc import Mapping
 
 
-# Where the runner asked for the one document (the request's `result`, .decisions/0070-extractor-result-file.md), once a
+# Where the runner asked for the one document (the request's `result`, docs/contracts/extractor-result.md), once a
 # request named a file: `{"file", "maxBytes"}`.
 _result = []
 

@@ -82,6 +82,39 @@ each declaration shows. See the library's
 [Extending](../mcp/README.md#extending) section for a complete example, and
 [`tests/extend.rs`](../mcp/tests/extend.rs) for its conformance test.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#mcp-servers) the CLI
+runs itself, with no toolchain or build. Its stage goes after the entities stage
+and gets the shared graph context: it reads the server's tools, prompts and
+resources, sets values of its own, removes one, relates them, and reports
+warnings. What the server lists stays as it lists it, and the server starts only
+as the definition says. The definition names the built-in and the script, and
+runs with `--trust`:
+
+```python
+load("@projections/mcp", "mcp")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return mcp.defaults(options).after(mcp.ENTITIES, stage("acme/review", review))
+
+def review(context):
+    for tool in context.entities(kind = "tool"):
+        if tool["id"].startswith("tool:delete_"):
+            context.value(tool["id"], "review", "required")
+```
+
+```json
+{
+  "id": "notes",
+  "extractor": { "builtin": "mcp-server", "script": ".github/projections/notes/extract.star" },
+  "inputs": { "configuration": { "file": ".vscode/mcp.json", "server": "notes" } }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 ```sh

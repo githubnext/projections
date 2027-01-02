@@ -17,6 +17,9 @@ test('snapshot settings come from the query string, with the light color mode, t
   })
   assert.equal(snapshotSettings('?progress=0').progress, 0)
   assert.equal(snapshotSettings('?definition=working-tree').definition, 'working-tree')
+  // --locale, as Intl writes the tag.
+  assert.equal(snapshotSettings('?locale=de-ch').locale, 'de-CH')
+  assert.throws(() => snapshotSettings('?locale=not_a_locale'), /isn't a BCP 47 locale tag/u)
   // --focus, --entity and --fit become the renderers' focus.
   assert.deepEqual(snapshotSettings('?focus=changes&fit=1').focus, {on: 'changes', fit: true})
   assert.deepEqual(snapshotSettings('?entity=service%3Aapi').focus, {id: 'service:api'})
@@ -154,6 +157,53 @@ test('an animated snapshot is painted at the progress it asked for, not where a 
   }
   assert.equal(snapshotReadiness(state(0.5)), 'waiting')
   assert.equal(snapshotReadiness(state(0.4999995)), 'painted')
+})
+
+test('a snapshot that waits says for what: its renderer loading, its mode, or the paint it has not acknowledged', async () => {
+  const {snapshotReadiness, snapshotWaiting} = await import('../dist/ui/snapshot/readiness.js')
+  const capabilities = {protocolVersion: 1, comparisonModes: ['animated']}
+  const state = (main, mode = 'animated') => ({
+    projection: {
+      renderer: {title: 'API', url: '/api'},
+      comparing: true,
+      mode,
+      availableModes: ['animated'],
+      progress: 0.5,
+      panes: {main, before: main, after: main},
+    },
+    settings: {colorMode: 'light', frame: 'card', withheld: false, progress: 0.5},
+    comparing: true,
+    requested: 'api',
+    custom: false,
+    notice: undefined,
+    panes: [main],
+  })
+  const pane = (status, rendered, more = {}) => ({
+    status,
+    capabilities,
+    rendered,
+    steps: [],
+    rendererErrors: [],
+    rejected: 0,
+    controls: [],
+    ...more,
+  })
+  const waits = [
+    [state(pane('loading', undefined, {capabilities: undefined})), 'its renderer is still loading'],
+    // Said what it can draw, but the paint that reveals its frame isn't acknowledged, or the page hasn't shown it yet.
+    [state(pane('loading')), "its renderer hasn't acknowledged painting progress 0.5; it has acknowledged no paint"],
+    [state(pane('loading', 0.5)), "its renderer has painted, and the page hasn't shown its frame yet"],
+    [state(pane('ready', undefined, {capabilities: undefined})), "its renderer hasn't said what it can draw yet"],
+    [state(pane('ready', 0.5), 'diff'), "the stage is still in diff mode, which its renderer doesn't offer"],
+    [state(pane('ready')), "its renderer hasn't acknowledged painting progress 0.5; it has acknowledged no paint"],
+    [state(pane('ready', 0.25)), "its renderer hasn't acknowledged painting progress 0.5; it last acknowledged progress 0.25"],
+  ]
+  for (const [waiting, reason] of waits) {
+    assert.equal(snapshotReadiness(waiting), 'waiting', reason)
+    assert.equal(snapshotWaiting(waiting), reason)
+  }
+  assert.equal(snapshotReadiness(state(pane('ready', 0.5))), 'painted')
+  assert.equal(snapshotWaiting(state(pane('ready', 0.5))), undefined)
 })
 
 test('a snapshot waits for a paint at the size its frame has now, not one from before the page grew it', async () => {

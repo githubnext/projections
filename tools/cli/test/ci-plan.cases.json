@@ -21,6 +21,7 @@
           "renderer-coverage": false,
           "mutants-diff": false,
           "actions-lock": false,
+          "workflow-lint": false,
           "quick": false
         },
         "browser": [],
@@ -238,6 +239,7 @@
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true,
+          "workflow-lint": true,
           "release-config": true,
           "mutants-diff": true,
           "docs": true
@@ -328,6 +330,17 @@
       }
     },
     {
+      "name": "A release branch's version commit, the bump alone, runs the release set: its cut already passed a full run",
+      "files": ["Cargo.toml", "Cargo.lock", "package.json", "package-lock.json", "CHANGELOG.md", "changelog.d/2112.md"],
+      "events": ["push"],
+      "release": true,
+      "expect": {
+        "mode": "release",
+        "full": false,
+        "platforms": false
+      }
+    },
+    {
       "name": "A draft runs its cheap checks alone",
       "files": ["packages/engine/src/lib.rs"],
       "draft": true,
@@ -342,14 +355,15 @@
           "verus": false,
           "windows": false,
           "mutants-diff": false,
-          "actions-lock": false
+          "actions-lock": false,
+          "workflow-lint": false
         },
         "browser": [],
         "macos": []
       }
     },
     {
-      "name": "A draft that changes CI runs its cheap checks and the workflow lockfile, not everything",
+      "name": "A draft that changes CI runs its cheap checks, the workflow lockfile and the workflow lint, not everything",
       "files": [".github/workflows/ci.yml"],
       "draft": true,
       "expect": {
@@ -358,6 +372,7 @@
         "jobs": {
           "quick": true,
           "actions-lock": true,
+          "workflow-lint": true,
           "public-product": []
         },
         "browser": []
@@ -695,6 +710,20 @@
         "full": false,
         "jobs": {
           "release-config": true,
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]
+        },
+        "browser": []
+      }
+    },
+    {
+      "name": "zizmor's configuration and pin, and Dependabot's configuration, run the workflow lint and the Linux checks",
+      "each": true,
+      "files": [".github/zizmor.yml", ".github/requirements-zizmor.txt", ".github/dependabot.yml"],
+      "expect": {
+        "full": false,
+        "jobs": {
+          "workflow-lint": true,
+          "actions-lock": false,
           "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]
         },
         "browser": []

@@ -21,7 +21,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0001',
                 'status': 'superseded',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': ['0002'],
@@ -38,7 +37,7 @@ cases:
           }
         - {
             'id': '0002',
-            'kind': 'principle',
+            'kind': 'decision',
             'label': 'Record 0002',
             'data':
               {
@@ -48,7 +47,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0002',
                 'status': 'accepted',
-                'kind': 'principle',
                 'date': '2026-12-18',
                 'supersedes': ['0001'],
                 'supersededBy': [],
@@ -76,6 +74,7 @@ cases:
       ids-match-file-names: {'outcome': 'pass'}
       has-front-matter: {'outcome': 'pass'}
       front-matter-is-complete: {'outcome': 'pass'}
+      has-no-kind: {'outcome': 'pass'}
       dated: {'outcome': 'pass'}
       has-required-sections: {'outcome': 'pass'}
       rejected-alternatives-give-reasons: {'outcome': 'pass'}
@@ -87,7 +86,7 @@ cases:
       governed-files-exist: {'outcome': 'pass'}
       governed-globs-match: {'outcome': 'pass'}
       local-links-exist: {'outcome': 'pass'}
-  - name: a reused ID, a misnamed or incomplete record, a reason left out, one-sided or missing supersession, a cycle, a broken link and a governed path that matches nothing are each reported
+  - name: a reused ID, a misnamed or incomplete record, a leftover kind, a reason left out, one-sided or missing supersession, a cycle, a broken link and a governed path that matches nothing are each reported
     extraction:
       protocolVersion: 0
       schema: graph/v0
@@ -104,7 +103,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0003',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -131,7 +129,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0003',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -158,7 +155,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0016',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -185,7 +181,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0005',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -202,14 +197,13 @@ cases:
           }
         - {
             'id': '0006-bare',
-            'kind': 'record',
+            'kind': 'decision',
             'label': '0006-bare.md',
             'data':
               {
                 'fileId': '0006',
                 'file': '.decisions/0006-bare.md',
                 'frontMatter': false,
-                'kind': null,
                 'supersedes': [],
                 'supersededBy': [],
                 'keywords': [],
@@ -225,7 +219,7 @@ cases:
           }
         - {
             'id': '0007',
-            'kind': 'record',
+            'kind': 'decision',
             'label': '0007-r.md',
             'data':
               {
@@ -261,7 +255,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0008',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -288,7 +281,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0009',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -315,7 +307,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0010',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': ['0099'],
                 'supersededBy': [],
@@ -342,7 +333,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0011',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': ['0003'],
                 'supersededBy': [],
@@ -369,7 +359,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0012',
                 'status': 'superseded',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -396,7 +385,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0013',
                 'status': 'superseded',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': ['0014'],
                 'supersededBy': ['0014'],
@@ -423,7 +411,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0014',
                 'status': 'superseded',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': ['0013'],
                 'supersededBy': ['0013'],
@@ -450,7 +437,6 @@ cases:
                 'frontMatter': true,
                 'title': 'Record 0015',
                 'status': 'accepted',
-                'kind': 'decision',
                 'date': '2026-12-18',
                 'supersedes': [],
                 'supersededBy': [],
@@ -478,6 +464,7 @@ cases:
       ids-match-file-names: {'outcome': 'violation', 'violations': [{'entity': '0005'}, {'entity': '0016-reserved'}]}
       has-front-matter: {'outcome': 'violation', 'violations': [{'entity': '0006-bare'}]}
       front-matter-is-complete: {'outcome': 'violation', 'violations': [{'entity': '0007'}]}
+      has-no-kind: {'outcome': 'violation', 'violations': [{'entity': '0007'}]}
       dated: {'outcome': 'violation', 'violations': [{'entity': '0007'}]}
       has-required-sections: {'outcome': 'violation', 'violations': [{'entity': '0008'}]}
       rejected-alternatives-give-reasons: {'outcome': 'violation', 'violations': [{'entity': '0009'}]}

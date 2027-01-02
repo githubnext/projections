@@ -23,7 +23,7 @@ impl Notices {
             .into_iter()
             .chain(attribution.lead)
             .chain(attribution.note)
-            .chain(artifact::override_notice_of(document))
+            .chain(artifact::override_notice_of(document).map(|notice| notice.english().to_owned()))
             .collect();
         Self(composed)
     }

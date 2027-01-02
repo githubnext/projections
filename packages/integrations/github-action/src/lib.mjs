@@ -1,5 +1,7 @@
 // Pure helpers for the Projections GitHub Action. No dependencies; Node 20 or later.
 import {createHash} from 'node:crypto'
+import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import {join as joinPath} from 'node:path'
 import {
   artifactManifest,
@@ -12,9 +14,8 @@ import {
   projectionId,
   writerProfile,
 } from './artifact.mjs'
-import {predatesLocale} from './locale.mjs'
 import {noticeTexts} from './notice-texts.mjs'
-import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
+import {sized} from './max-width.mjs'
 import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
@@ -417,27 +418,28 @@ export function snapshotName(id, colorMode) {
 
 /**
  * Draws `id` in every color mode (`snapshotColorModes`) into `directory`, each image at its `snapshotName`, by calling `run` with
- * the `show` options that say what to draw where: once with `--color-mode light,dark` (`drawInColorModes`), which lays
- * the image out once and draws it in each color mode (writing `--png <id>.png` as each color mode's `snapshotName`), or, with a
- * CLI from before that (it refuses the value before doing anything), once for each color mode. With `maxWidth` (max-width.mjs's `maxWidthInput`),
- * each run caps the image's width with `--max-width`; without it, nothing is passed, so a CLI from before that option
- * draws as it did. Returns each run's `{colorModes, result}`.
+ * the `show` options that say what to draw where: once with both color modes (`drawInColorModes`), which lays the image
+ * out once and draws it in each (writing `--png <id>.png` as each color mode's `snapshotName`), or, with a CLI that can't
+ * (it lacks `color-modes`, `capabilities.mjs`), once for each color mode. With `maxWidth` (max-width.mjs's
+ * `maxWidthInput`), each run caps the image's width (`sized`). Each run writes its notes to a file (`noting`). Returns
+ * each run's `{colorModes, result}`.
  * @param {string} directory
  * @param {string} id
  * @param {(drawing: string[]) => any} run
- * @param {{maxWidth?: string}} [options]
+ * @param {{maxWidth?: string, capabilities: ReadonlySet<string>}} options
  */
-export async function drawColorModes(directory, id, run, {maxWidth} = {}) {
-  const sizing = maxWidthArguments(maxWidth)
-  const draw = async drawing => explainMaxWidth(await run([...drawing, ...sizing]))
-  const both = await drawInColorModes(draw, ['--png', joinPath(directory, `${id}.png`)], snapshotColorModes.join(','))
-  if (!predatesBothColorModes(both)) return [{colorModes: snapshotColorModes, result: both}]
+export async function drawColorModes(directory, id, run, {maxWidth, capabilities}) {
+  const draw = sized(noting(run, capabilities), maxWidth, capabilities)
+  if (capabilities.has('color-modes')) {
+    const both = await drawInColorModes(draw, ['--png', joinPath(directory, `${id}.png`)], snapshotColorModes.join(','), capabilities)
+    return [{colorModes: snapshotColorModes, result: both}]
+  }
   console.log('This CLI draws one color mode a run, so each color mode is drawn on its own')
   const runs = []
   for (const colorMode of snapshotColorModes) {
     runs.push({
       colorModes: [colorMode],
-      result: await drawInColorModes(draw, ['--png', joinPath(directory, snapshotName(id, colorMode))], colorMode),
+      result: await drawInColorModes(draw, ['--png', joinPath(directory, snapshotName(id, colorMode))], colorMode, capabilities),
     })
   }
   return runs
@@ -445,20 +447,57 @@ export async function drawColorModes(directory, id, run, {maxWidth} = {}) {
 
 /**
  * Runs `draw` with `drawing` and the color modes `modes` (`light,dark`, `light` or `dark`) as the CLI names them:
- * `--color-mode`, or, with a CLI from before it, which refuses it before doing anything (`predatesColorMode`), the
- * `--theme` it took then.
+ * `--color-mode`, or, with a CLI from before it (it lacks `color-mode`), the `--theme` it took then.
  * @param {(drawing: string[]) => any} draw
  * @param {string[]} drawing
  * @param {string} modes
+ * @param {ReadonlySet<string>} capabilities
  */
-export async function drawInColorModes(draw, drawing, modes) {
-  const result = await draw([...drawing, '--color-mode', modes])
-  return predatesColorMode(result) ? draw([...drawing, '--theme', modes]) : result
+export function drawInColorModes(draw, drawing, modes, capabilities) {
+  return draw([...drawing, capabilities.has('color-mode') ? '--color-mode' : '--theme', modes])
 }
 
-/** Whether a CLI run refused `--color-mode`, as a CLI from before it does, which named it `--theme`. */
-export function predatesColorMode(result) {
-  return result.status === 2 && /unexpected argument '--color-mode'/u.test(String(result.stderr ?? ''))
+/**
+ * `run`, with `--notes FILE` when the CLI writes the notes and warnings drawing gives to one (`notes-file`): its
+ * result's `notes` are then what the file holds (`readNotes`). A CLI from before that says them only on stderr, which
+ * is for people: its results have none.
+ * @param {(drawing: string[]) => any} run
+ * @param {ReadonlySet<string>} capabilities
+ */
+export function noting(run, capabilities) {
+  return async drawing => {
+    if (!capabilities.has('notes-file')) return {...(await run(drawing)), notes: []}
+    const directory = mkdtempSync(joinPath(tmpdir(), 'projections-notes-'))
+    const file = joinPath(directory, 'notes.json')
+    try {
+      return {...(await run([...drawing, '--notes', file])), notes: readNotes(file)}
+    } finally {
+      rmSync(directory, {recursive: true, force: true})
+    }
+  }
+}
+
+/** The most characters of a note the Action keeps. */
+const maxNoteChars = 4096
+
+/**
+ * The notes and warnings a `projections.notes` document (`--notes FILE`) holds, such as that an image draws its content
+ * too small to read: `{severity, message}` in the order the CLI said them. None when the file isn't there or isn't one.
+ * @param {string} file
+ * @returns {{severity: 'note' | 'warning', message: string}[]}
+ */
+export function readNotes(file) {
+  if (!existsSync(file)) return []
+  let document
+  try {
+    document = JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return []
+  }
+  if (document?.format !== 'projections.notes' || !Array.isArray(document.notes)) return []
+  return document.notes
+    .filter(note => (note?.severity === 'note' || note?.severity === 'warning') && typeof note.message === 'string')
+    .map(({severity, message}) => ({severity, message: truncate(message.trim(), maxNoteChars)}))
 }
 
 /**
@@ -467,57 +506,6 @@ export function predatesColorMode(result) {
  */
 export function animationName(id, colorMode) {
   return `${id}.${colorMode}.animated.png`
-}
-
-/** Whether a CLI run refused `--apng`, as a CLI from before it (0.7.0) does (see pull-request/animations.mjs's `drawAnimations`). */
-export function predatesAnimation(result) {
-  return result.status === 2 && /unexpected argument '--apng'/u.test(String(result.stderr ?? ''))
-}
-
-/**
- * Whether a CLI run refused `--no-pr-artifact-art`, as a CLI from before it does; that CLI's pull request artifacts
- * have no mark to leave out (see the compare command's `exportPrArtifact`).
- */
-export function predatesPlainPrArtifact(result) {
-  return result.status === 2 && /unexpected argument '--no-pr-artifact-art'/u.test(String(result.stderr ?? ''))
-}
-
-/**
- * Whether a CLI run refused `--renderer-bundle`, as a CLI from before custom renderers in pull requests does; the
- * built-in renderer draws in its place (see the compare command's `show`).
- */
-export function predatesRendererBundle(result) {
-  return result.status === 2 && /unexpected argument '--renderer-bundle'/u.test(String(result.stderr ?? ''))
-}
-
-/**
- * Whether a CLI run refused an option a newer CLI takes, `--color-mode`, `--theme light,dark`, `--apng`,
- * `--no-pr-artifact-art`, `--renderer-bundle` or `--locale`, before doing anything.
- */
-export const refusedOption = result =>
-  predatesLocale(result) ||
-  predatesColorMode(result) ||
-  predatesBothColorModes(result) ||
-  predatesAnimation(result) ||
-  predatesPlainPrArtifact(result) ||
-  predatesRendererBundle(result)
-
-/** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawColorModes`). */
-export function predatesBothColorModes(result) {
-  return result.status === 2 && /invalid value '[a-z,]+' for '--theme/u.test(String(result.stderr ?? ''))
-}
-
-/**
- * The notes and warnings the CLI printed while drawing a snapshot (`projections: note: …` and `projections: warning: …`
- * on stderr), such as that the image draws the content too small to read: `{severity, message}` in the order printed.
- */
-export function snapshotNotes(stderr) {
-  return String(stderr ?? '')
-    .split(/\r?\n/u)
-    .flatMap(line => {
-      const [, severity, message] = /^projections: (note|warning): (.+)$/u.exec(line) ?? []
-      return severity && message ? [{severity, message: truncate(message.trim(), 4096)}] : []
-    })
 }
 
 /**

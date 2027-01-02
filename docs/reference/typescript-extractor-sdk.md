@@ -393,6 +393,25 @@ A typed entity drawn by an extractor stage.
 | `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 
+### `PathOutsideRepositoryError`
+
+```ts
+class PathOutsideRepositoryError extends RangeError
+```
+
+A path that would leave the repository, which `repositoryPath` refuses: a caller tells it by its class, never its words.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (path: string): PathOutsideRepositoryError` |  |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+
 ### `Pipeline`
 
 ```ts

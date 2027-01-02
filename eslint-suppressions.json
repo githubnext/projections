@@ -1738,11 +1738,6 @@
       "count": 1
     }
   },
-  "packages/integrations/github-action/src/pull-request/render.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/integrations/github-action/src/release.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1

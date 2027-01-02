@@ -7,7 +7,6 @@ import {
   freeId,
   idProblem,
   initArguments,
-  initFailure,
   languageItems,
   parseExtractors,
   parseRenderers,
@@ -15,6 +14,7 @@ import {
   type Language,
   type Plan,
 } from '../new-projection-model.js'
+import {initDocument, initFailure, listedCapabilities} from '../new-projection-cli.js'
 import {byTitle} from '../projections/definitions.js'
 import {definitionDirectories, folderDefinitionPath} from '../definition-layout.js'
 import {CliError, title, type Wizard} from './wizard.js'
@@ -97,16 +97,25 @@ export async function name(wizard: Wizard, folder: vscode.WorkspaceFolder, sugge
   return chosen === undefined ? undefined : {id, title: chosen}
 }
 
+/**
+ * Whether a failure from a CLI older than `init --json`, which gives no code, may have been for want of a language:
+ * its plan left the starter's language to the repository's toolchain. The retry is offered without reading its words.
+ */
+function mayNeedLanguage(plan: Plan, failure: unknown): boolean {
+  const uncoded = failure instanceof CliError && !failure.missing && failure.code === undefined
+  return uncoded && 'language' in plan.extractor && plan.extractor.language === undefined
+}
+
 /** Why `projections init` failed, with what to do: choose a language and create again, or open the existing definition. */
 async function initFailed(
   wizard: Wizard,
   folder: vscode.WorkspaceFolder,
   plan: Plan,
   failure: unknown,
-): Promise<{plan: Plan; output: string} | undefined> {
-  const kind = failure instanceof CliError && !failure.missing ? initFailure(failure.message) : 'other'
-  if (kind === 'language' && failure instanceof Error) {
-    let retried: {plan: Plan; output: string} | undefined
+): Promise<{plan: Plan; prompt: string} | undefined> {
+  const kind = failure instanceof CliError && !failure.missing ? initFailure(failure.code) : 'other'
+  if ((kind === 'language' || mayNeedLanguage(plan, failure)) && failure instanceof Error) {
+    let retried: {plan: Plan; prompt: string} | undefined
     await wizard.error(failure.message, {
       title: 'Choose a Language…',
       run: async () => {
@@ -128,23 +137,33 @@ async function initFailed(
   return undefined
 }
 
+/**
+ * Runs `projections init` for `plan`: with `--json` when the CLI lists `init-json`, so what it wrote, its prompt and
+ * why it refused are fields; an older CLI prints words for a person only, so its prompt is left to `agentPrompt`'s own.
+ */
+async function init(wizard: Wizard, folder: vscode.WorkspaceFolder, plan: Plan): Promise<{text: string; prompt: string}> {
+  const capabilities = listedCapabilities(await wizard.runCli(folder, ['--version', '--json']).catch(() => ''))
+  if (capabilities.includes('init-json')) return initDocument(await wizard.runCli(folder, [...initArguments(plan), '--json']))
+  else return {text: await wizard.runCli(folder, initArguments(plan)), prompt: ''}
+}
+
 /** Writes the projection with `projections init`, then opens its definition and tab and selects its row. */
 export async function create(
   wizard: Wizard,
   folder: vscode.WorkspaceFolder,
   plan: Plan,
-): Promise<{plan: Plan; output: string} | undefined> {
+): Promise<{plan: Plan; prompt: string} | undefined> {
   const {host} = wizard
-  let output: string
+  let created: {text: string; prompt: string}
   try {
-    output = await vscode.window.withProgress(
+    created = await vscode.window.withProgress(
       {location: vscode.ProgressLocation.Notification, title: `Projections: creating ${plan.title.trim() || plan.id}…`},
-      () => wizard.runCli(folder, initArguments(plan)),
+      () => init(wizard, folder, plan),
     )
   } catch (failure) {
     return initFailed(wizard, folder, plan, failure)
   }
-  host.output.info(output.trim())
+  host.output.info(created.text.trim())
   const model = host.model(folder)
   await model.refresh()
   await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, ...definitionPath(plan).split('/')), {preview: false})
@@ -153,7 +172,7 @@ export async function create(
   void vscode.window
     .showInformationMessage(`Projections: created ${model.title(plan.id)} in ${definitionPath(plan)}.`, 'Show Next Steps')
     .then(choice => choice && host.output.show(true))
-  return {plan, output}
+  return {plan, prompt: created.prompt}
 }
 
 /** Opens the chat in agent mode with the prompt, for the person to send; without a chat, copies it. */

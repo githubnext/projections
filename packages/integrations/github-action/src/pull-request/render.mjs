@@ -11,15 +11,8 @@ import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileS
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {
-  drawColorModes,
-  predatesPlainPrArtifact,
-  predatesRendererBundle,
-  projectionId,
-  refusedOption,
-  sha256,
-  snapshotIndex,
-} from '../lib.mjs'
+import {cliCapabilities} from '../capabilities.mjs'
+import {drawColorModes, projectionId, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
 import {showLocale} from '../locale.mjs'
 import {showTheme} from '../theme.mjs'
@@ -40,11 +33,12 @@ import {
   indexTitles,
   notable,
   planFile,
+  prArtifactArtArguments,
   projectionPlan,
-  redefined,
   savedDocumentPath,
 } from './lib.mjs'
 import {comparatorJudge} from './comparators.mjs'
+import {failedComparison} from './comparison-failure.mjs'
 import {builtInInstead, rendererChoice, savedExtractions} from './renderers.mjs'
 import {cliFailure as failure, runBounded} from './run-cli.mjs'
 import {writePrArtifact} from './pr-artifact-page.mjs'
@@ -59,13 +53,15 @@ if (!inputs || !temporary) throw new Error('PROJECTIONS_INPUTS and RUNNER_TEMP m
 const plan = JSON.parse(readFileSync(path.join(inputs, planFile), 'utf8'))
 const cli = path.join(inputs, 'cli', process.platform === 'win32' ? 'projections.exe' : 'projections')
 if (process.platform !== 'win32') chmodSync(cli, 0o755)
+// What the CLI can do, so an option a CLI from before it would refuse is never passed (capabilities.mjs).
+const capabilities = cliCapabilities(cli)
 
 const out = path.join(temporary, 'projections-pull-request')
 // With html, each drawn projection's interactive viewer, apart from the comparison so its artifact stays as it is.
 const htmlOut = path.join(temporary, 'projections-pull-request-html')
 const exportsHtml = environment.INPUT_HTML === 'true'
 // With apng, each changed projection's playback too, as animated PNGs beside its images; a CLI from before --apng
-// turns it off for the rest of the run.
+// (it lacks `apng`) turns it off for the rest of the run.
 let animates = environment.INPUT_APNG === 'true'
 // Testing the recording itself: fewer frames a second than the CLI's default, so a test records a real animated PNG
 // without recording every frame of a long playback.
@@ -78,13 +74,12 @@ const prArtifactArt = environment.INPUT_PR_ARTIFACT_ART !== 'false'
 // The most each image's width is; empty, they hug their content.
 const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 // The theme the images, recordings and viewers are drawn in (`github` by default), as `--theme`; empty draws them in
-// Projections' own. A CLI from before themes for images refuses it (`refuseTheme`), and draws in its own for the rest
-// of the run. The pull request artifact pages are always drawn in GitHub's.
-const imageTheme = showTheme(environment.INPUT_THEME, {onRefused: refuseTheme})
+// Projections' own. A CLI from before themes for images (it lacks `image-themes`) draws in its own (`refuseTheme`).
+// The pull request artifact pages are always drawn in GitHub's.
+const imageTheme = showTheme(environment.INPUT_THEME, capabilities, {onRefused: refuseTheme})
 // The language the images, recordings, viewers and pull request artifact pages are worded in, as `--locale`; empty
-// words them in English. A CLI from before --locale refuses it (`refuseLocale`), and words them in English for the
-// rest of the run.
-const imageLocale = showLocale(environment.INPUT_LOCALE, {onRefused: refuseLocale})
+// words them in English. A CLI from before --locale (it lacks `locale`) words them in English (`refuseLocale`).
+const imageLocale = showLocale(environment.INPUT_LOCALE, capabilities, {onRefused: refuseLocale})
 rmSync(out, {recursive: true, force: true})
 rmSync(htmlOut, {recursive: true, force: true})
 mkdirSync(htmlOut, {recursive: true})
@@ -92,9 +87,11 @@ mkdirSync(path.join(out, 'comparisons'), {recursive: true})
 // The CLI runs outside any repository, so it reads nothing but the files it is given.
 /** The current projection's custom renderer, as `show` takes it: the base's staged bundle, else none. */
 let rendererArguments = []
-// The renderer that draws a projection, given its choice: the choice itself, until a CLI from before --renderer-bundle
-// refuses one (`refuseCustomRenderers`), and the built-in renderer for the rest of the run.
+// The renderer that draws a projection, given its choice: the choice itself, or, with a CLI from before --renderer-bundle
+// (it lacks `renderer-bundle`), the built-in renderer (`refuseCustomRenderers`, on the first choice of a custom one).
 let drawable = choice => choice
+// Whether the built-in renderers draw in place of custom ones for the rest of the run (`refuseCustomRenderers`).
+let customRefused = false
 const work = mkdtempSync(path.join(tmpdir(), 'projections-compare-'))
 
 const load = side => {
@@ -161,27 +158,21 @@ function printUntrusted(text) {
  */
 async function show(document, drawing, {timeout} = {}) {
   const result = await runShow(document, drawing, {timeout})
-  if (result.stderr && !refusedOption(result)) printUntrusted(result.stderr)
+  if (result.stderr) printUntrusted(result.stderr)
   return result
 }
 
-/**
- * Runs the CLI's `show` on `document` with `options` and the current projection's renderer, logging the command: a CLI
- * that refuses the renderer runs it again with the built-in renderer.
- */
-async function runShow(document, options, {timeout} = {}) {
+/** Runs the CLI's `show` on `document` with `options` and the current projection's renderer, logging the command. */
+function runShow(document, options, {timeout} = {}) {
   // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
   // base's, as its push run packaged it (rendererArguments).
-  const result = await imageLocale.drawing(options, worded =>
+  return imageLocale.drawing(options, worded =>
     imageTheme.drawing(worded, themed => {
       const args = ['show', '--from', document, ...themed, ...rendererArguments]
       console.log(`projections ${args.join(' ')}`)
       return runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
     }),
   )
-  if (!predatesRendererBundle(result)) return result
-  refuseCustomRenderers()
-  return runShow(document, options, {timeout})
 }
 
 /** A CLI from before themes for images: it draws in Projections' own theme for the rest of the run, which the log says. */
@@ -214,6 +205,7 @@ function refuseLocale() {
  * notes say (`builtInInstead`).
  */
 function refuseCustomRenderers() {
+  customRefused = true
   drawable = choice => builtInInstead(choice, plan.cli)
   rendererArguments = []
   console.log(
@@ -233,7 +225,7 @@ async function draw(id, document) {
   const notes = []
   const images = []
   let text
-  for (const run of await drawColorModes(out, id, drawing => show(document, drawing), {maxWidth})) {
+  for (const run of await drawColorModes(out, id, drawing => show(document, drawing), {maxWidth, capabilities})) {
     const {result} = run
     // The CLI prints the change list before it draws, so it is kept even when drawing fails.
     text ??= result.stdout.trim()
@@ -243,7 +235,7 @@ async function draw(id, document) {
       notes.push(`Couldn't draw it: ${message}`)
       break
     }
-    keepNotes(id, result.stderr, notes)
+    keepNotes(id, result.notes, notes)
     images.push(
       ...run.colorModes.map(colorMode => ({
         colorMode,
@@ -257,6 +249,7 @@ async function draw(id, document) {
 
 /** Has `show` draw with `renderer`'s custom renderer, when it has one that is drawable (`rendererArguments`). */
 function useRenderer(renderer) {
+  if (renderer.directory && !customRefused && !capabilities.has('renderer-bundle')) refuseCustomRenderers()
   const {directory} = drawable(renderer)
   rendererArguments = directory ? ['--renderer-bundle', path.join(inputs, directory)] : []
 }
@@ -288,11 +281,7 @@ async function exportHtml(id, document) {
  * Without pr-artifact-art, a CLI from before `--no-pr-artifact-art` writes the page without it: its pages have no mark.
  */
 function exportPrArtifact(id, document) {
-  const write = async page => {
-    if (prArtifactArt) return show(document, ['--pr-artifact', page])
-    const result = await show(document, ['--pr-artifact', page, '--no-pr-artifact-art'])
-    return predatesPlainPrArtifact(result) ? show(document, ['--pr-artifact', page]) : result
-  }
+  const write = page => show(document, ['--pr-artifact', page, ...prArtifactArtArguments(prArtifactArt, capabilities)])
   return writePrArtifact(out, id, {
     write,
     describe: failure,
@@ -372,13 +361,12 @@ for (const id of ids) {
       comparison,
     ]
     console.log(`projections ${args.join(' ')}`)
-    // --output writes the comparison; nothing it prints is needed but its error.
-    const result = spawnSync(cli, args, {cwd: work, encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: maxCliOutput})
+    // --output writes the comparison; what it prints is its `projections.error` when it fails.
+    const result = spawnSync(cli, args, {cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: maxCliOutput})
     if (result.error) throw result.error
     if (result.status !== 0 || !existsSync(comparison)) {
-      const message = failure(result)
-      Object.assign(projection, redefined(message) ? {status: 'redefined', notable: true} : {status: 'error', notable: true, message})
-      if (redefined(message)) drawing = headDocument
+      Object.assign(projection, failedComparison(result, sides, capabilities, failure))
+      if (projection.status === 'redefined') drawing = headDocument
     } else {
       const compared = JSON.parse(readFileSync(comparison, 'utf8'))
       const counts = changeCounts(compared)
@@ -414,6 +402,7 @@ for (const id of ids) {
 // Recorded once every projection is drawn, so the run's recording time is shared fairly (animateProjections).
 const animationSeconds = await animateProjections(out, recordings, {
   maxWidth,
+  capabilities,
   failure,
   refuse: refuseAnimation,
   show: ({drawing, renderer}) => {

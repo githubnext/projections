@@ -216,12 +216,14 @@ test("a saved comparison's notices are its entries' English, else an older compa
 })
 
 test('a hand-made comparison names each side by the file it was supplied in', () => {
-  const supplied = path => ({
+  const english = path => `Supplied as extractor output in ${path}; no extractor ran, so the revision names only the definition's.`
+  const supplied = (path, entries = true) => ({
     format: 'projections.extraction',
     provenance: {
       revision: {kind: 'working-tree', ref: 'working-tree', commit: 'a'.repeat(40), dirty: true},
       reproducibility: 'unknown',
-      limitations: [`Supplied as extractor output in ${path}; no extractor ran, so the revision names only the definition's.`],
+      limitations: [english(path)],
+      ...(entries ? {limitationEntries: [{message: english(path), words: [{id: 'cli.supplied-output', args: {file: path}}]}]} : {}),
     },
   })
   const {choices} = artifactChoices({
@@ -233,6 +235,9 @@ test('a hand-made comparison names each side by the file it was supplied in', ()
     choices.map(choice => choice.label),
     ['Before · raw-a.json', 'After · raw-b.json'],
   )
+  // An extraction saved before limitation entries names its file only in English, which is never read.
+  const older = artifactChoices({format: 'projections.comparison', before: supplied('raw-a.json', false), after: supplied('raw-b.json')})
+  assert.ok(!older.choices[0].label.includes('raw-a.json'), older.choices[0].label)
 })
 
 test("a side's supplied file is read from its limitation's words, not its English", () => {

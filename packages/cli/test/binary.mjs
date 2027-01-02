@@ -503,9 +503,9 @@ try {
       maxBuffer: 64 * 1024 * 1024,
       env: dotnetEnvironment,
     })
-    // A binary built without the .NET 10 SDK leaves the programs out, and says so.
-    const programsShipped = !result.stderr.includes("built without the prebuilt .NET built-ins' programs")
-    if (!programsShipped) skip('dotnet', "this binary was built without the .NET built-ins' programs")
+    // A binary built without the .NET 10 SDK leaves the programs out, which its --version --json says.
+    const {helpers} = JSON.parse(spawnSync(binary, ['--version', '--json'], {encoding: 'utf8'}).stdout)
+    if (!helpers.includes('dotnet-programs')) skip('dotnet', "this binary was built without the .NET built-ins' programs")
     else if (result.status !== 0) {
       // The extractor's raw tool output, which the Inspector's jobs report.
       const jobBackend = await startBackend(binary, ['-C', repo, '--trust'], {cwd: repo, env: dotnetEnvironment})

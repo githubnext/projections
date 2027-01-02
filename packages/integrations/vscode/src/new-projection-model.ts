@@ -277,36 +277,14 @@ export function freeId(base: string, taken: (id: string) => boolean): string {
   for (let index = 2; ; index++) if (!taken(`${base}-${index}`)) return `${base}-${index}`
 }
 
-/** What went wrong in `projections init`, so the error can offer its fix. */
-export type InitFailure = 'exists' | 'language' | 'other'
-
-export function initFailure(message: string): InitFailure {
-  if (/already exists at|already has files/u.test(message)) return 'exists'
-  if (message.includes("Choose the extractor's language")) return 'language'
-  return 'other'
-}
-
-/** The CLI's last line of a failure (`Error: …`), without the prefix. */
-export function failureMessage(stderr: string): string {
-  const lines = stderr
-    .split('\n')
-    .map(line => line.trim())
-    .filter(Boolean)
-  const error = lines.find(line => line.startsWith('Error:'))
-  return (error ?? lines.at(-1) ?? 'projections init failed').replace(/^Error:\s*/u, '')
-}
-
 /**
- * The prompt for a coding agent: the one `projections init` printed under "Ask your coding agent:", with what the
- * person described in place of its placeholder, else one in the same words.
+ * The prompt for a coding agent: the one `projections init` gave (its document's `prompt`), with what the person
+ * described in place of its placeholder, else one in the same words.
  */
-export function agentPrompt(output: string, description: string, id: string): string {
-  const lines = output.split('\n')
-  const heading = lines.findIndex(line => line.trim() === 'Ask your coding agent:')
-  const printed = heading >= 0 ? lines[heading + 1]?.trim() : undefined
+export function agentPrompt(given: string, description: string, id: string): string {
   const what = description.trim().replace(/[.\s]+$/u, '')
   const prompt =
-    (printed ?? '') ||
+    given.trim() ||
     `Build the "${id}" projection in this repository so it shows <what this projection should show>. Follow the projections skill, and verify it with \`projections check -p ${id} --trust\` before you finish.`
   return prompt.replace(/<what this projection should show>/u, what)
 }

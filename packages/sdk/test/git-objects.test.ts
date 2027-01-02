@@ -11,6 +11,7 @@ import vm from 'node:vm'
 import {after, mock, test} from 'node:test'
 import {Worker} from 'node:worker_threads'
 import type {ExtractorRequest} from '@githubnext/projections-schemas'
+import {PathOutsideRepositoryError} from '../src/extractor.ts'
 import {GitObjects} from '../src/extractor/objects.ts'
 import {awaitAnswer} from '../src/extractor/objects-reader.ts'
 import {Request} from '../src/extractor/request.ts'
@@ -538,6 +539,11 @@ test('exists and isDir read a path lexically, as the Rust SDK does: out of the p
   assert.equal(nested.isDir('../libs/shared.ts'), false)
   assert.throws(() => nested.exists('../../outside'), /Path must stay within the repository/u)
   assert.throws(() => nested.exists('/etc'), /Path must stay within the repository/u)
+  // A caller tells it by its class, the SDK's public one, never by its words.
+  assert.throws(
+    () => nested.exists('../../outside'),
+    (error: unknown) => error instanceof PathOutsideRepositoryError && error instanceof RangeError,
+  )
   // A file the declared scope's globs cover, which this revision doesn't have, is absent, as an anchor there is.
   const declared = objects(tree.directory, tree.tree, {project: 'api', scope: [], declaredScope: ['api/src/**/*.ts']})
   assert.equal(declared.exists('src/gone.ts'), false)

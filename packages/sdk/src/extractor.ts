@@ -24,6 +24,7 @@ export type {BuiltExtraction, ExtractionFields, Items, NativeData} from './extra
 export {Request, readRequest, request} from './extractor/request.ts'
 export {ToolError, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError} from './extractor/tool-error.ts'
 export type {ToolEnding} from './extractor/tool-error.ts'
+export {PathOutsideRepositoryError} from './extractor/paths.ts'
 export type {ToolOptions, ToolOutput} from './extractor/tool-runner.ts'
 export {log} from './extractor/log.ts'
 export {MAX_WARNINGS, fail, setSummaries, warn} from './extractor/report.ts'

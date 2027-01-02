@@ -113,7 +113,7 @@ export async function withAgent(wizard: Wizard, {folder, directory}: Target, pro
   if (!named) return undefined
   const created = await create(wizard, folder, {...named, extractor: {language: undefined}, definitionDirectory: directory})
   if (!created) return undefined
-  const prompt = agentPrompt(created.output, description, created.plan.id)
+  const prompt = agentPrompt(created.prompt, description, created.plan.id)
   prompted(prompt)
   await askAgent(prompt)
   return created.plan

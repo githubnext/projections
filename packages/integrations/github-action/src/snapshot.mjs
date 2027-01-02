@@ -8,7 +8,9 @@
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {drawColorModes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan} from './lib.mjs'
+import {cliCapabilities} from './capabilities.mjs'
+import {cliFailure} from './cli-failure.mjs'
+import {drawColorModes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotPlan} from './lib.mjs'
 import {maxWidthInput} from './max-width.mjs'
 
 const environment = process.env
@@ -50,23 +52,21 @@ function draw(document, drawing) {
 }
 for (const render of renders) {
   const document = path.join(artifact, render.path)
-  const runs = await drawColorModes(directory, render.id, drawing => draw(document, drawing), {maxWidth})
+  const runs = await drawColorModes(directory, render.id, drawing => draw(document, drawing), {
+    maxWidth,
+    capabilities: cliCapabilities(cli),
+  })
   for (const {colorModes, result} of runs) {
     if (result.stderr) process.stderr.write(result.stderr)
     if (result.status !== 0) {
-      // The error's own line; a hint or the extractor's stderr may follow it.
-      const lines = (result.stderr || `exit status ${result.status}`).trim().split(/\r?\n/u)
-      const message = (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(
-        /^projections: /u,
-        '',
-      )
+      const message = cliFailure(result)
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
       for (const colorMode of colorModes) failed.push({id: render.id, colorMode, message})
       continue
     }
     // Such as that the image draws the content too small to read, or cuts it off: kept with the snapshot, and warnings
     // shown on the run.
-    const notes = snapshotNotes(result.stderr)
+    const notes = result.notes
     for (const {message} of notes.filter(note => note.severity === 'warning')) {
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
     }

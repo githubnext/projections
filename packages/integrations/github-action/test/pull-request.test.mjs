@@ -40,6 +40,7 @@ import {
   maxNotices,
   maxNoticeText,
 } from '../src/pull-request/lib.mjs'
+import {errorReport, redefined} from '../src/pull-request/comparison-failure.mjs'
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
@@ -2237,7 +2238,36 @@ function renderInputs(directory, head, printed, {base = [], comparators = [], pl
     `#!${process.execPath}
 const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
+// What it can do, as --version --json lists it: each STAND_IN_* that makes it a CLI from before an option takes away
+// that option's capability, and STAND_IN_VERSION_JSON=none makes it one from before the list, which prints its version.
+if (args[0] === '--version') {
+  const old = (name, value = 'old') => process.env[name] === value
+  const lacking = new Set([
+    ...(old('STAND_IN_COLOR_MODE') || old('STAND_IN_COLOR_MODES', 'one') ? ['color-mode'] : []),
+    ...(old('STAND_IN_COLOR_MODES', 'one') ? ['color-modes', 'apng-color-modes'] : []),
+    ...(old('STAND_IN_IMAGE_THEMES') ? ['image-themes'] : []),
+    ...(old('STAND_IN_LOCALE') ? ['locale'] : []),
+    ...(old('STAND_IN_RENDERER') ? ['renderer-bundle'] : []),
+    ...(old('STAND_IN_APNG') ? ['apng', 'apng-color-modes'] : []),
+    ...(old('STAND_IN_APNG', 'one-color-mode') ? ['apng-color-modes'] : []),
+    ...(old('STAND_IN_PR_ARTIFACT') ? ['pr-artifact-art'] : []),
+  ])
+  const capabilities = ['apng', 'apng-color-modes', 'color-mode', 'color-modes', 'image-themes', 'init-json', 'locale', 'max-width', 'not-comparable', 'notes-file', 'pr-artifact-art', 'renderer-bundle']
+  if (args[1] === '--json' && process.env.STAND_IN_VERSION_JSON !== 'none') {
+    process.stdout.write(JSON.stringify({format: 'projections.version', version: 0, cli: '9.9.9', capabilities: capabilities.filter(name => !lacking.has(name)), helpers: []}) + '\\n')
+  } else process.stdout.write((process.env.STAND_IN_VERSION ?? 'projections 9.9.9') + '\\n')
+  process.exit(0)
+}
 if (process.env.STAND_IN_ARGS) require('node:fs').appendFileSync(process.env.STAND_IN_ARGS, JSON.stringify(args) + '\\n')
+// It writes its notes where --notes says, as it says them on stderr below.
+if (args.includes('--notes')) {
+  writeFileSync(args[args.indexOf('--notes') + 1], JSON.stringify({format: 'projections.notes', version: 0, notes: [{severity: 'warning', message: 'unknown key x'}]}))
+}
+if (args[0] === 'compare' && process.env.STAND_IN_COMPARE_ERROR) {
+  process.stdout.write(process.env.STAND_IN_COMPARE_ERROR + '\\n')
+  process.stderr.write('projections: these words decide nothing\\n')
+  process.exit(1)
+}
 if (args[0] === 'compare') {
   writeFileSync(args[args.indexOf('--output') + 1], process.env.STAND_IN_COMPARISON || JSON.stringify({comparison: {changes: [{status: 'added'}]}}))
   process.exit(0)
@@ -2417,7 +2447,7 @@ test(
       ['teams.light.png', 'teams.dark.png'],
     )
     // Both color modes from one layout, in one run of the CLI.
-    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
+    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --notes \S+$/mu)
     // A CLI from before that draws each color mode on its own, as it did.
     const older = await script('pull-request/render.mjs', {
       PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'older'), [['teams', document]], 1),
@@ -2425,7 +2455,7 @@ test(
       STAND_IN_COLOR_MODES: 'one',
     })
     assert.equal(older.status, 0, older.stderr)
-    assert.match(older.stdout, /--theme light\n.*--theme dark\n/su)
+    assert.match(older.stdout, /--theme light --notes \S+\n.*--theme dark --notes \S+\n/su)
     assert.doesNotMatch(older.stdout, /invalid value|unexpected argument/u)
     const olderIndex = JSON.parse(readFileSync(path.join(older.outputs.directory, comparisonIndex), 'utf8'))
     assert.deepEqual(
@@ -2440,7 +2470,7 @@ test(
       STAND_IN_COLOR_MODE: 'old',
     })
     assert.equal(named.status, 0, named.stderr)
-    assert.match(named.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    assert.match(named.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark --notes \S+$/mu)
     assert.doesNotMatch(named.stdout, /unexpected argument/u)
     const namedIndex = JSON.parse(readFileSync(path.join(named.outputs.directory, comparisonIndex), 'utf8'))
     assert.deepEqual(
@@ -2468,7 +2498,10 @@ test(
       })
     const german = await render('german', {INPUT_LOCALE: ' de-CH '})
     assert.equal(german.status, 0, german.stderr)
-    assert.match(german.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --locale de-CH --theme github$/mu)
+    assert.match(
+      german.stdout,
+      /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --notes \S+ --locale de-CH --theme github$/mu,
+    )
     assert.match(german.stdout, /^projections show --from \S+ --html \S+ --locale de-CH --theme github$/mu)
     assert.match(german.stdout, /^projections show --from \S+ --pr-artifact \S+ --locale de-CH$/mu)
     // The index records the locale, which the comment is worded in.
@@ -2506,7 +2539,7 @@ test(
     const old = await render('old', {INPUT_LOCALE: 'de', STAND_IN_LOCALE: 'old'})
     assert.equal(old.status, 0, old.stderr)
     assert.equal(old.stdout.match(/can't draw in a locale, so images are in English and pages in their reader's language/gu)?.length, 1)
-    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
+    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --notes \S+ --theme github$/mu)
     assert.doesNotMatch(old.stdout, /--html \S+ --locale/u)
     assert.doesNotMatch(old.stdout, /unexpected argument '--locale'/u)
     assert.equal(recorded(old), undefined)
@@ -2528,14 +2561,14 @@ test(
       })
     const github = await render('github', {INPUT_THEME: 'github', INPUT_HTML: 'true', INPUT_PR_ARTIFACTS: 'true'})
     assert.equal(github.status, 0, github.stderr)
-    assert.match(github.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --theme github$/mu)
+    assert.match(github.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --notes \S+ --theme github$/mu)
     assert.match(github.stdout, /^projections show --from \S+ --html \S+ --theme github$/mu)
     // The pull request artifact page is GitHub's already, and the CLI takes no --theme with it.
     assert.match(github.stdout, /^projections show --from \S+ --pr-artifact \S+$/mu)
     // A seed's JSON is passed compact; empty passes none.
     const seeded = await render('seeded', {INPUT_THEME: ' {"dark": {"background": "#000000"}} '})
     assert.equal(seeded.status, 0, seeded.stderr)
-    assert.match(seeded.stdout, /--color-mode light,dark --theme \{"dark":\{"background":"#000000"\}\}$/mu)
+    assert.match(seeded.stdout, /--color-mode light,dark --notes \S+ --theme \{"dark":\{"background":"#000000"\}\}$/mu)
     const own = await render('own', {INPUT_THEME: ''})
     assert.equal(own.status, 0, own.stderr)
     assert.doesNotMatch(own.stdout, /--theme/u)
@@ -2548,7 +2581,7 @@ test(
     const old = await render('old', {INPUT_THEME: 'github', STAND_IN_IMAGE_THEMES: 'old'})
     assert.equal(old.status, 0, old.stderr)
     assert.match(old.stdout, /can't draw images in a theme, so they're drawn in Projections' own/u)
-    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
+    assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --notes \S+$/mu)
     const index = JSON.parse(readFileSync(path.join(old.outputs.directory, comparisonIndex), 'utf8'))
     assert.equal(index.projections[0].images.length, 2)
     // A CLI that takes themes and refuses this one says why, and isn't asked again without it.
@@ -2562,7 +2595,7 @@ test(
     const oldSeeded = await render('old-seeded', {INPUT_THEME: both, STAND_IN_IMAGE_THEMES: 'old'})
     assert.equal(oldSeeded.status, 0, oldSeeded.stderr)
     assert.match(oldSeeded.stdout, /can't draw images in a theme, so they're drawn in Projections' own/u)
-    assert.match(oldSeeded.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
+    assert.match(oldSeeded.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --notes \S+$/mu)
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2581,19 +2614,62 @@ test(
       })
     const capped = await render('capped', {INPUT_MAX_WIDTH: '1600'})
     assert.equal(capped.status, 0, capped.stderr)
-    assert.match(capped.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --max-width 1600$/mu)
+    assert.match(capped.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --max-width 1600 --notes \S+$/mu)
     const index = JSON.parse(readFileSync(path.join(capped.outputs.directory, comparisonIndex), 'utf8'))
     assert.equal(index.projections[0].images.length, 2)
     // Empty, as the workflow passes it by default: no --max-width, so the image hugs its content.
     const hugging = await render('hugging', {INPUT_MAX_WIDTH: ''})
     assert.equal(hugging.status, 0, hugging.stderr)
-    assert.match(hugging.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
+    assert.match(hugging.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --notes \S+$/mu)
     assert.doesNotMatch(hugging.stdout, /--max-width/u)
     // Anything but a positive whole number fails the step, naming the input, before anything is drawn.
     const invalid = await render('invalid', {INPUT_MAX_WIDTH: '1600px'})
     assert.notEqual(invalid.status, 0)
     assert.match(invalid.stderr, /max-width must be a positive whole number of CSS pixels, not "1600px"/u)
     assert.doesNotMatch(invalid.stdout, /projections show/u)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test("a comparison is redefined when the CLI says NOT_COMPARABLE of the definition, or an older CLI's sides differ", () => {
+  const report = (code, part) => JSON.stringify({format: 'projections.error', version: 0, error: {code, message: 'Any words', part}})
+  const listing = new Set(['not-comparable'])
+  assert.deepEqual(errorReport(report('NOT_COMPARABLE', 'definition')), {code: 'NOT_COMPARABLE', message: 'Any words', part: 'definition'})
+  assert.equal(errorReport('projections: Compared extractions come from different projection definitions'), undefined)
+  const side = digest => ({provenance: {definitionDigest: digest}})
+  const same = [side('sha256:a'), side('sha256:a')]
+  assert.equal(redefined(errorReport(report('NOT_COMPARABLE', 'definition')), same, listing), true)
+  assert.equal(redefined(errorReport(report('NOT_COMPARABLE', 'schema')), same, listing), false)
+  assert.equal(redefined(errorReport(report('ERROR')), [side('sha256:a'), side('sha256:b')], listing), false, 'the code decides')
+  // A CLI from before the code: the two documents' recorded definitions decide.
+  assert.equal(redefined(undefined, [side('sha256:a'), side('sha256:b')], new Set()), true)
+  assert.equal(redefined(undefined, same, new Set()), false)
+  // A side it couldn't read, or one without a digest, leaves the failure an error.
+  assert.equal(redefined(undefined, [side('sha256:a'), undefined], new Set()), false)
+  assert.equal(redefined(undefined, [side('sha256:a'), {provenance: {}}], new Set()), false)
+})
+
+test(
+  'render shows a projection whose comparison the CLI says is of another definition as redefined, whatever its words',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Teams'}, provenance: {definitionDigest: 'sha256:a'}})
+    const render = (name, code, part) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['teams', document]], 1, {base: [['teams', document]]}),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        STAND_IN_COMPARE_ERROR: JSON.stringify({format: 'projections.error', version: 0, error: {code, message: 'Not compared', part}}),
+      })
+    const redefinedRun = await render('redefined', 'NOT_COMPARABLE', 'definition')
+    assert.equal(redefinedRun.status, 0, redefinedRun.stderr)
+    const teams = JSON.parse(readFileSync(path.join(redefinedRun.outputs.directory, comparisonIndex), 'utf8')).projections[0]
+    assert.equal(teams.status, 'redefined')
+    assert.equal(teams.images.length, 2, 'the head is drawn alone')
+    // Any other failure is an error, with the report's message.
+    const failed = await render('failed', 'ERROR')
+    const failedTeams = JSON.parse(readFileSync(path.join(failed.outputs.directory, comparisonIndex), 'utf8')).projections[0]
+    assert.deepEqual({status: failedTeams.status, message: failedTeams.message}, {status: 'error', message: 'Not compared'})
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2758,7 +2834,7 @@ test(
     assert.equal(on.stdout.match(/ --apng /gu).length, 1)
     assert.match(
       on.stdout,
-      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --max-width 1600$/mu,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --max-width 1600 --notes \S+$/mu,
     )
     assert.doesNotMatch(on.stdout, /--apng \S+services/u)
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
@@ -2767,11 +2843,14 @@ test(
     assert.equal(themed.status, 0, themed.stderr)
     assert.match(
       themed.stdout,
-      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --theme github$/mu,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --notes \S+ --theme github$/mu,
     )
     const unthemed = await render('unthemed', {INPUT_APNG: 'true', INPUT_THEME: 'github', STAND_IN_IMAGE_THEMES: 'old'})
     assert.equal(unthemed.status, 0, unthemed.stderr)
-    assert.match(unthemed.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark$/mu)
+    assert.match(
+      unthemed.stdout,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --notes \S+$/mu,
+    )
     assert.match(unthemed.stdout, /^Animated 1 of 2 projections/mu)
     const index = JSON.parse(read(on, comparisonIndex))
     const teams = index.projections.find(projection => projection.id === 'teams')
@@ -2821,10 +2900,10 @@ test(
     )
     assert.throws(() => check({...snapshots, snapshots: misnamed}), /is not teams's light animation/u)
 
-    // A CLI from before --apng: tried once, said once in the comment's notes; the stills stand.
+    // A CLI from before --apng (it doesn't list `apng`): never asked, said once in the comment's notes; the stills stand.
     const old = await render('old', {INPUT_APNG: 'true', STAND_IN_APNG: 'old'})
     assert.equal(old.status, 0, old.stderr)
-    assert.equal(old.stdout.match(/ --apng /gu).length, 1)
+    assert.equal(old.stdout.match(/ --apng /gu), null)
     assert.doesNotMatch(old.stdout, /unexpected argument/u)
     const oldIndex = JSON.parse(read(old, comparisonIndex))
     assert.deepEqual(oldIndex.notes, ['Not animated: apng needs Projections 0.7.0 or later, and this comparison used 0.5.0.'])
@@ -2862,7 +2941,7 @@ test(
       assert.match(
         oneColorMode.stdout,
         new RegExp(
-          `^projections show --from \\S+teams\\.json --apng \\S+teams\\.${colorMode}\\.animated\\.png --color-mode ${colorMode}$`,
+          `^projections show --from \\S+teams\\.json --apng \\S+teams\\.${colorMode}\\.animated\\.png --color-mode ${colorMode} --notes \\S+$`,
           'mu',
         ),
       )
@@ -2901,6 +2980,7 @@ test(
     // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither color mode is kept. Its
     // run says the timeout stopped it, which is what counts, even before the clock reaches the deadline (a timer can
     // fire a little early): the stand-in returns at once, a minute ahead of it.
+    const capabilities = new Set(['apng', 'apng-color-modes', 'color-mode', 'color-modes'])
     const overrunNotes = []
     const overrun = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const timeouts = []
@@ -2908,7 +2988,12 @@ test(
       timeouts.push(timeout)
       return {status: null, signal: 'SIGTERM', timedOut: true, stdout: '', stderr: ''}
     }
-    await animateProjection(directory, overrun, stopped, {notes: overrunNotes, failure: cliFailure, spent: maxAnimationSeconds - 60})
+    await animateProjection(directory, overrun, stopped, {
+      notes: overrunNotes,
+      capabilities,
+      failure: cliFailure,
+      spent: maxAnimationSeconds - 60,
+    })
     assert.equal(timeouts.length, 1)
     assert.ok(timeouts[0] > 0 && timeouts[0] <= 60_000, `timeout ${timeouts[0]}`)
     assert.equal(overrun.animations, undefined)
@@ -2922,14 +3007,25 @@ test(
       shared.push(timeout)
       return {status: null, signal: 'SIGTERM', timedOut: true, stdout: '', stderr: ''}
     }
-    await animateProjection(directory, sharing, timed, {notes: [], failure: cliFailure, spent: maxAnimationSeconds - 600, sharing: 4})
+    await animateProjection(directory, sharing, timed, {
+      notes: [],
+      capabilities,
+      failure: cliFailure,
+      spent: maxAnimationSeconds - 600,
+      sharing: 4,
+    })
     assert.equal(shared.length, 1)
     assert.ok(shared[0] > 149_000 && shared[0] <= 150_000, `timeout ${shared[0]}`)
     // One stopped by anything else says so, in words: never the run's result itself.
     const killedNotes = []
     const killed = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const signalled = async () => ({status: null, signal: 'SIGKILL', timedOut: false, stdout: '', stderr: ''})
-    await animateProjection(directory, killed, signalled, {notes: killedNotes, failure: cliFailure, spent: maxAnimationSeconds - 60})
+    await animateProjection(directory, killed, signalled, {
+      notes: killedNotes,
+      capabilities,
+      failure: cliFailure,
+      spent: maxAnimationSeconds - 60,
+    })
     assert.equal(killed.animations, undefined)
     assert.deepEqual(killedNotes, ["Couldn't animate it: stopped by SIGKILL"])
     rmSync(directory, {recursive: true, force: true})
@@ -3031,9 +3127,9 @@ test(
     const off = await render('off', {INPUT_PR_ARTIFACT_ART: 'false'})
     assert.deepEqual(off.pages, [['--no-pr-artifact-art']])
     assert.equal(off.page, 'pr-artifacts/teams.html')
-    // A CLI from before the option has no mark to leave out: its page is written without it, and its refusal isn't shown.
+    // A CLI from before the option (it doesn't list `pr-artifact-art`) has no mark to leave out: it isn't given it.
     const old = await render('old', {INPUT_PR_ARTIFACT_ART: 'false', STAND_IN_PR_ARTIFACT: 'old'})
-    assert.deepEqual(old.pages, [['--no-pr-artifact-art'], []])
+    assert.deepEqual(old.pages, [[]])
     assert.equal(old.page, 'pr-artifacts/teams.html')
     assert.doesNotMatch(old.result.stdout + old.result.stderr, /unexpected argument|Couldn't write/u)
     rmSync(directory, {recursive: true, force: true})
@@ -3096,9 +3192,9 @@ test(
     for (const projection of current.projections) {
       assert.equal(projection.notes[0], "Drawn by this repository's renderer, Flags, as merged at aaaaaaa.")
     }
-    // An older CLI refuses it once: that drawing is redrawn without it, and nothing after asks again.
+    // An older CLI (it doesn't list `renderer-bundle`) is never given one.
     const old = await render('old', {STAND_IN_RENDERER: 'old'})
-    assert.equal(old.runs.filter(args => args.includes('--renderer-bundle')).length, 1)
+    assert.equal(old.runs.filter(args => args.includes('--renderer-bundle')).length, 0)
     for (const projection of old.projections) {
       assert.equal(projection.status, 'changed')
       assert.equal(projection.images.length, 2)

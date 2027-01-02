@@ -3,7 +3,7 @@
 // extractor imports it. A protocol case runs as an extractor does, in a process of its own with the request on stdin,
 // so `result()` and `fail()` write and exit as they do for the runner.
 import {execFileSync, execSync, spawnSync} from 'node:child_process'
-import {closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -52,18 +52,24 @@ async function extract(testCase) {
 /** A protocol case, run as an extractor runs: its stdout's value, its failure report, or its message. */
 function protocol(testCase) {
   const input = testCase.stdinText ?? JSON.stringify(testCase.stdin)
-  const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--extract'], {
-    input,
-    encoding: 'utf8',
-    env: {...process.env, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase)},
-  })
-  // fail() writes its report on stdout and exits with status 1; anything else that writes exits with 0.
-  if (run.status === (testCase.fail ? 1 : 0) && run.stdout) return {value: JSON.parse(run.stdout)}
-  // An error is its message only from an extractor that failed and wrote nothing: one that also wrote, or exited 0,
-  // broke the protocol, and the case says so.
-  const error = run.status !== 0 && !run.stdout ? /^error: (.*)$/mu.exec(run.stderr) : null
-  if (error) return {error: error[1]}
-  else return {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
+  // The error it threw, as its message, in a file of its own: never read back from what it writes to stderr.
+  const directory = mkdtempSync(join(tmpdir(), 'projections-conformance-'))
+  const thrown = join(directory, 'error.txt')
+  try {
+    const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--extract'], {
+      input,
+      encoding: 'utf8',
+      env: {...process.env, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase), PROJECTIONS_CONFORMANCE_ERROR: thrown},
+    })
+    // fail() writes its report on stdout and exits with status 1; anything else that writes exits with 0.
+    if (run.status === (testCase.fail ? 1 : 0) && run.stdout) return {value: JSON.parse(run.stdout)}
+    // An error is its message only from an extractor that threw (and so exited 1) and wrote nothing: one that also
+    // wrote, or exited 0, broke the protocol, and the case says so.
+    if (!run.stdout && existsSync(thrown)) return {error: readFileSync(thrown, 'utf8')}
+    else return {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
+  } finally {
+    rmSync(directory, {recursive: true, force: true})
+  }
 }
 
 /** A composition case: its stages, each recording its name in the context's analysis (one named `fails` fails), composed. */
@@ -224,6 +230,7 @@ if (process.argv.includes('--result')) {
     await extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
   } catch (error) {
     process.stderr.write(`error: ${error.message}\n`)
+    writeFileSync(process.env.PROJECTIONS_CONFORMANCE_ERROR, error.message)
     process.exitCode = 1
   }
 } else {

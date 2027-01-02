@@ -10,6 +10,7 @@ import {arrayOf, either, isNumber, isString, optional, parseJson, shape} from '.
 
 /** `gh issue list --json number,title,url`. */
 const isIssueList = arrayOf(shape({number: isNumber, title: isString, url: isString}))
+const isLabelList = arrayOf(shape({name: isString}))
 
 /** The package.json fields feedback reads: the version and where the repository is. */
 const isManifest = shape({version: optional(isString), repository: optional(either(isString, shape({url: optional(isString)})))})
@@ -111,6 +112,7 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
       ],
     }
   }
+  const hasLabel = !lacksLabel(gh(root, ['label', 'list', '--repo', repository, '--search', FEEDBACK_LABEL, '--json', 'name']))
   const create = (labels: boolean) =>
     gh(root, [
       'issue',
@@ -123,12 +125,8 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
       draft.body,
       ...(labels ? ['--label', FEEDBACK_LABEL] : []),
     ])
-  let created = create(true)
-  let note: string | undefined
-  if (!created.ok && /label/iu.test(created.stderr)) {
-    created = create(false)
-    note = `The ${FEEDBACK_LABEL} label doesn't exist in ${repository}; filed without it.`
-  }
+  const created = create(hasLabel)
+  const note = hasLabel ? undefined : `The ${FEEDBACK_LABEL} label doesn't exist in ${repository}; filed without it.`
   if (!created.ok) {
     return {
       status: 'url' as const,
@@ -140,6 +138,16 @@ export function feedbackReport(root: string, options: FeedbackOptions) {
     }
   }
   return {status: 'filed' as const, repository, url: created.stdout.trim(), ...(note ? {note} : {}), next: [`${TOOLS} context`]}
+}
+
+/**
+ * Whether the repository lacks the feedback label, from what `gh label list --json name` gave (`labelled`), asked
+ * before filing rather than told from the words gh refuses a label in. Only a list gh gave without it says so: when
+ * asking failed, the issue is filed with the label, as the repository has it.
+ */
+export function lacksLabel(labelled: {ok: boolean; stdout: string}): boolean {
+  if (!labelled.ok) return false
+  else return !parseJson(labelled.stdout || '[]', isLabelList, '`gh label list --json name`').some(label => label.name === FEEDBACK_LABEL)
 }
 
 /** A spawned process's output: null, whatever Node's types say, when it couldn't start. */

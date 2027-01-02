@@ -8,18 +8,6 @@ import {join, parse, relative} from 'node:path'
 /** The CLI's message for a warning an extractor reported, among the saved extraction's limitation entries. */
 const WARNED_ID = 'cli.extractor-warned'
 
-/** How the CLI's English says such a warning, which an extraction saved before limitation entries is read by. */
-const WARNED = 'The extractor warned: '
-
-/** How the CLI starts the message of an extractor that exited with a failure, before what the extractor reported. */
-const EXITED = /^Extractor \S+ exited with [^:]+: -?\d+: /u
-
-/** What follows an extractor's summary in the CLI's message: its first error (`.decisions/0216`). */
-const FIRST = ' First: '
-
-/** What ends the CLI's message of a failure: where the whole error is, a file under the user's cache outside CI. */
-const WHOLE_ERROR = / ?The whole error is in [\s\S]*$/u
-
 /** How many lines of a difference a failing case prints. */
 const DIFF_LINES = 80
 
@@ -54,33 +42,34 @@ export function portable(value, places) {
   return rewrite(value)
 }
 
-/** The warnings an extraction document's limitations record, as the extractor reported them: its entries' words, else its English. */
+/** The warnings an extraction document's limitations record, as the extractor reported them: its entries' words. */
 export function warningsOf(document) {
-  const entries = document?.provenance?.limitationEntries
-  if (Array.isArray(entries)) {
-    return (
-      entries
-        // Any of an entry's messages may say it.
-        .flatMap(entry => (Array.isArray(entry?.words) ? entry.words : []))
-        .filter(word => word?.id === WARNED_ID && typeof word.args?.warning === 'string')
-        .map(word => word.args.warning)
-    )
-  }
-  return (document?.provenance?.limitations ?? [])
-    .filter(limitation => typeof limitation === 'string' && limitation.startsWith(WARNED))
-    .map(limitation => limitation.slice(WARNED.length))
+  return (document?.provenance?.limitationEntries ?? [])
+    .flatMap(entry => (Array.isArray(entry?.words) ? entry.words : []))
+    .filter(word => word?.id === WARNED_ID && typeof word.args?.warning === 'string')
+    .map(word => word.args.warning)
+}
+
+/** Where an error is, as the extractor SDKs say it: `path:line:column`, `path:line` or `path`; empty without a path. */
+function located({path, line, column}) {
+  if (path === undefined) return ''
+  else if (line === undefined) return path
+  else if (column === undefined) return `${path}:${line}`
+  else return `${path}:${line}:${column}`
 }
 
 /**
- * The CLI's error report as a case expects it: its code, the summary the extractor reported and its first error, without
- * where the whole error was written, which names a file in the user's cache.
+ * The CLI's error report as a case expects it: its code and, when the extractor reported its failure, its summary and
+ * first error (the report's `failure`), as the SDKs word that error: where, its code, then its message. Never read from
+ * the report's `message`, which words them for a person (decision 0234).
  */
 export function failureOf(report) {
-  const {code, message = ''} = report?.error ?? {}
-  const said = message.replace(WHOLE_ERROR, '').replace(EXITED, '').trim()
-  const at = said.indexOf(FIRST)
-  if (at === -1) return {code, summary: said}
-  return {code, summary: said.slice(0, at).trim(), first: said.slice(at + FIRST.length).trim()}
+  const {code, failure} = report?.error ?? {}
+  if (typeof failure?.summary !== 'string') return {code}
+  const first = failure.first
+  if (!first) return {code, summary: failure.summary}
+  const at = [located(first), first.code].filter(Boolean).join(' ')
+  return {code, summary: failure.summary, first: at ? `${at}: ${first.message}` : first.message}
 }
 
 /**

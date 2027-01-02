@@ -422,7 +422,7 @@ export function EmptyState({
     )
   }
   return (
-    <div className="pi-empty pj:m-auto pj:flex pj:max-w-md pj:flex-col pj:items-center pj:gap-2 pj:p-6 pj:text-center">
+    <div data-empty-state="" className="pi-empty pj:m-auto pj:flex pj:max-w-md pj:flex-col pj:items-center pj:gap-2 pj:p-6 pj:text-center">
       <Inbox aria-hidden="true" className="pj:h-6 pj:w-6 pj:text-muted-foreground" />
       <h2 className="pj:text-sm pj:font-semibold">No extraction loaded</h2>
       <p className="pj:text-xs pj:text-muted-foreground">

@@ -50,9 +50,4 @@ export function runBounded(command, args, {timeout, ...options} = {}) {
   })
 }
 
-/** The CLI's own error line, without its prefix, or how its run ended when it printed none. */
-export function cliFailure(result) {
-  const ended = result.status === null && result.signal ? `stopped by ${result.signal}` : `exit status ${result.status}`
-  const lines = (result.stderr || ended).trim().split(/\r?\n/u)
-  return (lines.findLast(line => /^projections: (?!(?:note|warning): )/u.test(line)) ?? lines.at(-1)).replace(/^projections: /u, '')
-}
+export {cliFailure} from '../cli-failure.mjs'

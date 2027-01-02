@@ -19,6 +19,8 @@ import {MatrixFacts, plural, summary} from './summary-line.js'
 interface Item {
   key: string
   text: string
+  /** Said in words rather than spelled as a label: a runner each run reads from its matrix. */
+  prose?: boolean
 }
 
 const template = (job: JobData) => (job.name !== undefined && hasExpression(job.name) ? job.name : undefined)
@@ -84,7 +86,7 @@ function serviceItems(job: JobData): Item[] {
 function runnerItems(job: JobData): Item[] {
   const key = job.matrix?.runs ? runnerKey(job) : undefined
   return [
-    ...job.runsOn.map(label => ({key: label, text: key !== undefined ? `each run's ${key}` : label})),
+    ...job.runsOn.map(label => (key !== undefined ? {key: label, text: `each run's ${key}`, prose: true} : {key: label, text: label})),
     ...(job.runnerGroup !== undefined ? [{key: '#group', text: `group ${job.runnerGroup}`}] : []),
   ]
 }
@@ -94,7 +96,11 @@ const spelled = (text: string) => (
     <Spelled text={text} />
   </code>
 )
-const runner = (text: string) => (text.startsWith("each run's ") ? <span>{text}</span> : spelled(text))
+/** How a runner label draws: in words when the job's items say it is (`Item.prose`), else spelled as a label. */
+const runner = (items: readonly Item[]) => {
+  const prose = new Set(items.filter(item => item.prose).map(item => item.text))
+  return (text: string) => (prose.has(text) ? <span>{text}</span> : spelled(text))
+}
 /** The actions on one line, then how many steps run a command, as a muted note: counted, never listed. */
 function Steps({before, after, frame, strength}: {before: JobData; after: JobData; frame: Frame; strength: number}) {
   const items = entries(...actionItems(before, after), frame.side)
@@ -150,7 +156,7 @@ function Facts({
   return (
     <FactList className="gha-facts" label="Job facts">
       {single('Calls', job => job.uses, spelled)}
-      {list('Runs on', runnerItems, runner)}
+      {list('Runs on', runnerItems, runner([...runnerItems(before), ...runnerItems(after)]))}
       <Steps before={before} after={after} frame={frame} strength={strength} />
       <MatrixFacts view={view} frame={frame} strength={strength} />
       {single('Run name', template, text => (

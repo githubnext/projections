@@ -11,7 +11,7 @@ driver:
   # Without php.ini, so the SDK runs on PHP's built-in extensions alone and no debugger or profiler a machine enables
   # writes to its output.
   run: {argv: [php, -n, packages/extractors/sdk-php/conformance/driver.php]}
-tiers: [core, paths-and-processes, generated-values, tokens, pipeline, extension-harness]
+tiers: [core, paths-and-processes, generated-values, tokens, pipeline, extension-harness, guarantees]
 # PHP opens a file relative to its folder only through Linux's /proc/self/fd, so elsewhere the SDK reads the revision's
 # files only from the runner's copy with no links in it, which the conformance runner gives its driver.
 linkFree: [macos, windows]

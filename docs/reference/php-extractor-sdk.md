@@ -186,6 +186,28 @@ generated from the same inputs is reused, byte for byte, rather than generated a
 | `Generations::read()` | `public static function read(Request $request): self` | The generation store's snapshot the request names (`generations.file`, JSON Lines of `{path, basis, value}`), or an empty one: the first run, `--regenerate`, or a runner that keeps no store. It never fails a run over the store: an unreadable snapshot is empty, and a damaged line is skipped, its value generated again. A stored value is read back as the extractor held it: each exact number as an `int`, a `float` or an `ExactNumber` (`ExactNumber::parse`) and each escaped key with one `~` less, so writing it again writes what was stored. |
 | `Generations::size()` | `public function size(): int` | How many values the snapshot holds. |
 
+### `Guarantee`
+
+```php
+final readonly class Guarantee
+```
+
+What a stage promises the stages after it, which they may need (decision 0231): a value,
+`<extractor>/guarantee/<name>`, and optionally checks over the shared context that say whether the promise holds. A
+library exports its guarantees beside its stages' names, each documented with what holds once it's given, and names
+each for that state (`internal-stripped`, not `strip`). Its value never equals a stage's name. It is immutable:
+`checked` returns another.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Guarantee::__construct()` | `public function __construct(public string $extractor, public string $name, callable ...$checks)` | The guarantee `name` of the extractor `extractor` (`new Guarantee('typescript-public-api', 'internal-stripped')`), with `checks`, each of which must hold once a stage that gives it has run, or none. |
+| `Guarantee::$checks` | `public array $checks` |  |
+| `Guarantee::$extractor` | `public string $extractor` | The guarantee `name` of the extractor `extractor` (`new Guarantee('typescript-public-api', 'internal-stripped')`), with `checks`, each of which must hold once a stage that gives it has run, or none. |
+| `Guarantee::$name` | `public string $name` | The guarantee `name` of the extractor `extractor` (`new Guarantee('typescript-public-api', 'internal-stripped')`), with `checks`, each of which must hold once a stage that gives it has run, or none. |
+| `Guarantee::$value` | `public string $value` | Its value: its extractor, `/guarantee/` and its name (`typescript-public-api/guarantee/internal-stripped`). |
+| `Guarantee::checked()` | `public function checked(callable $check): self` | This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the context, and the run fails, naming the stage, when it doesn't. Give one where it's cheap and meaningful. Checked again, each check must hold. |
+| `Guarantee::holds()` | `public function holds(mixed $context): bool` | Whether each of its checks holds of `context`; one without a check always holds. |
+
 ### `Json`
 
 ```php
@@ -223,7 +245,9 @@ final readonly class Pipeline
 
 Named stages over one shared context, run in order: what an extractor library runs, which a team composes with
 stages of its own (`before`, `after`, `replace`, `without`), each returning a new pipeline. A pipeline with two
-stages of one name, or an operation on a stage it doesn't have, fails before any stage runs.
+stages of one name, an operation on a stage it doesn't have, or a replacement that drops a guarantee the stage it
+replaces gave, fails when it is composed; one in which a stage needs a guarantee no stage before it gives
+(decision 0231) fails when it is checked or run, before any stage runs.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -231,8 +255,9 @@ stages of one name, or an operation on a stage it doesn't have, fails before any
 | `Pipeline::$stages` | `public array $stages` |  |
 | `Pipeline::after()` | `public function after(string $name, Stage ...$add): self` | A new pipeline with `add` after the stage named `name`. |
 | `Pipeline::before()` | `public function before(string $name, Stage ...$add): self` | A new pipeline with `add` before the stage named `name`. |
-| `Pipeline::replace()` | `public function replace(string $name, Stage $stage): self` | A new pipeline with `stage` in place of the one named `name`. |
-| `Pipeline::run()` | `public function run(mixed $context): void` | Runs each stage over `context`, in order. |
+| `Pipeline::check()` | `public function check(): void` | Fails when a stage needs a guarantee no stage before it gives: the first such need, in the order the stages run, naming the first stage after it that gives it, if one does. `run` checks it before any stage runs. |
+| `Pipeline::replace()` | `public function replace(string $name, Stage $stage): self` | A new pipeline with `stage` in place of the one named `name`. A guarantee `stage` gives without a check keeps every check the replaced stage declares of it, each of which must hold, so a wrapper that skips the stage it wraps is still found out. |
+| `Pipeline::run()` | `public function run(mixed $context): void` | Checks the pipeline's guarantees (`check`), then runs each stage over `context`, in order, and once each has run, the checks of the guarantees it gives (`Stage::checkGiven`). |
 | `Pipeline::without()` | `public function without(string $name): self` | A new pipeline without the stage named `name`. |
 
 ### `Request`
@@ -289,13 +314,19 @@ final readonly class Stage
 ```
 
 A named stage of a pipeline: an operation over the context its stages share, run in the pipeline's order. Its name
-is its extractor's namespace and its own (`laravel/routes`), public API a team composes its own stages around.
+is its extractor's namespace and its own (`laravel/routes`), public API a team composes its own stages around. It may
+say what it requires of earlier stages and what it promises later ones as guarantees (decision 0231): it `needs` one
+an earlier stage `gives`, rather than relying on the order or names of the stages.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Stage::__construct()` | `public function __construct(public string $name, callable $run)` |  |
+| `Stage::__construct()` | `public function __construct(public string $name, callable $run, array $gives = [], array $needs = [])` |  |
+| `Stage::$gives` | `public array $gives` |  |
 | `Stage::$name` | `public string $name` |  |
+| `Stage::$needs` | `public array $needs` |  |
 | `Stage::$run` | `public \Closure $run` | What it does over the shared context; what it throws fails the run, naming the stage. |
+| `Stage::checkGiven()` | `public function checkGiven(mixed $context): void` | Runs the checks of each guarantee it gives, once it has run over `context`: what `Pipeline::run` does after each stage, and what a library that runs its stages itself calls after each. |
+| `Stage::givesValue()` | `public function givesValue(string $value): bool` | Whether it gives the guarantee whose value is `value`. |
 
 ### `StageFailedException`
 

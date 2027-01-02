@@ -61,6 +61,9 @@ func protocolCase(_ testCase: JSONObject) throws -> JSONValue {
     if let fail = testCase.array("fail") {
         return .object(request.failureReport(try failure(fail)))
     }
+    if let written = testCase.object("readWritten") {
+        return try JSONValue.parse(request.encode(request.finish(Extractor.readWritten(written))))
+    }
     guard let result = testCase.object("result") else {
         return .array(checked)
     }

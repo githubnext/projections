@@ -139,6 +139,15 @@ it before the release attaches it
   `Written.text`, the text of the fragments within one structure.
 - `Json`: JSON as the protocol reads it, refusing an object with a member twice
   as the Engine does, and writes it.
+- Exact numbers: `Request#write` writes a number past JavaScript's safe-integer
+  range in an item's `data` or the `metadata` (an `Integer` outside ±(2^53 − 1),
+  or an integer-valued `Float` such as `1e308`) as an
+  [exact number](../../../docs/contracts/extractions.md#exact-numbers),
+  `{"exactNumber": "9223372036854775807"}`, and escapes a real object that looks
+  like one with `~`, so an extractor never builds the form. `Generations` reads
+  a replayed value's exact numbers back as numbers (a `HeldNumber` for a
+  double's text no `Float` holds, such as `1e+400`), as
+  `Projections.read_written` does a written extraction's.
 
 The whole API is in the
 [Ruby extractor SDK reference](../../../docs/reference/ruby-extractor-sdk.md).

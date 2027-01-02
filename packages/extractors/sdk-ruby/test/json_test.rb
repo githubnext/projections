@@ -22,6 +22,14 @@ class JsonTest < Minitest::Test
     assert_equal ["\u{1F600}"], Json.parse('["\\uD83D\\uDE00"]')
   end
 
+  def test_a_held_number_holds_only_a_doubles_text_which_json_writes_as_it_is
+    held = GitHubNext::Projections::HeldNumber.new("1e+400")
+    assert_equal '{"n":1e+400}', Json.generate({"n" => held})
+    ['0,"injected":true', "1E+400", "007", "", 1].each do |text|
+      assert_raises(ArgumentError) { GitHubNext::Projections::HeldNumber.new(text) }
+    end
+  end
+
   def test_a_number_too_large_for_a_double_is_refused
     error = assert_raises(Json::ParseError) { Json.parse('{"value": [1e400]}') }
     assert_equal "JSON numbers are finite, not Infinity", error.message

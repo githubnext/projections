@@ -8,6 +8,8 @@
  * reads plain; the sign stays, muted. No value is boxed.
  */
 .pk .pk-facts {
+  /* The narrowest a value's column may be beside its labels (`valuesSqueezed` in `stacked.ts`), in the values' font. */
+  --pk-facts-value-min: 12ch;
   display: grid;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: var(--projections-space-1) var(--projections-space-3);
@@ -15,11 +17,44 @@
   margin: 0;
   padding: 0;
 }
+/*
+ * A key-value list (`Facts`, `Fields`) whose longest label doesn't fit on one line in its column, or leaves its values a
+ * column narrower than `--pk-facts-value-min` (`stacksList` in `stacked.ts`), stacks, the whole list at once, whatever
+ * its values are: each label on its own line, its value under it (a field's indented by a space step, under its code
+ * name), so a value reads as its label's and neither wraps into a sliver beside the other. Rows stay their row gap apart; a label and its value don't.
+ * A stacked label's box hugs its text, so a change of font resizes it and the list measures again. While measuring, a
+ * label is set at its widest, on one line.
+ */
+.pk .pk-facts[data-stacked] {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
+}
+.pk .pk-facts[data-stacked] > .pk-fact > dt {
+  justify-self: start;
+}
+.pk .pk-fields[data-stacked] > .pk-fact > dd {
+  padding-inline-start: var(--projections-space-3);
+}
+.pk .pk-facts[data-stacked]:not(.pk-fields) > .pk-fact:not(:last-child) > dd {
+  margin-block-end: var(--projections-space-1);
+}
+.pk .pk-facts[data-pk-measuring] > .pk-fact > dt {
+  width: max-content;
+}
+/* The probe `valueMinimum` measures the values' minimum on (code values' font is its identifier mark's), off the grid and unseen. */
+.pk .pk-facts > .pk-facts-value-min {
+  position: absolute;
+  visibility: hidden;
+  inline-size: var(--pk-facts-value-min);
+}
 .pk .pk-fact {
   display: contents;
 }
 .pk .pk-fact > dt {
+  min-width: 0;
   color: var(--muted);
+  /* A label wider than the whole list (a word in a card narrower than it) breaks rather than leaving the card. */
+  overflow-wrap: anywhere;
 }
 .pk .pk-facts[data-label-font='code'] > .pk-fact > dt {
   font-family: var(--font-mono);

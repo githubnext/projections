@@ -22,7 +22,8 @@ public sealed partial class Request
     public bool SubjectExists(string path)
     {
         var name = AnchorName(path, glob: false);
-        var repositoryPath = AnchorPath(path, name);
+        // Resolved from its text as given: its name drops a leading `./`, which would leave `.//a.txt` rooted.
+        var repositoryPath = AnchorPath(path, path);
         CheckAnchorScope(name, repositoryPath);
         var exists = name.Length == 0 || InRevision(repositoryPath);
         Record(name, exists);
@@ -60,14 +61,14 @@ public sealed partial class Request
     private string GlobAnchor(string pattern)
     {
         var name = AnchorName(pattern, glob: true);
-        if (!name.Split('/').Any(step => step is "." or ".."))
+        if (!pattern.Split('/').Any(step => step is "." or ".."))
         {
             return name;
         }
 
         // Checked as written, so a step that holds a NUL or (on Windows) a drive can't drop out before it is seen.
-        _ = AnchorPath(pattern, name);
-        var resolved = RepositoryPaths.Lexical(name);
+        _ = AnchorPath(pattern, pattern);
+        var resolved = RepositoryPaths.Lexical(pattern);
         if (resolved.Length == 0)
         {
             throw new ArgumentException(Messages.Say(Messages.AnchorInvalid, ("anchor", Words.Quoted(pattern))));

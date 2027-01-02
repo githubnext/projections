@@ -250,6 +250,9 @@ mod tests {
             dropped(&overridden, &fonts),
             "<style>@font-face{font-family:X;src:url(custom.woff2)}</style>"
         );
+        // A descriptor or function named with CSS escapes is the same one.
+        let escaped = format!("<style>@font-face{{font-family:X;s\\72 c:u\\rl({FONT_URL}AAAA)}}</style>");
+        assert_eq!(dropped(&escaped, &fonts), "<style></style>");
     }
 
     #[test]

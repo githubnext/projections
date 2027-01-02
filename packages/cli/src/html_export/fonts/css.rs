@@ -191,9 +191,40 @@ fn active(text: &str) -> String {
     out
 }
 
-/// The URL a `src` entry loads, when it loads one: `url(…)`'s content, unquoted, comments aside.
+/// The CSS `text` with its escapes decoded: `\` and one to six hex digits (and one whitespace after them) is that code
+/// point, and `\` before any other character is that character.
+fn unescaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        if character != '\\' {
+            out.push(character);
+            continue;
+        }
+        let mut hex = String::new();
+        while hex.len() < 6 && characters.peek().is_some_and(char::is_ascii_hexdigit) {
+            hex.extend(characters.next());
+        }
+        if hex.is_empty() {
+            out.extend(characters.next());
+        } else {
+            out.push(
+                u32::from_str_radix(&hex, 16)
+                    .ok()
+                    .and_then(char::from_u32)
+                    .unwrap_or(char::REPLACEMENT_CHARACTER),
+            );
+            if characters.peek().is_some_and(|next| next.is_ascii_whitespace()) {
+                characters.next();
+            }
+        }
+    }
+    out
+}
+
+/// The URL a `src` entry loads, when it loads one: `url(…)`'s content, unquoted, comments aside and escapes decoded.
 fn entry_url(entry: &str) -> Option<String> {
-    let entry = active(entry);
+    let entry = unescaped(&active(entry));
     let start = entry.to_ascii_lowercase().find("url(")? + "url(".len();
     let end = start + entry[start..].find(')')?;
     Some(entry[start..end].trim().trim_matches(['"', '\'']).to_owned())
@@ -214,7 +245,7 @@ pub(super) fn without_sources(rule: &str, ours: impl Fn(&str) -> bool) -> Option
     for (start, end) in split(body, b';') {
         let declaration = &body[start..end];
         let colon = find(declaration, b':');
-        let named_src = colon.is_some_and(|colon| active(&declaration[..colon]).trim().eq_ignore_ascii_case("src"));
+        let named_src = colon.is_some_and(|colon| unescaped(active(&declaration[..colon]).trim()).eq_ignore_ascii_case("src"));
         let (Some(colon), true) = (colon, named_src) else {
             declarations.push(declaration.to_owned());
             continue;

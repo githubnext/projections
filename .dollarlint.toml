@@ -577,7 +577,7 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 file = "packages/schemas/fixtures/sdk/preservation.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
-# The well-formed family's cases, generated (packages/extractors/sdk/tests/well_formed.rs).
+# The well-formed cases, a test of the Engine's reading, generated (packages/extractors/sdk/tests/well_formed.rs).
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/well-formed.json"
 schema = "./packages/schemas/internal/sdk-cases.json"

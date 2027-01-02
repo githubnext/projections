@@ -380,7 +380,12 @@ Hosts that can't extract show the result:
   built-in, whose extraction records the CLI's `release`. A package extractor
   that the commit's lockfile pins writes the same epoch when its run is run
   again. A command extractor installed some other way (a program on `PATH` that
-  CI installs) may or may not float, and the Action can't tell which:
+  CI installs) may or may not float, and the Action can't tell which. For the
+  CLI itself, the Action knows only how this run installed it, its own `version`
+  input: an artifact records the release that ran, not whether it was asked for
+  exactly or as `latest`, so how the base commit's run installed it is unknown.
+  The Action picks the remedy by its own input, and a remedy that depends on the
+  base's run says so:
   - **A floating version, a built-in whose releases differ.** The side
     `reextract` names was extracted by an older release than the other. Its own
     CI run, run again, installs the current release and writes the current
@@ -389,8 +394,11 @@ Hosts that can't extract show the result:
     both commits' runs need running again. So the remedy says: "It compares once
     both sides are read with the same epoch: run the base commit's Projections
     run again, and this pull request's too if the current release is newer than
-    both" (with the sides swapped when `reextract` is `after`). Each run
-    projects only its own commit, as 0203 requires.
+    both", and, since the base's run may have pinned its release, "If the base
+    commit's run installs a fixed release, running it again doesn't change its
+    epoch, and pull requests that run after this one merges compare as usual"
+    (with the sides swapped when `reextract` is `after`). Each run projects only
+    its own commit, as 0203 requires.
   - **A command extractor whose installation the Action can't see.** The remedy
     is conditional: "If this extractor is installed at a floating version in CI,
     running both commits' Projections runs again may make them comparable; if

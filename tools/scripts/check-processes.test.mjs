@@ -180,6 +180,19 @@ test('the arm or statement after a test-only block is read, whatever it starts w
     '}',
   ].join('\n')
   assert.deepEqual(findings(postfixed, rust), [7])
+  // After a test-only arm whose body is an if/else, a next arm that starts with && is its own.
+  const referenced = [
+    'fn f() {',
+    '    match pair {',
+    '        #[cfg(test)]',
+    '        &&Some(_) => if flag { () } else { () }',
+    '        &&None => {',
+    '            Command::new("git");',
+    '        }',
+    '    }',
+    '}',
+  ].join('\n')
+  assert.deepEqual(findings(referenced, rust), [6])
   // A test-only block an expression carries on stays test-only to its end.
   const carried = ['fn f() {', '    #[cfg(test)]', '    let _ = if a { 1 } else { 2 } && { Command::new("t"); true };', '}'].join('\n')
   assert.deepEqual(findings(carried, rust), [])
@@ -226,6 +239,8 @@ test('a file named for tests is left out only when every declaration of it is fo
     'packages/cli/src/snapshot.rs': '#[cfg(test)]\n#[allow(\n    dead_code,\n)]\nmod tests;\nmod capture;',
     'packages/cli/src/runtime/process/program.rs': 'fn f() {}\n#[cfg(test)]\n#[path = "checkout_tests.rs"]\nmod checkout;',
     'packages/cli/src/bin/lib.rs': '#[cfg(test)]\nmod test_support;',
+    'packages/cli/src/runtime/fixtures.rs':
+      '#[path = "fixture_tests.rs"]\n#[cfg(test)]\nmod fixture;\n#[cfg(test)]\n#[path = "other_tests.rs"]\nmod other;',
     'packages/cli/src/bin/main.rs': 'mod test_support;',
     'packages/cli/src/runtime/worker.rs': '#[cfg(windows)]\n#[path = "worker_tests.rs"]\nmod worker;',
     'packages/cli/src/runtime/both.rs': '#[cfg(test)]\n#[path = "shared_tests.rs"]\nmod shared;\n#[path = "shared_tests.rs"]\nmod again;',
@@ -243,6 +258,9 @@ test('a file named for tests is left out only when every declaration of it is fo
     'packages/cli/src/snapshot/tests.rs',
     // Declared by a test-only `#[path]` in a file beside it.
     'packages/cli/src/runtime/process/checkout_tests.rs',
+    // Whichever order its `#[path]` and `#[cfg(test)]` are in.
+    'packages/cli/src/runtime/fixture_tests.rs',
+    'packages/cli/src/runtime/other_tests.rs',
   ]) {
     assert.equal(rustTestOnly(path, source, tracked), true, path)
   }

@@ -92,12 +92,16 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
   let arm: 'none' | 'expected' | 'block' | 'expression' = 'none'
   // Whether the block just ended is an arm's body, which only a postfix (`.method()`, `?`, `as`) carries on.
   let postfix = false
+  // In a match arm, the last block it was read on past: a second `=>` says that was the next arm's pattern
+  // (`&&None =>`), so the arm ended there.
+  let resumed: number | undefined
   for (const token of stream) {
     const {text, line} = token
     if (pending !== undefined) {
       if (!carriesWith.get(pending)?.(text)) return block ?? last
       before.unshift(pending)
       pending = undefined
+      resumed = block
       block = undefined
     } else if (block !== undefined) {
       if (ends.element.has(text)) return line
@@ -107,12 +111,16 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
         continue
       }
       if (!(postfix ? postfixes : continues).has(text)) return block
+      resumed = block
       block = undefined
       postfix = false
     }
     if (!bracket(open, text, before, generics)) return last
     if (arm === 'expected' && !blockPrefixes.has(text)) arm = text === '{' ? 'block' : 'expression'
-    if (!open.length && text === '>' && before[0] === '=') arm = 'expected'
+    if (!open.length && text === '>' && before[0] === '=') {
+      if (arm !== 'none' && resumed !== undefined) return resumed
+      arm = 'expected'
+    }
     if (!open.length && text === '}' && !statement) {
       block = line
       postfix = arm === 'block'

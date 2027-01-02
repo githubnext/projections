@@ -46,18 +46,26 @@ function declaredForTests(text, name) {
 /** A `#[path = "…"]` attribute, and the file it names. */
 const pathAttribute = /#\[\s*path\s*=\s*"([^"]*)"\s*\]/u
 
+/** An out-of-line module declaration, in code alone: `mod worker;`, `pub(crate) mod worker;`. */
+const moduleDeclaration = /\bmod\s+\w+\s*;/u
+
 /**
  * Whether the Rust source `text` declares a module from the file `file`, in its directory, with `#[path = "file"]`
- * only for tests: every such attribute is there, as code, but not once its test-only items are stripped
- * ([`rustWithoutTests`]); `undefined` when no `#[path]` in it names that file.
+ * only for tests: every `mod …;` such an attribute belongs to is there, as code, but not once its test-only items are
+ * stripped ([`rustWithoutTests`]), whichever order its attributes are in; `undefined` when no `#[path]` in it names
+ * that file.
  */
 function pathDeclaredForTests(text, file) {
   const lines = text.split('\n')
   const code = codeOnly(text).split('\n')
   const kept = rustWithoutTests(text).split('\n')
-  const declaring = lines.flatMap((line, index) => (pathAttribute.exec(line)?.[1] === file && code[index].includes('#[') ? [index] : []))
-  if (declaring.length === 0) return undefined
-  return declaring.every(index => kept[index].trim() === '')
+  const declarations = lines.flatMap((line, index) => {
+    if (pathAttribute.exec(line)?.[1] !== file || !code[index].includes('#[')) return []
+    const declaration = code.findIndex((later, at) => at >= index && moduleDeclaration.test(later))
+    return declaration === -1 ? [] : [declaration]
+  })
+  if (declarations.length === 0) return undefined
+  return declarations.every(index => kept[index].trim() === '')
 }
 
 /**

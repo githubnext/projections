@@ -2,7 +2,8 @@
  * Square routes: runs across and along the page joined by turns, as the kit draws an orthogonal course (`smoothRoute`,
  * its jogs one clean S each, or `roundedSpline`, its corners quarter turns), read back as the corners of that course.
  * A move carries such a route by its corners and draws every frame between the kit's standard way (`squareSpline`),
- * so a run stays a run and a turn a quarter turn: no blend of its curves ever cuts a corner into a diagonal.
+ * its narrow jogs as the route draws them at rest, so a run stays a run and a turn a quarter turn: no blend of its
+ * curves ever cuts a corner into a diagonal, and no jog changes shape as the move leaves or reaches the route at rest.
  */
 import type {Point} from '../edge-arrows.js'
 import {roundedSpline} from '../layout/geometry.js'
@@ -12,15 +13,16 @@ import {axisOf, courseOf, draws, unit} from './course.js'
 import {endsWithLeadIn, squareSpline} from './square-drawing.js'
 import {noteDrawnSquare} from './drawn-square.js'
 import {arrowHeadReach} from '../arrowhead.js'
-import {cornerFidelity, freeEndRuns, positionTolerance, routeRadius} from '../constants.js'
+import {cornerFidelity} from '../constants.js'
 
 /** A square route as its course: the corners it rounds (its start and end first and last), and how the kit draws them. */
 export interface SquareRoute {
   /** Its start, where each pair of runs meets (a jog's two corners), and its end; runs alternate across and along. */
   corners: readonly Point[]
   /**
-   * Draws a course with these corners the kit's standard way (`squareSpline`), its arrowhead's lead-in `lead` long
-   * (this route's own, unless given): how a moving route is drawn in every frame between where it rests.
+   * Draws a course with these corners the kit's standard way (`squareSpline`), its jogs as this route's own drawing
+   * (`drawing`) draws them at rest, its arrowhead's lead-in `lead` long (this route's own, unless given): how a moving
+   * route is drawn in every frame between where it rests.
    */
   draw: (corners: readonly Point[], lead?: number) => Spline
   /** How long the arrowhead's straight lead-in at its end is: the kit's `arrowHeadReach`, or none. */
@@ -49,9 +51,13 @@ const drawings: Record<string, (corners: readonly Point[]) => Spline | undefined
   // A frame of a move, drawn the standard way, and copied (moved with the view, say).
   standard: corners => squareSpline(corners, arrowHeadReach),
   'standard-unled': corners => squareSpline(corners, 0),
+  // A frame of a move of a route drawn with gentle waves at rest, which draws its narrow jogs as waves, copied.
+  'standard-waves': corners => squareSpline(corners, arrowHeadReach, true),
+  'standard-waves-unled': corners => squareSpline(corners, 0, true),
 }
 
 export {isDrawnSquare} from './drawn-square.js'
+export {carrySquare} from './carry-square.js'
 
 const known = new WeakMap<Spline, SquareRoute | null>()
 
@@ -79,122 +85,57 @@ function readSquare(route: Spline): SquareRoute | undefined {
   for (const [drawing, drawOf] of Object.entries(drawings)) {
     const drawn = drawOf(corners)
     if (!drawn || !(sameSpline(drawn, route) || (draws(drawn, route) && draws(route, drawn)))) continue
-    const square: SquareRoute = {
-      corners,
-      drawing,
-      lead: endsWithLeadIn(route) ? arrowHeadReach : 0,
-      // Every frame is drawn the standard way, and read back as its course without measuring it again.
-      draw: (moved, lead = square.lead) => {
-        const frame = squareSpline(moved, lead)
-        noteDrawnSquare(frame)
-        known.set(frame, {...square, corners: moved, lead})
-        return frame
-      },
-    }
-    return square
+    const lead = endsWithLeadIn(route) ? arrowHeadReach : 0
+    return squareOf(corners, drawing, lead, (moved, at) => drawAs(drawing, moved, at))
   }
   return undefined
 }
 
-const shifted = (point: Point, by: Point): Point => ({x: point.x + by.x, y: point.y + by.y})
+/**
+ * The drawings that draw a narrow jog as one gentle wave (`smoothRoute`, and a frame of its move), whose moving frames
+ * draw it so too.
+ */
+const waving = new Set(['smooth', 'smooth-unled', 'standard-waves', 'standard-waves-unled'])
 
 /**
- * A square route carried with its cards, `source` and `target` away from where it was drawn: every run moves square to
- * itself, the first with its source and the last with its target and those between by their place along the course, so
- * every corner stays where its two runs meet and the route stays square, attached to both cards. A course of one
- * straight run whose ends move apart across it jogs halfway along.
+ * A frame of a route drawn as `drawing` at rest: its corners drawn the kit's standard way (`squareSpline`), its jogs
+ * as that drawing draws them where it rests, so the frames beside the route at rest are drawn as it is.
  */
-export function carrySquare(square: SquareRoute, source: Point, target: Point): Spline {
-  const corners = [...square.corners]
-  const [start, end] = [corners[0], corners.at(-1)]
-  if (!start || !end) return square.draw(corners)
-  const first = axisOf(unit(start, corners[1] ?? end) ?? {x: 0, y: 0})
-  if (!first) return square.draw(corners.map((corner, index) => shifted(corner, index ? target : source)))
-  if (corners.length === 2) {
-    const apart = first === 'y' ? Math.abs(source.x - target.x) : Math.abs(source.y - target.y)
-    const middle = {x: (start.x + end.x) / 2, y: (start.y + end.y) / 2}
-    if (apart > positionTolerance) corners.splice(1, 0, middle, middle)
-  }
-  const runs = corners.length - 1
-  // How far each run moves: the first with the source, the last with the target, those between by their place.
-  const shiftOf = (run: number): Point => {
-    const share = runs > 1 ? run / (runs - 1) : 0
-    return {x: source.x + (target.x - source.x) * share, y: source.y + (target.y - source.y) * share}
-  }
-  // Runs alternate across and along from the first: a run along the page (`y`) moves across, and one across moves down.
-  const runsAlong = (run: number) => (run % 2 === 0) === (first === 'y')
-  const moved = corners.map((corner, index) => {
-    if (index === 0) return shifted(corner, source)
-    if (index === runs) return shifted(corner, target)
-    // A corner sits where the run before it and the run after it meet: each moves it square to itself.
-    const [upright, level] = runsAlong(index - 1) ? [index - 1, index] : [index, index - 1]
-    return {x: corner.x + shiftOf(upright).x, y: corner.y + shiftOf(level).y}
-  })
-  // The runs at the ends keep their way: one carried past its card's face would leave or reach it through the card.
-  const axisOfLeg = (leg: number) => (runsAlong(leg) ? 'y' : 'x')
-  const ends = [
-    {leg: 0, axis: axisOfLeg(0), least: routeRadius},
-    {leg: runs - 1, axis: axisOfLeg(runs - 1), least: routeRadius + arrowHeadReach},
-  ] as const
-  const [fromSource, intoTarget] = ends
-  keepWay(moved, corners, fromSource)
-  keepWay(moved, corners, intoTarget)
-  // With three runs both ends move the middle one: where the target's undid the source's, it splits in two.
-  const undone = runs === freeEndRuns ? keptAt(moved, corners, fromSource) : undefined
-  const middle = moved[1]?.[fromSource.axis]
-  if (undone !== undefined && middle !== undefined) return square.draw(detoured(moved, fromSource.axis, undone, middle))
-  return square.draw(moved)
+function drawAs(drawing: string, corners: readonly Point[], lead: number): Spline {
+  return squareSpline(corners, lead, waving.has(drawing))
 }
 
 /**
- * A carried course of three runs whose middle run can't keep both ends' runs heading their ways (`fromSource` and
- * `intoTarget`, where each needs it along `axis`): the middle run splits in two, one where each end needs it, joined
- * by a run between them halfway across. It grows from nothing where the two first part, so the route never jumps.
+ * A square route with these corners, drawn by `paint`: every frame it draws is noted as square and read back as its
+ * course, drawn again the same way, without measuring it again.
  */
-function detoured(moved: readonly Point[], axis: 'x' | 'y', fromSource: number, intoTarget: number): Point[] {
-  const [start, first, second, end] = moved
-  if (!start || !first || !second || !end) return [...moved]
-  const across = axis === 'x' ? 'y' : 'x'
-  const middle = (first[across] + second[across]) / 2
-  const at = (along: number, side: number): Point => (axis === 'x' ? {x: along, y: side} : {x: side, y: along})
-  return [start, at(fromSource, first[across]), at(fromSource, middle), at(intoTarget, middle), at(intoTarget, second[across]), end]
-}
-
-/**
- * Where along `axis` the run beside the end run `leg` must sit to keep that run heading the way it did, at least `least`
- * long (or as long as it was, if shorter), when the course as carried (`moved`) has it elsewhere: undefined when it
- * already does, or the course has fewer than three runs (no run beside an end is free to move).
- */
-function keptAt(
-  moved: readonly Point[],
+function squareOf(
   corners: readonly Point[],
-  {leg, axis, least}: {leg: number; axis: 'x' | 'y'; least: number},
-): number | undefined {
-  const runs = moved.length - 1
-  if (runs < freeEndRuns) return undefined
-  const atEnd = leg === 0 ? 0 : runs
-  const [end, inner] = [corners[atEnd], corners[leg === 0 ? 1 : runs - 1]]
-  const [endNow, innerNow] = [moved[atEnd], moved[leg === 0 ? 1 : runs - 1]]
-  if (!end || !inner || !endNow || !innerNow) return undefined
-  const way = Math.sign(inner[axis] - end[axis])
-  const room = Math.min(Math.abs(inner[axis] - end[axis]), least)
-  if (!way || (innerNow[axis] - endNow[axis]) * way >= room) return undefined
-  return endNow[axis] + way * room
+  drawing: string,
+  lead: number,
+  paint: (moved: readonly Point[], lead: number) => Spline,
+): SquareRoute {
+  return {
+    corners,
+    drawing,
+    lead,
+    draw: (moved, at = lead) => {
+      const frame = paint(moved, at)
+      noteDrawnSquare(frame)
+      known.set(frame, squareOf(moved, drawing, at, paint))
+      return frame
+    },
+  }
 }
 
 /**
- * Keeps the run `leg` of a carried course (`moved`, its corners as drawn before, `corners`) heading the way it did, at
- * least `least` long (or as long as it was, if shorter), by moving the run beside it along `axis`: so a route never
- * leaves or reaches a card through it. The first run moves the second; the last moves the one before it. A course of
- * fewer than three runs has no run beside an end free to move.
+ * A frame `mix` of the way through a move from square route `a` to square route `b`, its corners where they are now
+ * (`corners`), the arrowhead's lead-in growing or shrinking with the move: its jogs drawn as both routes draw them at rest
+ * when they draw them alike (`drawAs`), so the move leaves as `a` rests and lands as `b` does; else the kit's standard
+ * way, every jog in quarter turns.
  */
-function keepWay(moved: Point[], corners: readonly Point[], {leg, axis, least}: {leg: number; axis: 'x' | 'y'; least: number}) {
-  const kept = keptAt(moved, corners, {leg, axis, least})
-  if (kept === undefined) return
-  const runs = moved.length - 1
-  // The run beside the end: its two corners share this coordinate.
-  for (const index of leg === 0 ? [1, 2] : [runs - 1, runs - 2]) {
-    const point = moved[index]
-    if (point) moved[index] = {...point, [axis]: kept}
-  }
+export function drawBetween(a: SquareRoute, b: SquareRoute, corners: readonly Point[], mix: number): Spline {
+  const lead = a.lead + (b.lead - a.lead) * mix
+  if (waving.has(a.drawing) === waving.has(b.drawing)) return a.draw(corners, lead)
+  return squareOf(corners, 'standard', lead, (moved, at) => drawAs('standard', moved, at)).draw(corners)
 }

@@ -13,11 +13,6 @@
         "viewports": ["desktop"]
       }
     },
-    "graph/architecture-icons": {
-      "depends-on:site:engine": {
-        "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."
-      }
-    },
     "graph/aspire-ordering": {
       "references:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalogdb": {
         "reason": "Its two routes go round the cards in ways no morph joins without turning back on itself mid-move, so the route fades out on one course and in on the other."

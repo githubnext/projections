@@ -1,6 +1,7 @@
 //! An extraction, read: validated and normalized into an [`Extraction`].
 
 use super::datum::{fields as data_fields, number};
+use super::facts as read_facts;
 use super::fields::{array, fields, length, object, optional, text};
 use super::items::{entity, previous_ids, relationship};
 use super::presentation::{self, unmarked_volatile_with};
@@ -78,10 +79,10 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         producer: optional(value, "producer", path, producer)?,
         schema,
         fluency: optional(value, "fluency", path, |value, path| {
-            facts::fluency(value, schema, &vocabularies, path)
+            read_facts::fluency(value, schema, &vocabularies, path)
         })?,
         unrecorded: optional(value, "unrecorded", path, |value, path| {
-            facts::unrecorded(value, schema, &vocabularies, path)
+            read_facts::unrecorded(value, schema, &vocabularies, path)
         })?
         .unwrap_or_default(),
         vocabularies,

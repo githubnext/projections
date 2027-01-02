@@ -92,7 +92,7 @@ fn item<S>(
             .map(|items| evidence(items, &at.key("evidence")))
             .transpose()?,
         confidence: optional(value, "confidence", path, confidence)?,
-        unrecorded: optional(value, "unrecorded", path, crate::facts::paths)?.unwrap_or_default(),
+        unrecorded: optional(value, "unrecorded", path, super::facts::paths)?.unwrap_or_default(),
     })
 }
 

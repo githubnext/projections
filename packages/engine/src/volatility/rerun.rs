@@ -78,11 +78,14 @@ pub fn rerun(before: &Extraction, after: &Extraction, equal: bool) -> Variation 
 }
 
 /// The top-level differences between two runs: schema, vocabularies,
-/// volatile and presentation declarations, missing inputs and presence.
+/// fluency and the facts not recorded, volatile and presentation
+/// declarations, missing inputs and presence.
 fn top_level(before: &Extraction, after: &Extraction) -> Vec<Beyond> {
     [
         ("schema", before.schema != after.schema),
         ("vocabularies", before.vocabularies != after.vocabularies),
+        ("fluency", before.fluency != after.fluency),
+        ("unrecorded", before.unrecorded != after.unrecorded),
         ("volatile", before.volatile != after.volatile),
         ("presentation", before.presentation != after.presentation),
         ("missingInputs", before.missing_inputs != after.missing_inputs),
@@ -154,6 +157,14 @@ fn rerun_item(declarations: &Declarations, a: ItemRef, b: ItemRef) -> (Vec<Withi
             .into_iter()
             .map(|path| item_beyond(collection, id, path, "Not declared volatile")),
     );
+    if a.unrecorded != b.unrecorded {
+        found.push(item_beyond(
+            collection,
+            id,
+            "/unrecorded".to_owned(),
+            "The runs' unrecorded facts differ",
+        ));
+    }
     found.sort_by(|a, b| utf16_cmp(&a.path, &b.path));
     (within, found)
 }

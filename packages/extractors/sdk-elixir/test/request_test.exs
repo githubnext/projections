@@ -58,6 +58,49 @@ defmodule Projections.RequestTest do
     assert Request.finish(present, [])["presence"] == "present"
   end
 
+  test "an anchor may leave the project, never the repository, and a declared path refuses a backslash",
+       %{tmp_dir: root} do
+    listing = Path.join(root, "files.json")
+    File.write!(listing, JSON.encode!(["web/lib/a.ex", "shared/config/routes.ex"]))
+
+    request = fn scope ->
+      Projections.Test.Requests.request(root)
+      |> then(&%{&1 | json: put_in(&1.json, ["repository", "files"], %{"file" => listing})})
+      |> then(&%{&1 | json: put_in(&1.json, ["repository", "project"], "web")})
+      |> then(&%{&1 | json: put_in(&1.json, ["repository", "scope"], scope)})
+    end
+
+    scoped = request.(["web", "shared/config"])
+    assert Request.subject_exists?(scoped, "../shared/config/routes.ex")
+    refute Request.subject_exists?(scoped, "../shared/config/gone.ex")
+
+    error =
+      assert_raise ArgumentError, fn ->
+        Request.subject_exists?(request.(["web"]), "../shared/config/routes.ex")
+      end
+
+    assert error.message ==
+             "The anchor \"shared/config/routes.ex\" is outside the declared scope (web); declare it in the definition's scope"
+
+    # A glob anchor is checked as written before its `.` and `..` steps resolve.
+    assert Request.subject_matches?(scoped, "x/../lib/*.ex")
+
+    for pattern <- ["bad\0/../lib/*.ex", "bad\\/../lib/*.ex", "/../lib/*.ex", "../../*.ex"] do
+      assert_raise ArgumentError, fn -> Request.subject_matches?(scoped, pattern) end
+    end
+
+    assert Request.declared_path(scoped, "../shared/./config//routes.ex") ==
+             "../shared/config/routes.ex"
+
+    assert_raise ArgumentError,
+                 ~S(Use / to separate the folders of a declared path, not \: lib\a.ex),
+                 fn -> Request.declared_path(scoped, "lib\\a.ex") end
+
+    assert_raise Projections.ExtractorInputError, fn ->
+      Request.declared_path(scoped, "../../x")
+    end
+  end
+
   test "git objects listing ignores replacement trees", %{tmp_dir: root} do
     git = fn args ->
       {output, 0} = System.cmd("git", args, cd: root)

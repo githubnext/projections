@@ -189,6 +189,12 @@ defmodule Projections.Ecto.OutputTest do
     %{"failure" => %{"summary" => summary, "first" => %{"message" => first}}} = written
     assert summary =~ "inputs.paths doesn't name directories or files"
     assert first == "inputs.paths must stay inside the project, and `lib/../../shared` leaves it"
+
+    # A declared path separates its folders with `/` alone, on every system.
+    {status, written, _logged} = run(v2, %{"paths" => ["lib\\storefront"]})
+    assert status != 0
+    %{"failure" => %{"first" => %{"message" => first}}} = written
+    assert first == "Use / to separate the folders of a declared path, not \\: lib\\storefront"
   end
 
   # Making a link on Windows can need a privilege the run lacks; the failure doesn't depend on the system.

@@ -446,3 +446,16 @@ export const watchSettleMs = 10
 export const httpForbidden = 403
 /** Build warnings shown at once. */
 export const shownWarnings = 20
+
+// font-width.ts
+
+/**
+ * A fallback width, in ems, for a character the bundled faces lack: a wide one (East Asian Wide or
+ * Fullwidth, or an emoji) takes `wide`; any other the face's widest advance. Wider than most fonts draw them, so a
+ * label measured with them before its font is available leaves slack rather than spilling.
+ */
+export const fallbackCharacterEm = {wide: 1.25} as const
+/** The weight text is measured at when its style gives none: the tokens' `font-weight-normal`. */
+export const defaultFontWeight = 400
+/** Thousandths of an em: the unit the font metrics are stored in. */
+export const fontMetricsUnits = 1000

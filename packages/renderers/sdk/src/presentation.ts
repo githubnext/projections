@@ -33,6 +33,7 @@ export {presentationFields, type PresentationFields} from '@githubnext/projectio
 export * from './presentation/code-text.js'
 export * from './presentation/label-runs.js'
 export * from './presentation/view-change.js'
+export * from './font-width.js'
 
 /**
  * Marks an element whose text is a code identifier or symbol (a function,

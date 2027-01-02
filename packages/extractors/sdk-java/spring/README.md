@@ -151,8 +151,10 @@ names it), runs its main method under Spring Boot's `SpringApplicationHook` with
 every property first, and calls `reader` with the started application
 (`Launch.Launched`: its main class, context and the beans whose database
 initialization didn't run). Flyway's migrations, Liquibase's changelogs and
-Spring Boot's SQL scripts are created but never run (`Databases`). `Start` says
-the rest:
+Spring Boot's SQL scripts are created but never run (`Databases`).
+`MissingService.limitation` says, in the extractor's name, which inputs to set
+when the context fails because a service it connects to isn't running. `Start`
+says the rest:
 
 | `Start`                         | What it does                                                                                                      |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -168,7 +170,7 @@ public static void main(String[] args) throws IOException {
     Launch.main(args, options -> Launch.run(
             options,
             Start.defaults().keepingWebType().holding().lifecycleProcessor(context -> new NothingStarts()),
-            launched -> Json.write(RouteReader.read(launched.context()))));
+            launched -> Json.write(RouteReader.read(launched.context(), options.classes()))));
 }
 ```
 

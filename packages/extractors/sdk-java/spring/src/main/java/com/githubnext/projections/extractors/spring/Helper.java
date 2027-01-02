@@ -16,7 +16,6 @@ final class Helper {
     static final List<String> SOURCES = List.of(
             "projections/spring/Extractor.java",
             "projections/spring/Constants.java",
-            "projections/spring/MissingService.java",
             "projections/spring/MissingSchema.java",
             "projections/spring/DataSourceUrls.java",
             "projections/spring/Composition.java",

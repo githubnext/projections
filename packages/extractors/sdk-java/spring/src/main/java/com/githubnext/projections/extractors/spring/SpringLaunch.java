@@ -41,8 +41,9 @@ public final class SpringLaunch {
      * The launch's helper sources, relative to their directory: {@code Launch} (the helper's process and the start of
      * the application, under {@code SpringApplicationHook}), {@code Start} (how it starts), {@code Runs} and
      * {@code RunListener} (the run, abandoned or held), {@code LaunchBeanFactory}
-     * and {@code Databases} (Flyway, Liquibase and SQL scripts switched off) and {@code MainClass}. A helper imports
-     * them from {@code projections.spring.launch}.
+     * and {@code Databases} (Flyway, Liquibase and SQL scripts switched off), {@code MainClass} and
+     * {@code MissingService} (what to set when the context fails for want of a service). A helper imports them from
+     * {@code projections.spring.launch}.
      */
     public static final List<String> SOURCES = List.of(
             "projections/spring/launch/Launch.java",
@@ -51,7 +52,8 @@ public final class SpringLaunch {
             "projections/spring/launch/RunListener.java",
             "projections/spring/launch/LaunchBeanFactory.java",
             "projections/spring/launch/Databases.java",
-            "projections/spring/launch/MainClass.java");
+            "projections/spring/launch/MainClass.java",
+            "projections/spring/launch/MissingService.java");
 
     /** The directory of the launch's helper sources: their package's. */
     static final String PACKAGE = "projections/spring/launch/";

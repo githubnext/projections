@@ -2,6 +2,7 @@ package projections.spring;
 
 import java.net.ConnectException;
 import java.sql.SQLException;
+import projections.spring.launch.MissingService;
 
 /**
  * Prints, through {@link MissingService}, the failure for application contexts that failed as Spring reports them: a
@@ -19,7 +20,7 @@ public final class MissingServiceCheck {
         Exception unrelated = new RuntimeException("Error creating bean with name 'ordersService'",
             new IllegalArgumentException("No qualifying bean of type 'PaymentGateway'"));
         for (Exception error : new Exception[] {refused, driver, dialect, unrelated}) {
-            System.out.println(MissingService.limitation("com.example.App", error));
+            System.out.println(MissingService.limitation("spring-di", "com.example.App", error));
         }
     }
 }

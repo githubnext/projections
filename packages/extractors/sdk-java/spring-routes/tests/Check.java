@@ -67,13 +67,15 @@ public final class Check {
             GET /ping -> shop.App.ping() at App.java:ping
             GET /reports -> shop.ReportsController.reports() at ReportsController.java:reports
             GET /reports/daily -> shop.HomeController.daily() at HomeController.java:daily
+            GET /tenant custom=shop.TenantRoutes$Tenant zone -> shop.TenantRoutes$Guest.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Condition&shop.TenantRoutes$Tenant shop.TenantRoutes$Condition&tenant@123 -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Condition&shop.TenantRoutes$Tenant shop.TenantRoutes$Condition&tenant@456 -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Condition -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Condition -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Styled [TenantRoutes.Styled] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Tenant shop.TenantRoutes$$Lambda -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             GET /tenant custom=shop.TenantRoutes$Tenant tenant alice@abc.example -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
-            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant@123] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
-            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant@456] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             DELETE /users/{key} -> shop.UsersController.delete(java.lang.Long) at UsersController.java:delete
             GET /users/{key} -> shop.UsersController.get(java.lang.Object) from shop.CrudController at CrudController.java:get
             """;
@@ -255,6 +257,17 @@ public final class Check {
         expect("an application that never closes", located("mains.Mains$Endless: " + PAGE),
                 probe("web", "mains", "com.example.mains.Mains$Endless").mains());
 
+        String written = java("web", 0, "projections.spring.routes.Extractor", "--main-class",
+                "com.example.mains.Mains$Bootstrapped", "--classes", module(work, "web", version).resolve("classes")
+                        .toString()).output.toString();
+        expect("the helper writes the application's route, whose class its project compiled", true,
+                written.matches(".*\"path\":\"/page\"[^{}]*\"inProject\":true.*"));
+        expect("the helper writes Spring Boot's route, whose class it didn't", true,
+                written.matches(".*\"path\":\"/error\"[^{}]*\"inProject\":false.*"));
+        expect("an application that needs a service: what to set", true, java("web", 1,
+                "projections.spring.routes.Extractor", "--main-class", "com.example.mains.Mains$Offline")
+                .log.contains("spring-routes starts the application without its services"));
+
         expect("a WebFlux application", List.of(NO_HANDLER_MAPPING),
                 probe("webflux", "routes", "com.example.reactive.App").output);
         expect("an application without the web", List.of(NO_HANDLER_MAPPING),
@@ -328,20 +341,25 @@ public final class Check {
         }
     }
 
-    /** Runs {@code Probe} with {@code arguments} on a {@code kind} of application, in a JVM that must end by itself. */
+    /** Runs {@code Probe} with {@code arguments} on a {@code kind} of application. */
     private Run probe(String kind, String... arguments) throws Exception {
+        return java(kind, 0, "Probe", arguments);
+    }
+
+    /** Runs {@code main} on a {@code kind} of application, in a JVM that must end by itself, with {@code status}. */
+    private Run java(String kind, int status, String main, String... arguments) throws Exception {
         Path directory = Files.createTempDirectory(module(work, kind, version), arguments[0]);
         Path output = directory.resolve("output");
         Path log = directory.resolve("log");
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         List<String> command = new ArrayList<>(List.of(java, "-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC",
                 "--add-exports", "java.base/sun.nio.ch=ALL-UNNAMED", "-Djava.nio.channels.spi.SelectorProvider=Ports",
-                "-cp", module(work, kind, version).resolve("classes") + File.pathSeparator + classpath(kind), "Probe"));
+                "-cp", module(work, kind, version).resolve("classes") + File.pathSeparator + classpath(kind), main));
         command.addAll(List.of(arguments));
         Process process = new ProcessBuilder(command)
                 .redirectOutput(output.toFile()).redirectError(log.toFile()).start();
         if (!process.waitFor(2, TimeUnit.MINUTES)) process.destroyForcibly().waitFor();
-        expect(String.join(" ", arguments) + " ends by itself, with 0", 0, process.exitValue());
+        expect(String.join(" ", arguments) + " ends by itself, with " + status, status, process.exitValue());
         return new Run(Files.readString(output).replace("com.example.", "").lines().toList(), Files.readString(log));
     }
 

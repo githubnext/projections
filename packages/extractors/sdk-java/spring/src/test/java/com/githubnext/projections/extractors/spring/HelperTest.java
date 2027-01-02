@@ -75,12 +75,12 @@ public final class HelperTest {
     }
 
     /**
-     * The helper's MissingService, compiled and run with this JDK: a context that fails because a service it connects to
+     * The launch's MissingService, compiled and run with this JDK: a context that fails because a service it connects to
      * isn't running fails with what it needs; any other failure is Spring's own.
      */
     @Test
     void aContextThatNeedsAMissingServiceFailsWithTheLimitation() throws Exception {
-        List<String> lines = checked("MissingServiceCheck", List.of(), "MissingService");
+        List<String> lines = checked("MissingServiceCheck", List.of(), "launch/MissingService");
         assertEqual(4, lines.size());
         assertTrue(lines.get(0).startsWith("com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). spring-di starts the application without its services"), lines.get(0));
         assertTrue(lines.get(0).endsWith("or set inputs.properties to reach a running service."), lines.get(0));
@@ -175,14 +175,15 @@ public final class HelperTest {
     }
 
     /**
-     * What the check {@code check} prints, compiled for Java 17 with the helper's {@code sources} and run with them and
-     * {@code classpath}.
+     * What the check {@code check} prints, compiled for Java 17 with the helper's {@code sources}, or the launch's
+     * ({@code launch/}), and run with them and {@code classpath}.
      */
     private static List<String> checked(String check, List<Path> classpath, String... sources) throws Exception {
         Path output = LiveRuns.directory("spring-check-" + check);
         List<String> arguments = new ArrayList<>(List.of("--release", "17", "-d", output.toString()));
         for (String source : sources) {
-            arguments.add(helper().resolve("projections/spring/" + source + ".java").toString());
+            Path directory = source.startsWith("launch/") ? launch() : helper();
+            arguments.add(directory.resolve("projections/spring/" + source + ".java").toString());
         }
         arguments.add(Fixtures.directory().resolve("helper-checks/" + check + ".java").toString());
         assertEqual(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, arguments.toArray(String[]::new)));

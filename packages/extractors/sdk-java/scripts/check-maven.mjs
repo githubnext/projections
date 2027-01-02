@@ -1,9 +1,9 @@
 // Proves the Java extractor SDK's Maven repository (release-asset.mjs) as a team would use it: every artifact's jar,
 // sources jar, javadoc jar and POM are where Maven looks for them, each with checksums that match, and each jar holds
-// its artifact's resources (spring-di's helper sources); each POM carries the SDK's version, and the testing harness and
-// spring-di's library depend on the SDK at it; and an extractor and an
-// extension test compiled against the jars alone, for Java 17, run: the extractor writes its extraction for a request,
-// the harness accepts an extension that keeps its built-in's items, and spring-di's library composes its stages.
+// its artifact's resources (the Spring libraries' helper sources); each POM carries the SDK's version, and the testing
+// harness and the Spring libraries depend on the SDK at it; and an extractor and an extension test compiled against the
+// jars alone, for Java 17, run: the extractor writes its extraction for a request, the harness accepts an extension that
+// keeps its built-in's items, and the Spring libraries compose their stages.
 //
 //   node packages/extractors/sdk-java/scripts/check-maven.mjs [--zip FILE]
 //
@@ -28,6 +28,9 @@ import com.githubnext.projections.extractor.schema.Entity;
 import com.githubnext.projections.extractor.schema.Extraction;
 import com.githubnext.projections.extractor.testing.Preservation;
 import com.githubnext.projections.extractors.spring.SpringDi;
+import com.githubnext.projections.extractors.springroutes.SpringRoutes;
+import com.githubnext.projections.extractors.springroutes.SpringRoutesOptions;
+import java.util.List;
 
 public final class Proof {
     static Extraction extract(Request request, boolean extended) {
@@ -44,6 +47,10 @@ public final class Proof {
     public static void main(String[] args) {
         if (!SpringDi.defaults().names().contains(SpringDi.STAGE_METADATA)) {
             throw new IllegalStateException("spring-di's library composes " + SpringDi.defaults());
+        }
+        List<String> routes = SpringRoutes.defaults(SpringRoutesOptions.defaults()).names();
+        if (!routes.contains(SpringRoutes.STAGE_METADATA)) {
+            throw new IllegalStateException("spring-routes' library composes " + routes);
         }
         Extractor.run(request -> {
             Preservation.compose(() -> extract(request, false), () -> extract(request, true));

@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.ConnectException;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
@@ -252,6 +253,19 @@ class Mains {
         @Bean
         Object prices() {
             throw new IllegalStateException("The price list is missing:\n    prices.csv");
+        }
+    }
+
+    /** Gets its prices from a server that isn't running. */
+    @EnableAutoConfiguration
+    static class Offline {
+        public static void main(String[] args) {
+            SpringApplication.run(Offline.class, args);
+        }
+
+        @Bean
+        Object prices() throws ConnectException {
+            throw new ConnectException("Connection refused");
         }
     }
 

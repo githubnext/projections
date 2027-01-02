@@ -23,13 +23,18 @@ class TenantRoutes {
         Runnable lambda = () -> {}; // Its text has an address and a hash code, which are new in every run.
         // The first two read the same, but are two routes.
         for (RequestCondition<?> condition : List.of(new Condition(), new Condition(), new Styled(),
-                new CompositeRequestCondition(new Condition(), new Tenant("tenant@123")),
-                new CompositeRequestCondition(new Condition(), new Tenant("tenant@456")),
+                new CompositeRequestCondition(null,
+                        new CompositeRequestCondition(new Condition(), new Tenant("tenant@123"))),
+                new CompositeRequestCondition(new Tenant("tenant@456"), new Condition()),
+                new CompositeRequestCondition(), // Asks for nothing.
                 new Tenant("tenant alice@abc.example"), new Tenant(lambda))) {
             RequestMappingInfo info = RequestMappingInfo.paths("/tenant").methods(RequestMethod.GET)
                     .customCondition(condition).build();
             mapping.registerMapping(info, new Handler(), Inherited.class.getDeclaredMethod("tenant"));
         }
+        // First for its handler, though what its condition says is after the others.
+        mapping.registerMapping(RequestMappingInfo.paths("/tenant").methods(RequestMethod.GET)
+                .customCondition(new Tenant("zone")).build(), new Guest(), Inherited.class.getDeclaredMethod("tenant"));
         Object proxy = new ProxyFactory(new Declared.ClockController()).getProxy();
         mapping.registerMapping(RequestMappingInfo.paths("/clock/proxy").build(), proxy,
                 Declared.ClockApi.class.getMethod("clock"));
@@ -42,6 +47,9 @@ class TenantRoutes {
     }
 
     static class Handler extends Inherited {
+    }
+
+    static class Guest extends Inherited {
     }
 
     /** Doesn't say what it asks for. */

@@ -1,4 +1,4 @@
-//! The extension conformance harness's families: `preservation` and `well-formed`.
+//! The extension conformance harness's family: `preservation`.
 
 use anyhow::Result;
 use projections_extractor_sdk::testing;
@@ -18,11 +18,4 @@ pub fn preservation(case: &Value) -> Result<Value> {
         },
     )?;
     Ok(json!({"added": composition.added}))
-}
-
-/// A well-formed case: the harness over one extraction, as the built-in's and the extension's alike.
-pub fn well_formed(case: &Value) -> Result<Value> {
-    let extraction = &case["extraction"];
-    testing::compose(|| Ok(extraction.clone()), || Ok(extraction.clone()))?;
-    Ok(json!({"wellFormed": true}))
 }

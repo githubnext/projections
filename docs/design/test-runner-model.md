@@ -55,13 +55,20 @@ That promise is the part we're dropping, for three reasons:
 
 What stays exactly as it is:
 
-- **The renderer sandbox.** A renderer runs in a sandboxed frame with a content
-  security policy and no network, whoever wrote it
-  ([renderer trust](renderer-trust.md)). The browser's boundary is one we can
-  rely on.
+- **The renderer sandbox.** A renderer runs in a sandboxed frame whose content
+  security policy grants no origin, whoever wrote it
+  ([renderer trust](renderer-trust.md)). It keeps the limits
+  [security](../guides/security.md) records: WebRTC reaches the network in both
+  browsers, and a `preconnect` hint opens a connection in WebKit, so a renderer
+  can still leak the data it was handed.
 - **The network gate.** Trust was never network permission
   ([0214](../../.decisions/0214-network-never-a-surprise.md)): every network
-  access is still named, announced and switched off by `--offline`.
+  access Projections' own code starts is still named, announced and switched off
+  by `--offline`. The code a projection runs isn't behind that gate: `--offline`
+  asks its tools to stay offline, which a tool that ignores it doesn't, as a
+  test that reaches the network would. A
+  [container](../runner/environments.md#optional-container-isolation) is what
+  takes its network away.
 - **A comparison's definition.** A comparison still uses the base revision's
   definition, so a pull request can't rewrite how its own diff is explained.
 - **Hosted views never extract**

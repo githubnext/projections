@@ -1,16 +1,18 @@
 # Epochs: when two extractions can't be compared
 
-Status: proposed. Nothing here is implemented. Its two decision records are
-drafted (below) and wait for approval.
+Status: proposed. Nothing here is implemented. Its questions are settled
+([Settled questions](#settled-questions)), and its decision record is drafted
+(below) and waits for approval.
 
 A pull request's base is often extracted by an older extractor than its head
-([0003](../../../.decisions/0003-ci-job-projects-own-commit.md)). Usually that
-is fine: a later release adds facts, which vocabulary versions
-([0071](../../../.decisions/0071-fact-editions.md)) settle, or fixes a bug,
-which a comparison's attribution names. But sometimes an extractor changes how
-it reads code so broadly that an old extraction and a new one can't be
-meaningfully compared. Comparing them anyway produces a diff full of changes
-that aren't in the code, and misses changes that are.
+([0203](../../../.decisions/0203-ci-job-projects-own-commit.md)). Usually that
+is fine: a later release adds facts, which **fluency** settles (how much of a
+schema or vocabulary an extractor understands, a level that rises as facts are
+added; see [facts](../../contracts/facts.md#editions)), or fixes a bug, which a
+comparison's attribution names. But sometimes an extractor changes how it reads
+code so broadly that an old extraction and a new one can't be meaningfully
+compared. Comparing them anyway produces a diff full of changes that aren't in
+the code, and misses changes that are.
 
 This proposal lets an extractor say so. Each extraction records its extractor's
 **epoch**, a plain integer. When the two sides of a comparison come from
@@ -23,74 +25,74 @@ The word is packaging's: Debian and RPM put an epoch before a version to mark a
 reset across which versions don't compare normally. Here it marks a reset across
 which extractions don't compare at all.
 
-**A rename in 0071.** This proposal also renames 0071's _edition_ to
-**vocabulary version**: the field `editions` becomes `vocabulary`, the
-vocabulary version an extraction writes, and each fact's `since` names the
-vocabulary version that added it. Nothing else in 0071 changes, and 0071 isn't
-implemented yet. A record that supersedes 0071 for the name alone is drafted
-below. The rest of this page uses the new name;
-[fact editions](fact-editions.md) keeps the old one until that record lands.
+**Fluency is today's editions.** The
+[facts contract](../../contracts/facts.md#editions) and
+[fact editions](fact-editions.md) call a fluency level an _edition_. This
+proposal names it fluency: the extraction's `editions` becomes `fluency`, the
+fluency level it writes for each schema or vocabulary
+(`"fluency": {"api/v0": 4, "api-dotnet/v0": 3}`), and each fact's `since` names
+the fluency level that added it. Nothing else about editions changes, and none
+of it is implemented yet. A name needs no decision record
+([0200](../../../.decisions/0200-what-a-decision-record-is.md)), so the rename
+lands in those two pages when this proposal is accepted; until then they keep
+the old word.
 
 ## Settled decisions this touches
 
-- [0071](../../../.decisions/0071-fact-editions.md), _a fact missing on one side
-  is never ambiguous_, which calls vocabulary versions editions. Vocabulary
-  versions cover additive facts within an epoch. This proposal adds the coarser
-  layer above them, and changes nothing in 0071 but the name (see the second
-  draft record below): a fact addition never bumps an epoch, and vocabulary
-  versions are never compared across two epochs, because two epochs are never
-  compared. 0071 rejected "the producer's version with a minimum extractor
-  version per fact" because versions don't reach command extractors; the epoch
-  isn't a version lookup but a number every extractor writes into its own
-  output, the SDKs included, so it reaches them.
-- [0003](../../../.decisions/0003-ci-job-projects-own-commit.md), _a CI job
-  projects only the commit it checked out_. The Action never re-extracts the
-  base, so in CI an incommensurate pair stays incommensurate until the base
-  branch's own CI extracts with the new epoch. The Action shows that state; it
-  never checks out or extracts the base to fix it.
-- [0001](../../../.decisions/0001-extraction-on-owners-compute.md), _extraction
+- [0206](../../../.decisions/0206-unknown-rather-than-a-guess.md), _unsure is
+  unknown, never a guess_. Fluency is its form for single facts: a fact missing
+  on one side is never ambiguous. It covers additive facts within an epoch, and
+  this proposal adds the coarser layer above it, for a whole comparison: when
+  two readings can't be compared, the comparison says so rather than give a
+  confident wrong diff ([0205](../../../.decisions/0205-correctness-first.md)).
+  A fact addition never bumps an epoch, and fluency levels are never compared
+  across two epochs, because two epochs are never compared.
+  [Fact editions](fact-editions.md) rejected "the producer's version with a
+  minimum extractor version per fact" because versions don't reach command
+  extractors; the epoch isn't a version lookup but a number every extractor
+  writes into its own output, the SDKs included, so it reaches them.
+- [0203](../../../.decisions/0203-ci-job-projects-own-commit.md), _a CI job
+  projects only its own commit_. The Action never re-extracts the base, so in CI
+  an incommensurate pair stays incommensurate until the base branch's own CI
+  extracts with the new epoch. The Action shows that state; it never checks out
+  or extracts the base to fix it.
+- [0201](../../../.decisions/0201-extraction-on-owners-compute.md), _extraction
   runs only on the owner's compute_. The Inspector and hosted views can't
   re-extract, so they show the state too.
-- [0004](../../../.decisions/0004-one-engine.md), _one Engine_. The rule lives
+- [0207](../../../.decisions/0207-one-engine.md), _one Engine_. The rule lives
   in the Engine's existing pairing (`packages/engine/src/pairing.rs`), which
   already refuses to compare extractions of different definitions, and reaches
   JavaScript hosts through `engine.pair`. The producer layer extends the
   Engine's existing attribution (`packages/engine/src/attribution.rs`). Nothing
   here adds a parallel mechanism.
-- [0012](../../../.decisions/0012-additive-schemas.md) and
-  [0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md).
-  Every schema change is an optional field. The extraction envelope, the
-  extraction document and the comparison document are closed objects, so readers
-  ship a release before any writer. An epoch is not a schema version: it changes
-  what an extractor reads, never what a schema's fields mean.
-- [0018](../../../.decisions/0018-integrations-as-extractors.md) and
-  [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md).
-  Extractors are versioned separately, in their own ecosystems, and some aren't
-  ours. 0048 says a comparison across a bundled extractor's minor and patch
-  updates "shows a diff attributed to the version change"; that stays true. An
-  epoch bump is the case where attribution isn't enough, and it is a breaking
-  change, recorded in the changelog like any other. If 0048's pins
-  (`kubernetes@2`) land, a pinned previous version writes its own epoch.
-- [0009](../../../.decisions/0009-public-sdks-for-first-party.md),
-  [0021](../../../.decisions/0021-built-ins-from-public-parts.md) and
-  [0019](../../../.decisions/0019-extractors-are-stage-pipelines.md). Built-ins
-  declare their epoch the way any SDK extractor does, through the SDK's public
-  surface, and a team's pipeline that composes a built-in's stages inherits it.
-- [0070](../../../.decisions/0070-extractor-result-file.md), _an extractor
-  publishes one document_. The epoch and the producer travel in that document;
-  the runner doesn't rewrite it.
-- [0043](../../../.decisions/0043-public-api-fidelity.md), _a public API change
-  is never silently invisible_. An incommensurate pair isn't silent: it says
-  that nothing was compared and why, rather than a confident wrong diff
-  ([0017](../../../.decisions/0017-correctness-over-zero-setup.md)).
-- [0066](../../../.decisions/0066-pull-request-comment-order.md), _the pull
-  request comment shows the best comparison by one order_. An incommensurate
-  projection is a new status, like `redefined`, and adds no key to the order:
-  both artifacts were read, so the comparison is complete.
-- [0099](../../../.decisions/0099-catalogs-are-typed-data.md), _worded at the
-  edge from typed catalogs_. The comparison document holds typed data; hosts,
-  the kit and the Action word it from catalogs. The CLI's own output stays
-  English.
+- [0212](../../../.decisions/0212-schemas-evolve-additively.md), _schemas evolve
+  additively_. Every schema change is an optional field. The extraction
+  envelope, the extraction document and the comparison document are closed
+  objects, so readers ship a release before any writer. An epoch is not a schema
+  version: it changes what an extractor reads, never what a schema's fields
+  mean.
+- [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)
+  and [0213](../../../.decisions/0213-deprecation-before-1-0.md). Extractors are
+  versioned separately, in their own ecosystems, and some aren't ours. A
+  comparison across two releases of a bundled extractor shows a diff with a
+  notice attributing it to the version change; that stays true. An epoch bump is
+  the case where attribution isn't enough, and it is a breaking change, recorded
+  in the changelog like any other.
+- [0209](../../../.decisions/0209-built-ins-from-public-parts.md), _built-ins
+  are made of public parts_. Built-ins declare their epoch the way any SDK
+  extractor does, through the SDK's public surface, and a team's pipeline that
+  composes a built-in's stages inherits it.
+- [0222](../../../.decisions/0222-words-chosen-at-the-edge.md), _words are
+  chosen at the edge_. The comparison document holds typed data; hosts, the kit
+  and the Action word it from catalogs.
+
+Two contracts hold too. An extractor publishes one document
+([extractor result](../../contracts/extractor-result.md)): the epoch and the
+producer travel in it, and the runner doesn't rewrite it. And the pull request
+comment shows the best of a projection's comparisons in one order
+([pull request comments](../../setup/pull-request-comments.md)): an
+incommensurate projection is a new status, like `redefined`, and adds no key to
+that order, since both artifacts were read and the comparison is complete.
 
 ## The case that motivates it
 
@@ -139,23 +141,23 @@ epoch.
 - **Renderers** receive the extractions, the comparison, its review and the
   presentation environment (`packages/renderers/sdk/src/protocol/messages.ts`),
   but no provenance.
-- **Vocabulary versions** (0071) are decided but not implemented.
+- **Fluency** (the facts contract's editions) is decided but not implemented.
 
 ## Proposal
 
 Each extraction records three things about what read it. Only the first two are
 a contract.
 
-| Layer               | What it is                                       | Compared                            | When the sides differ                                 |
-| ------------------- | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------- |
-| Epoch               | A plain integer per extractor                    | For equality only                   | Not compared: incommensurate, with the side to redo   |
-| Vocabulary versions | 0071's `vocabulary` and `unrecorded`, per schema | Fact by fact, within an epoch       | Unknown facts are `unrecorded` or recovered           |
-| Producer            | The extractor's name and version                 | Never as a contract; only to report | Compared as usual, with a notice naming both versions |
+| Layer    | What it is                                           | Compared                            | When the sides differ                                 |
+| -------- | ---------------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
+| Epoch    | A plain integer per extractor                        | For equality only                   | Not compared: incommensurate, with the side to redo   |
+| Fluency  | `fluency` and `unrecorded`, per schema or vocabulary | Fact by fact, within an epoch       | Unknown facts are `unrecorded` or recovered           |
+| Producer | The extractor's name and version                     | Never as a contract; only to report | Compared as usual, with a notice naming both versions |
 
 This isn't semver for extractors. Bumping an epoch is a deliberate, recorded
 statement that extractions from either side of it can't be compared. Everything
-below it is either an addition, which vocabulary versions handle, or a fix,
-which the producer layer names so a reader knows a fix may explain a difference.
+below it is either an addition, which fluency handles, or a fix, which the
+producer layer names so a reader knows a fix may explain a difference.
 
 ### 1. The epoch
 
@@ -203,11 +205,11 @@ of its digest: the same code read in two epochs gives two different extractions.
 **When to bump.** An extractor bumps its epoch when, for a broad class of
 inputs, comparing an old extraction with a new one would show changes that
 aren't in the code or miss changes that are, so that a diff across the bump
-misleads more than it informs. A new fact never bumps it (0071). A bug fix that
-changes output for a narrow class of inputs doesn't either; the producer layer
-names it. A bump is a breaking change: the pull request has a changelog fragment
-that says what changed in how it reads code and that comparisons across it need
-both sides extracted with the new extractor.
+misleads more than it informs. A new fact never bumps it; fluency covers it. A
+bug fix that changes output for a narrow class of inputs doesn't either; the
+producer layer names it. A bump is a breaking change: the pull request has a
+changelog fragment that says what changed in how it reads code and that
+comparisons across it need both sides extracted with the new extractor.
 
 ### 2. One rule, in pairing
 
@@ -226,8 +228,8 @@ epochs is the older reading, and that order is used for one thing only, to pick
 the side to extract again. Epochs are compared only for equality: 1 against 2
 and 3 against 2 are equally incommensurate, and nothing is ordered beyond naming
 which side to extract again. An absent epoch against a present one is 1 against
-that value, so an old extraction is never placed by its release, as 0071's
-alternative E also rejected for vocabulary versions.
+that value, so an old extraction is never placed by its release, as alternative
+E of [fact editions](fact-editions.md) also rejected for fluency levels.
 
 Because the epoch is in the extraction itself, not only in the document's
 provenance, the same check guards the entry points that compare raw extractions
@@ -273,7 +275,8 @@ one or the other, never both: with `incommensurate`, it has no `comparison` or
 ```
 
 - `part` is `epoch`, the one reason this proposal adds. The shape leaves room
-  for others (see the open questions).
+  for others; a definition mismatch is handled separately (see the settled
+  questions).
 - `extractor` is `provenance.extractor.id`, the same on both sides.
 - `before` and `after` are the two epochs.
 - `reextract` names the side to extract again with the other side's extractor:
@@ -382,7 +385,7 @@ Hosts that can't extract show the result:
     both sides are read with the same epoch: run the base commit's Projections
     run again, and this pull request's too if the current release is newer than
     both" (with the sides swapped when `reextract` is `after`). Each run
-    projects only its own commit, as 0003 requires.
+    projects only its own commit, as 0203 requires.
   - **A command extractor whose installation the Action can't see.** The remedy
     is conditional: "If this extractor is installed at a floating version in CI,
     running both commits' Projections runs again may make them comparable; if
@@ -449,7 +452,7 @@ entry per part, so its `maxItems` grows from 3 to 4.
 
 The host already leads the view with the attribution notice, so most renderers
 need nothing. A renderer that labels a side itself, such as the `api` renderer's
-"not recorded in the base" from 0071, can name who read it. The comparison
+"not recorded in the base" from fluency, can name who read it. The comparison
 `InitPayload` gets an optional `producers`:
 
 ```ts
@@ -512,9 +515,9 @@ which changes to discount.
 
 **C. A minimum producer version per extractor.** The rule would need each
 ecosystem's version ordering and would place every unversioned extraction by
-guesswork; 0071 rejected the same for facts.
+guesswork; [fact editions](fact-editions.md) rejected the same for facts.
 
-**D. Re-extract the base in CI.** It breaks 0003: the job didn't build or set up
+**D. Re-extract the base in CI.** It breaks 0203: the job didn't build or set up
 the base, so its extraction could be wrong or fail for unrelated reasons.
 
 **E. Fold the epoch into the identity version.** Identity versions already
@@ -529,8 +532,7 @@ then depend on the input, and two runs of one release could disagree. One
 integer per extractor costs one re-extraction and stays easy to reason about.
 
 **Chosen:** an epoch per extractor, compared for equality in pairing, with
-0071's vocabulary versions beneath it and the producer recorded for attribution
-only.
+fluency beneath it and the producer recorded for attribution only.
 
 ## Contract and schema shape
 
@@ -550,122 +552,62 @@ only.
 - The CLI: exit status 3 for "not compared", documented in the reference.
 - The renderer protocol: optional `producers` on the comparison payload; the
   kit's `producerDifference`.
+- The facts contract: `editions` is named `fluency`, an object from each schema
+  or vocabulary ID to its fluency level, and each fact's `since` names a fluency
+  level.
 - The SDKs: `epoch` and `producer` as extraction fields, with a conformance
   case; each extractor library that bumps exports its epoch.
 
-## Open questions
+## Settled questions
 
-1. **The `vocabulary` field's name.** The names _epoch_ and _vocabulary version_
-   are settled. But the extraction already has `vocabularies`, a list of
-   vocabulary IDs (`dependency-injection/v0`), and the renderer and artifact
-   schemas use `vocabulary` for one such ID. 0071's `editions` is an object from
-   each schema or vocabulary ID to its version,
-   `{"api/v0": 4, "api-dotnet/v0": 3}`, so it also versions domain schemas,
-   which aren't vocabularies. _Recommendation:_ keep the term, but name the
-   field `vocabularyVersions`, so it doesn't read as one more vocabulary ID
-   beside `vocabularies`. Until this is answered, the proposal and its draft
-   record say `vocabulary`; the answer applies to both, and to the contract
-   below, so only one name is ever specified.
-2. **Should a definition mismatch use the same document?** Today the Action
-   finds `redefined` projections by matching the CLI's error text. The
-   `incommensurate` shape could carry `part: "definition"` too.
-   _Recommendation:_ yes, but separately, after this lands; this proposal adds
-   only `epoch`.
-3. **The CLI's exit status.** A new status 3, or 0 with the document, or 1.
-   _Recommendation:_ 3, so scripts can't mistake "not compared" for "no changes"
-   or a crash, with the document still written.
-4. **Locally, should the CLI hold the extractor fixed on its own** when a pair
-   of command extractions is incommensurate, as `--hold-extractor` does when
-   asked? That route exists for Node packages, approximately. _Recommendation:_
-   not automatically: an `approximate` extraction should stay a choice the
-   person makes. Name `--hold-extractor` in the remedy where it applies, and
-   revisit if package extractors start bumping epochs.
-5. **Where `producer` lives.** In the extraction (it's the extractor's own
-   statement, and the runner doesn't rewrite output, 0070), which puts it in the
-   digest, or lifted by the runner into `provenance.extractor`, which keeps the
-   digest to what was read. _Recommendation:_ the extraction. A different
-   producer making a different digest is honest, and the cache is already keyed
-   by producer.
-6. **Guarding the bump.** A repository check could fail when a built-in's epoch
-   changes without a changelog fragment. _Recommendation:_ yes, as part of
-   `tools changelog`, since a silent bump turns every comparison across it into
-   "not compared" for users who weren't told why.
+1. **The name for editions.** Fluency. The field is `fluency`
+   (`{"api/v0": 4, "api-dotnet/v0": 3}`), and each fact's `since` names the
+   fluency level that added it. It versions domain schemas as well as
+   vocabularies, and it doesn't read as one more vocabulary ID beside the
+   extraction's `vocabularies`.
+2. **The CLI's exit status.** 3, "not compared", with the document still
+   written, so scripts can't mistake it for "no changes" or a crash.
+3. **Holding the extractor fixed locally.** Not automatically: an `approximate`
+   extraction stays a choice the person makes. The remedy names
+   `--hold-extractor` where it applies.
+4. **Where `producer` lives.** In the extraction: it's the extractor's own
+   statement, and the runner doesn't rewrite output. A different producer making
+   a different digest is honest, and the cache is already keyed by producer.
+5. **Guarding the bump.** `tools changelog` fails when a built-in's epoch
+   changes without a changelog fragment, since a silent bump turns every
+   comparison across it into "not compared" for users who weren't told why. The
+   guard moves with the built-ins when they leave this repository.
 
-## Draft decision records
+Whether a definition mismatch should use the same document is left out: the
+Action's matching of the CLI's error text to find `redefined` projections is
+being removed separately, with all such matching in the repository.
 
-Not yet in `.decisions/`; they land once approved.
+## Draft decision record
 
-### Epochs
+Not yet in `.decisions/`; it lands once approved. Fluency needs no record of its
+own: it's a name, and a name lives in the docs beside what it names.
 
 > **Two epochs of an extractor are never compared**
 >
-> **Decision.** Each extraction records its extractor's epoch (`epoch`), a
-> positive integer the extractor declares, absent meaning 1. The Engine compares
-> epochs only for equality: when a comparison's two sides come from different
-> epochs of the same extractor, it doesn't compare them but reports them
-> incommensurate, naming both epochs and the side to extract again with the
-> other's extractor. A host that can extract both sides with one extractor does
-> so; one that can't, such as CI comparing stored artifacts or a browser host,
-> shows that result instead of a diff. Within an epoch, additive facts are
-> vocabulary versions ([0071](../../../.decisions/0071-fact-editions.md)). The
-> producer's name and version are recorded and named when the sides differ,
-> never compared as a contract.
+> **Decision.** Each extraction records its extractor's epoch, an integer the
+> extractor raises when it starts reading code too differently for its old and
+> new output to be compared. Projections never compares two extractions from
+> different epochs: it reports them incommensurate and names the side to extract
+> again.
 >
-> **Why.** Some extractor changes read code so differently that a diff across
-> them shows changes that aren't in the code and misses changes that are:
-> declaration-first `typescript-public-api` (#1822) compared 9 of 188 unchanged
-> inputs as breaking against a v0.14.0 base and, in 33 paired changes checked
-> against callers, missed 7 real losses. An attribution notice can't say which
-> changes to discount, and CI can't re-extract the base
-> ([0003](../../../.decisions/0003-ci-job-projects-own-commit.md)).
+> **Why.** A diff across such a change shows changes that aren't in the code and
+> misses ones that are: declaration-first `typescript-public-api` (#1822)
+> compared 9 of 188 unchanged inputs as breaking and missed 7 real losses in 33
+> paired changes. A notice can't say which changes to discount
+> ([0206](../../../.decisions/0206-unknown-rather-than-a-guess.md)).
 >
 > **Implications.**
 >
-> - Bumping an epoch is deliberate and breaking, recorded in the changelog. A
->   new fact never bumps it, and neither does a narrow bug fix.
-> - An extractor's epoch only increases, so the lower of two epochs is the older
->   reading, the side to extract again. Nothing else orders epochs.
-> - Every extraction written before epochs is epoch 1; writers leave `epoch` out
->   at 1.
-> - The rule lives in the Engine's pairing, and producer differences in its
->   attribution: no parallel mechanism.
-> - Code a definition declares as sources is already covered by its digest; the
->   epoch covers extractor code outside the repository.
+> - Raising an epoch is a breaking change, recorded in the changelog. A new fact
+>   never raises it: fluency covers that.
+> - Epochs only increase, so the side with the lower one is extracted again.
 >
 > **Rejected alternatives.**
 >
-> - Package semver as the contract: a package version describes a library's API,
->   not how it reads code, and third-party and command extractors version
->   arbitrarily.
 > - Comparing with a notice: it shows a confident wrong diff.
-> - Re-extracting the base in CI: it breaks
->   [0003](../../../.decisions/0003-ci-job-projects-own-commit.md).
-> - Folding the epoch into the identity version: only built-ins have one, and an
->   ID change is bridgeable where an epoch change isn't.
-
-### Vocabulary versions, the name for 0071's editions
-
-> **0071's editions are called vocabulary versions**
->
-> **Decision.** What [0071](../../../.decisions/0071-fact-editions.md) calls an
-> edition is a vocabulary version. An extraction declares the vocabulary
-> versions it writes in `vocabulary`, which 0071 called `editions`, and each
-> fact's `since` names the vocabulary version that added it. An extraction
-> without `vocabulary` reads as vocabulary version 1. Everything else in 0071
-> stands as written.
->
-> **Why.** "Edition" doesn't say what is versioned; "vocabulary version" does,
-> and it reads plainly beside an extractor's epoch. 0071 isn't implemented, so
-> nothing written or shipped uses the old name.
->
-> **Implications.**
->
-> - Supersedes 0071's name for the concept and its field, and nothing else: its
->   rule, its shape (an object from each schema or vocabulary ID to a positive
->   integer) and its rejected alternatives stay.
-> - Where 0071 and its proposal say edition, read vocabulary version, and where
->   they say `editions`, read `vocabulary`.
->
-> **Rejected alternatives.**
->
-> - Keeping "edition": it doesn't resonate, and nothing yet depends on it.
+> - Package semver: a version describes a package's API, not how it reads code.

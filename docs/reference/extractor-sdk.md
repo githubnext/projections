@@ -3147,7 +3147,7 @@ stages' names, each documented with what holds once it's given, and names each f
 
 | Member | Signature | Description |
 |---|---|---|
-| `checked` | `pub fn checked(self, check: impl Fn(&<S as State>::At) -> bool + 'static) -> Self` | This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the state, and the stage fails when it doesn't. Give one where it's cheap and meaningful. |
+| `checked` | `pub fn checked(self, check: impl Fn(&<S as State>::At) -> bool + 'static) -> Self` | This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the state, and the stage fails when it doesn't. Give one where it's cheap and meaningful. Checked again, each check must hold. |
 | `new` | `pub fn new(extractor: &str, name: &str) -> Self` | `Guarantee::try_new`, for a guarantee a library names once: a name that isn't valid is a bug in it, so it panics, saying why. |
 | `try_new` | `pub fn try_new(extractor: &str, name: &str) -> Result<Self>` | The guarantee `name` of the extractor `extractor`, each lowercase words joined by hyphens and starting with a letter (`typescript-public-api`, `internal-stripped`), as a stage's namespace and name are, without a check. Fails, with the SDK contract's words, when one isn't. |
 | `value` | `pub fn value(&self) -> &str` | Its value: `<extractor>/guarantee/<name>`. |
@@ -3168,7 +3168,7 @@ finds two stages with one name among them.
 | `before` | `pub fn before(self, name: &str, add: impl IntoIterator<Item = Stage<S>>) -> Self` | These stages with `add` inserted before the one named `name`. Without one, the composition fails when it runs, naming the stages it has. |
 | `check` | `pub fn check(&self) -> Result<()>` | Fails, saying what's wrong, when the composition names a stage it doesn't have, has two stages with one name, drops a guarantee in a replacement or runs a stage before any stage gives a guarantee it needs: an extraction checks it before it reads anything, so no other failure comes first. |
 | `names` | `pub fn names(&self) -> Vec<&str>` | The stages' names, in the order they run. |
-| `replace` | `pub fn replace(self, name: &str, with: Stage<S>) -> Self` | These stages with the one named `name` replaced by `with`. Without one, or when `with` doesn't give each guarantee the stage it replaces gave, the composition fails when it runs. A guarantee `with` gives without a check keeps the replaced stage's. |
+| `replace` | `pub fn replace(self, name: &str, with: Stage<S>) -> Self` | These stages with the one named `name` replaced by `with`. Without one, or when `with` doesn't give each guarantee the stage it replaces gave, the composition fails when it runs. A guarantee `with` gives without a check keeps the replaced stage's checks of it, each of which must hold. |
 | `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Checks the composition (`Pipeline::check`), then runs each stage over `state`, in order. |
 | `without` | `pub fn without(self, name: &str) -> Self` | These stages without the one named `name`. Without one, the composition fails when it runs. Two stages with one name already fail it, whichever this removes. |
 

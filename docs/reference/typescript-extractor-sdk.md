@@ -865,7 +865,7 @@ One thing wrong with the inputs: where (`inputs.tasks[0]`) and what.
 ### `parseOptions`
 
 ```ts
-parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): StaticType<[], "Encode", {}, {}, Schema>
+parseOptions<Schema extends TSchema>(schema: Schema, inputs: unknown): Static<Schema>
 ```
 
 The definition's `inputs` (`request.inputs`) as `schema`'s typed value: each property's `default` filled in, then

@@ -279,6 +279,30 @@ async fn read_only_tools_answer_from_the_repository() {
     assert!(!checked.error, "{}", checked.text);
     assert!(checked.text.contains("All checks passed"), "{}", checked.text);
     assert_eq!(checked.structured["ok"], true);
+    // Validation alone runs nothing; the renderer checks are the test tool's.
+    let validated = call(&service, "check", json!({"projections": ["deps"], "scope": "static"})).await;
+    assert!(!validated.error, "{}", validated.text);
+    let steps = validated.structured["projections"][0]["steps"].as_array().unwrap();
+    assert!(
+        steps.iter().any(|step| step["id"] == "comparator" && step["status"] == "pass"),
+        "{steps:?}"
+    );
+    assert!(
+        !steps.iter().any(|step| step["id"] == "comparator-tests" || step["id"] == "extract"),
+        "{steps:?}"
+    );
+    let refused = call(&service, "check", json!({"scope": "static", "render": true})).await;
+    assert!(
+        refused.error && refused.text.starts_with("scope static runs no browser"),
+        "{}",
+        refused.text
+    );
+    // The test tool runs the kinds asked for: the comparator case whose snapshot isn't written yet fails it.
+    let tested = call(&service, "test", json!({"projections": ["deps"], "kinds": ["comparators"]})).await;
+    assert!(tested.error, "{}", tested.text);
+    assert_eq!(tested.structured["kinds"], json!(["comparators"]));
+    assert!(tested.text.contains("fail Comparator tests: 1 of 1 case failed"), "{}", tested.text);
+    assert!(tested.text.ends_with("Some tests failed.\n"), "{}", tested.text);
 
     // The snapshot isn't written yet, so the case fails, saying so.
     let tested = call(&service, "run_comparator_tests", json!({})).await;

@@ -99,7 +99,7 @@ pub(in crate::tools) async fn update_snapshots(service: &Service, host: Host, in
             structured["written"] = json!(files);
             Ok(Outcome::new(
                 format!(
-                    "Wrote {}: {}. Run run_comparator_tests to see them pass.\n",
+                    "Wrote {}: {}. Run test with kinds [\"comparators\"] to see them pass.\n",
                     plural(names.len(), "snapshot", "snapshots"),
                     names.join(", ")
                 ),

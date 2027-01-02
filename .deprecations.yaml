@@ -180,6 +180,18 @@ deprecations:
       - {path: packages/cli/src/check/mod.rs, contains: 'deprecations: check-runs-tests'}
       - {path: packages/cli/src/check/validate.rs, contains: 'deprecations: check-runs-tests'}
       - {path: packages/cli/src/check/text.rs, contains: 'deprecations: check-runs-tests'}
+      - {path: packages/cli/src/tools/checks.rs, contains: 'deprecations: check-runs-tests'}
+
+  - id: mcp-run-comparator-tests
+    kind: api
+    what: The agent tool `run_comparator_tests` (`projections mcp`, `serve --stdio` and VS Code's `projections_run_comparator_tests`).
+    replacement: 'The `test` tool with `kinds: ["comparators"]`.'
+    deprecated: 0.17.0
+    remove: 0.18.0
+    decision: '0225'
+    note: No tracking issue yet. The stdio backend's `/api/comparator-tests/run`, which VS Code's Testing view runs files and cases with, stays.
+    locations:
+      - {path: packages/cli/src/tools/catalog.rs, contains: 'deprecations: mcp-run-comparator-tests'}
 
   - id: check-all
     kind: flag

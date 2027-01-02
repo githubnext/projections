@@ -104,13 +104,34 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "check",
             title: "Check projections",
-            description: "Verify projections end to end, as `projections check` does: the definition is valid, the working tree extracts, HEAD compares with the working tree, comparator tests pass, and with render, a custom renderer's bundle is current and passes the renderer checks in a headless browser. Reports each check as pass, fail, warn or skip, with why. Run it after every change to a projection, before saying it works. Omitted projections default to the one the current view shows (current_view).",
+            description: "Check projections, as `projections check` does: with scope static, validate them and run nothing; with scope all, also run the steps that move to the test tool. Scope static runs no test case, extractor, build or browser: the definition is valid, rules and comparator files load, and a custom renderer's bundle is there and current. Scope all (the default until a later release) runs those steps too, each saying so: the working tree extracts, HEAD compares with it, comparator and rule tests pass, and with render, the renderer checks in a headless browser. Reports each check as pass, fail, warn or skip, with why. After every change to a projection, call check with scope static and then test, before saying it works. Omitted projections default to the one the current view shows (current_view).",
             input_schema: object(
                 json!({
                     "projections": projection_ids("The projections to check; default the current view's (current_view), else every one the working tree defines"),
-                    "render": {"type": "boolean", "description": "Also run the renderer checks in a headless browser (slower; default false)"},
+                    "scope": {"type": "string", "enum": ["all", "static"], "description": "static: validation only, running nothing; all (the default until a later release): every step, as a bare projections check runs them"},
+                    "render": {"type": "boolean", "description": "With scope all, also run the renderer checks in a headless browser (slower; default false)"},
                     "scenarios": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 20, "description": "With render, run the renderer checks on these scenarios only, for one projection: working-tree, head (HEAD → working tree) or its renderer package's scenarios.json IDs. Naming only scenarios.json ones skips extracting and comparing, for a fast loop on a renderer change"},
                     "checks": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 40, "description": "With render, run only these renderer checks, by ID (opens-fitted, neutral-endpoints, …); a failed scenario's report names the command that reruns just its failed checks"},
+                }),
+                &[],
+            ),
+            read_only: true,
+            destructive: false,
+            trust: Trust::Extract,
+            view: false,
+        },
+        Tool {
+            name: "test",
+            title: "Test projections",
+            description: "Run projections' tests, as `projections test` does, by kind: comparators (each comparator.test.yaml's cases, sandboxed), rules (each rules.test.yaml's cases, and that every rule fires and has a conforming witness), extractors (the working tree extracts, reruns and its scope and own files give the same extraction, the structural rules over it, and HEAD compares with it) and renderers (a custom renderer's build, then the renderer checks in a headless browser on the working tree, HEAD → working tree and its package's scenarios.json). Omit kinds for all of them. Reports each step as pass, fail, warn or skip, with why. Run it after check with scope static, before saying a projection works; kinds [\"comparators\", \"rules\"] is the fast loop. Never writes: update_snapshots rewrites comparator snapshots. Omitted projections default to the one the current view shows (current_view).",
+            input_schema: object(
+                json!({
+                    "projections": projection_ids("The projections to test; default the current view's (current_view), else every one the working tree defines"),
+                    "kinds": {"type": "array", "items": {"type": "string", "enum": ["comparators", "rules", "extractors", "renderers"]}, "maxItems": 4, "uniqueItems": true, "description": "The kinds of test to run; default every one"},
+                    "browser": {"type": "boolean", "description": "Run the renderer checks in a headless browser (default true); false only builds a custom renderer"},
+                    "coverage": {"type": "boolean", "description": "Also report comparator tests' rule coverage"},
+                    "scenarios": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 200}, "maxItems": 20, "description": "Run the renderer checks on these scenarios only, for one projection: working-tree, head (HEAD → working tree) or its renderer package's scenarios.json IDs"},
+                    "checks": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 100}, "maxItems": 40, "description": "Run only these renderer checks, by ID (opens-fitted, neutral-endpoints, …)"},
                 }),
                 &[],
             ),
@@ -139,7 +160,7 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "run_comparator_tests",
             title: "Run comparator tests",
-            description: "Run custom comparator tests (the comparator.test.yaml beside a comparator file comparator.yaml, or X.comparator.test.yaml beside X.comparator.yaml), sandboxed, and report each case as pass, fail or skip, with each failure's expectation, message and diff. Defaults to every test file; path selects one, cases some of its cases, projection one projection's run. coverage also reports rule coverage: which of the comparator file's functions, expressions and branches the cases run, and the line of each that none does. Never writes: update_snapshots rewrites snapshots.",
+            description: "Deprecated: call test with kinds [\"comparators\"] (deprecations: mcp-run-comparator-tests); this tool stays for a release for one file or some of its cases. Run custom comparator tests (the comparator.test.yaml beside a comparator file comparator.yaml, or X.comparator.test.yaml beside X.comparator.yaml), sandboxed, and report each case as pass, fail or skip, with each failure's expectation, message and diff. Defaults to every test file; path selects one, cases some of its cases, projection one projection's run. coverage also reports rule coverage: which of the comparator file's functions, expressions and branches the cases run, and the line of each that none does. Never writes: update_snapshots rewrites snapshots.",
             input_schema: object(
                 json!({
                     "path": {"type": "string", "minLength": 1, "maxLength": 1024, "description": "One test file, repository-relative (for example .github/projections/map/comparator.test.yaml)"},

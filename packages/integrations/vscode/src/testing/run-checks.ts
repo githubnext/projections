@@ -1,31 +1,10 @@
 import * as vscode from 'vscode'
 import type {RulesProblem} from '@githubnext/projections-schemas'
-import {checkItem, checkOutcomes, checkStatus, defaultChecks, type CheckStepSummary} from '../test-items.js'
+import {checkItem, checkOutcomes, defaultChecks, type CheckStepSummary} from '../test-items.js'
+import {checkSteps} from './check-steps.js'
 import {stepProblems} from '../rules-problems-model.js'
 import type {ProblemsSink} from '../testing.js'
 import type {Checks, TestState, Watched} from './state.js'
-
-/** A step as the check tool reports it, with a structural rules step's problems. */
-type ReportedStep = CheckStepSummary & {problems?: unknown}
-
-/** `projections check` for one projection, through the tools layer: its steps. */
-async function checkSteps(watched: Watched, projection: string, signal: AbortSignal): Promise<ReportedStep[]> {
-  const runner = await watched.lease.current()
-  const result = await runner.callTool('check', {projections: [projection]}, signal)
-  const report = result.structuredContent as {projections?: {steps?: Partial<ReportedStep>[]}[]} | undefined
-  const listed = report?.projections?.[0]?.steps
-  if (!listed) throw new Error(result.content.map(part => part.text ?? '').join('\n') || 'The check reported nothing')
-  return listed.map(step => {
-    const said = Boolean(step.message)
-    return {
-      id: step.id ?? '',
-      title: step.title ?? step.id ?? '',
-      status: checkStatus(step.status),
-      ...(said ? {message: String(step.message)} : {}),
-      ...(step.problems !== undefined ? {problems: step.problems} : {}),
-    }
-  })
-}
 
 /** The check items that report: the included ones, and every check of a projection that runs whole. */
 function reportingItems(state: TestState, run: vscode.TestRun, entry: Checks): vscode.TestItem[] {
@@ -41,7 +20,7 @@ function reportingItems(state: TestState, run: vscode.TestRun, entry: Checks): v
   return items
 }
 
-/** `projections check` for one projection, through the tools layer: each included check's outcome. */
+/** `projections check --static` and `projections test` for one projection, through the tools layer: each included check's outcome. */
 export async function runChecks(
   state: TestState,
   run: vscode.TestRun,

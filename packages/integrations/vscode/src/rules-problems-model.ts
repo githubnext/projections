@@ -19,8 +19,11 @@ export const problemSeverities = {
   note: 'information',
 } as const satisfies Record<RulesProblem['level'], ProblemSeverity>
 
-/** The steps of `projections check` whose problems are the structural rules': enforcing them and their tests. */
-export const rulesSteps = new Set(['rules', 'rule-tests'])
+/**
+ * The steps whose problems are the structural rules': enforcing them, their tests, and `projections check --static`'s
+ * check that the rules file loads.
+ */
+export const rulesSteps = new Set(['rules', 'rule-tests', 'rules-file'])
 
 /** A problem as a diagnostic: its file, 0-based line and column, severity, message and code (its rule). */
 export interface ProblemDiagnostic {

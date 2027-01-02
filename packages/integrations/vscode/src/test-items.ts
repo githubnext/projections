@@ -26,6 +26,8 @@ const checkNames: Record<string, string> = {
   renderer: 'Renderer checks',
   'rule-tests': 'Rule tests',
   rules: 'Rules',
+  'rules-file': 'Rules file valid',
+  comparator: 'Comparator file valid',
 }
 
 /** The item standing for a rule tests file's check that every rule fires and has a conforming witness. */

@@ -6,7 +6,7 @@ annotations per change; steps orders and groups changes; metadata adds verdicts
 and counts (such as metadata.compatibility). In the definition: "comparator":
 ".github/projections/\<id>/comparator.yaml", or {"file":
 ".github/projections/\<id>/comparator.yaml", "options": {...}} with options.
-Tests live beside it in comparator.test.yaml (run_comparator_tests runs them;
-coverage: true reports the rules no case runs). Scaffold them with projections
-init \<id> --comparator custom; the projections skill and
+Tests live beside it in comparator.test.yaml (test with kinds ["comparators"]
+runs them; coverage: true reports the rules no case runs). Scaffold them with
+projections init \<id> --comparator custom; the projections skill and
 docs/guides/comparators.md describe the format.

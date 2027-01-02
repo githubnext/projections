@@ -41,7 +41,10 @@ impl ViewDefaults {
 }
 
 /// The tools whose omitted projection (and revisions) default to the current view.
-pub const VIEW_DEFAULTED: [&str; 5] = ["compare", "check", "set_part", "describe_part", "screenshot"];
+pub const VIEW_DEFAULTED: [&str; 6] = ["compare", "check", "test", "set_part", "describe_part", "screenshot"];
+
+/// The tools that verify projections, with what each did and does, as a default note says them.
+const VERIFIERS: [(&str, &str, &str); 2] = [("check", "Checked", "check"), ("test", "Tested", "test")];
 
 pub(super) fn short_revision(reference: &str) -> &str {
     if [40, 64].contains(&reference.len()) && reference.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -126,11 +129,11 @@ fn default_projection(
         return Ok(());
     }
     match shown {
-        Some(view) if tool == "check" => {
+        Some(view) if let Some((_, done, verb)) = VERIFIERS.iter().find(|(name, ..)| *name == tool) => {
             if !input["projections"].is_array() {
                 input["projections"] = json!([view.projection]);
                 notes.push(format!(
-                    "Checked the projection {} shows ({}); name projections to check others.",
+                    "{done} the projection {} shows ({}); name projections to {verb} others.",
                     view.named(),
                     view.projection
                 ));

@@ -4,6 +4,7 @@
 import {ownViewChangeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {glideElementLimit} from '../constants/glide-blocks.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
+import type {GlideBox} from '../scope-glide.js'
 
 /** An element and the nearest of the page's blocks it sits in. */
 export interface Block {
@@ -137,3 +138,63 @@ export function unmeasured(whole: ReadonlySet<Element>): Unmeasured {
 
 /** What each capture measured without (`unmeasured`), for the glide to the next view. */
 export const heldWhole = new WeakMap<object, Unmeasured>()
+
+/**
+ * Makes `copy`, a copy of `original`, and what it holds, as the old view drew them (`captured`), where known: each with
+ * the attributes it had then, and with an element the old view didn't draw in a block it looked inside hidden. A block the
+ * page still draws (one drawn again) the new view, and its layout fits, may have marked or added to since.
+ */
+export function restoreAttributes(
+  original: Element,
+  copy: Element,
+  captured: {
+    attributes: ReadonlyMap<Element, readonly (readonly [name: string, value: string])[]>
+    children: ReadonlyMap<Element, readonly Element[]>
+  },
+): void {
+  const was = captured.attributes.get(original)
+  if (was) {
+    const names = new Set(was.map(([name]) => name))
+    for (const name of copy.getAttributeNames()) if (!names.has(name)) copy.removeAttribute(name)
+    for (const [name, value] of was) copy.setAttribute(name, value)
+  }
+  const held = captured.children.get(original)
+  const pairs = [...original.children].map((child, index) => [child, copy.children[index]] as const)
+  for (const [child, copied] of pairs) {
+    if (!copied) continue
+    // Hidden, not removed, so each copy keeps its place among its siblings, by which a ghost places them.
+    if (held && !captured.attributes.has(child)) copied.setAttribute('style', 'display:none')
+    else restoreAttributes(child, copied, captured)
+  }
+}
+
+/**
+ * Where the old view drew a block (`was`), for a ghost to place its copy (`copy`, drawn in the ghost) there; none for a
+ * run of text (`display: inline`), which is no box: placed, its lines would become one block, so it flows as it did.
+ */
+export function boxToPlace(copy: Element, was: GlideBox | undefined): GlideBox | undefined {
+  if (getComputedStyle(copy).display === 'inline') return undefined
+  return was
+}
+
+/**
+ * Puts a block's `copy` in `holder`: in its stand-in's place (`standIn`) while that is still there, else beside the
+ * copy already made of it (`made`) to hold what of it is drawn leaving, else at the end.
+ */
+export function seatCopy(copy: Element, holder: Element, standIn: Element | undefined, made: Element | undefined): void {
+  if (standIn?.parentNode) standIn.replaceWith(copy)
+  else if (made?.parentNode) made.before(copy)
+  else holder.appendChild(copy)
+}
+
+/**
+ * Lists each block among `found` that the measure looked inside and that holds no block of its own (only text) as
+ * holding none (`children`), so a block the new view adds to it is known to be new. Not an SVG drawing, a subtree that
+ * moves itself or a block it took whole (`whole`), whose blocks it never looked for.
+ */
+export function holdingNone(found: readonly Block[], whole: ReadonlySet<Element>, children: Map<Element, Element[]>): void {
+  for (const {element} of found) {
+    if (children.has(element) || element instanceof SVGElement || element.hasAttribute(ownViewChangeAttribute)) continue
+    if (!whole.has(element)) children.set(element, [])
+  }
+}

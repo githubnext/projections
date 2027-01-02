@@ -8732,11 +8732,13 @@ The page's blocks as the old view drew them: each element's box, its item, and w
 | Member | Signature | Description |
 |---|---|---|
 | `attributes` | `attributes: ReadonlyMap<Element, ReadonlyArray<readonly [string, string]>>` | Each block's attributes, and the root's, as the old view drew it: a ghost and what it sits in are drawn as they were. |
+| `backgrounds` | `backgrounds: ReadonlyMap<Element, string>` | Each block's background color: one the new view paints another color changes color as it glides (`paintAnimations`). |
 | `boxes` | `boxes: ReadonlyMap<Element, GlideBox>` | Each element's box. |
 | `children` | `children: ReadonlyMap<Element, ReadonlyArray<Element>>` | The blocks in each block (and the root), in order: a ghost is drawn among stand-ins for its old siblings. |
 | `clips` | `clips: ReadonlySet<Element>` | The blocks that clipped what they held (`overflow`): a ghost is clipped to their old boxes, as it was. |
 | `folds` | `folds: ReadonlyMap<string, GlideBox>` | The box of the closed fold that presented each item (`data-entity-aliases`), which the item opens out of. |
 | `ids` | `ids: ReadonlyMap<Element, null \| string>` | Each element's `data-entity-id`: an element drawn for another item since is another block. |
+| `lines` | `lines: ReadonlyMap<Element, ReadonlyArray<GlideBox>>` | Where the lines of each block holding text of its own fell in it (`textLines`): a block drawn again where they move. |
 | `opacities` | `opacities: ReadonlyMap<Element, number>` | How present each block was drawn: its opacity, as it was then, times that of each block it sat in. |
 | `parents` | `parents: ReadonlyMap<Element, Element>` | The element each block sat in, a block without a box (`display: contents`) included: what a block the new view drops is drawn leaving under (`drawGhosts`). |
 

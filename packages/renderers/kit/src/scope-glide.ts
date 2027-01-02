@@ -6,6 +6,7 @@
 import type {Point} from './edge-arrows.js'
 import {openingPresence, viewChangeDuration, viewChangeMix} from './graph-canvas/view-change.js'
 import {smoothstep} from './motion.js'
+import {glideStarts} from './glide-cover.js'
 import {glideKeyframes, glideLeastMovePx, viewChangeArrives} from './constants.js'
 
 /** An element's border box on screen, CSS px. */
@@ -76,16 +77,15 @@ const origin: Point = {x: 0, y: 0}
  * `glideLeastMovePx` doesn't move. The plan takes as long as its farthest block's travel needs.
  */
 export function planGlide<K>(items: Iterable<GlideItem<K>>): GlidePlan<K> {
+  const listed = [...items]
   // Where each block starts, from where it ends, on screen: as its parent does, when it arrives without a fold.
-  const starts = new Map<K, Point>()
+  const starts = glideStarts(listed)
   const arriving = new Set<K>()
   const steps: GlideStep<K>[] = []
   let travel = 0
-  for (const item of items) {
+  for (const item of listed) {
     const carried = (item.parent === undefined ? undefined : starts.get(item.parent)) ?? origin
-    const source = item.was ?? item.from
-    const start = source && !item.own ? {x: source.x - item.now.x, y: source.y - item.now.y} : carried
-    starts.set(item.key, start)
+    const start = starts.get(item.key) ?? carried
     if (item.own) continue
     if (!item.was) arriving.add(item.key)
     // A block inside one that arrives arrives with it.

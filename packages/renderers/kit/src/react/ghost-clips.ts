@@ -33,9 +33,10 @@ export function clipOf(
 export type MaskAt = (x: number, y: number, mix: number) => string
 
 /**
- * Clips `ghost`, drawn at `was`, to `clip`, on screen, in its own units (`scale`). A ghost that `moves` (into the fold
- * that now presents it) is masked instead, and its mask's place as it moves is returned: the clip moves as what made
- * it does (`moved`, from where it was to where it is), not as the ghost does.
+ * Clips `ghost`, drawn at `was`, to `clip`, on screen, in its own units (`scale`). A ghost given `moved` (one that moves
+ * into the fold that now presents it, or one whose `clip-path` the glide draws) is masked instead, and its mask's place
+ * as it moves is returned: the clip moves as what made it does (`moved`, from where it was to where it is), not as the
+ * ghost does.
  */
 export function clipTo(
   ghost: HTMLElement | SVGElement,

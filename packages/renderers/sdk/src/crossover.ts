@@ -3,6 +3,9 @@
 // internal: the `/crossover` entry isn't part of `@githubnext/projections-sdk`, which re-exports other entries only.
 import {crossover} from './constants.js'
 
+/** Where every crossfade turns from a row's before side to its after side, as a share of its local progress. */
+export {crossover}
+
 /** A row's two sides, either of which may be missing. */
 interface Sides<T> {
   before?: T | undefined

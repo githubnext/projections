@@ -107,10 +107,11 @@ registry when fetching. If an install writes mirror URLs into the lockfile, run
 `npm run check` bundles dependency boundaries,
 [file standards](docs/maintainers/file-standards.md) (file size, line length,
 and complexity via Considered, installed with
-`node tools/scripts/considered.mjs install`), builds (including Storybook),
-unfiltered TypeScript, lint, and Node tests. Rust and browser suites run
-separately. A page that a change would take past the line limit is split or
-given a variance, never tweaked to fit
+`node tools/scripts/considered.mjs install`), builds (including Storybook), the
+message catalogs (each owner's translations against its English, after the
+build: `npm run check:message-catalogs`), unfiltered TypeScript, lint, and Node
+tests. Rust and browser suites run separately. A page that a change would take
+past the line limit is split or given a variance, never tweaked to fit
 ([decision 0228](.decisions/0228-long-pages-split-or-declared-whole.md)). While
 working on `packages/host/core/` or `packages/host/vscode-ui/`, run
 `npm run storybook` to serve Storybook on port 6006, and add a story alongside

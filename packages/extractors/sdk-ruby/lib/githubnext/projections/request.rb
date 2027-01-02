@@ -382,12 +382,15 @@ module GitHubNext
 
       # Publishes `extraction`, finished, once: to the file the request names in `result` (and only there, so stdout is
       # free for any output), else to `io`, stdout unless given, with the warnings `warn` reported beside it; answers
-      # it. More than the runner reads fails with `ExtractorFailedError` instead.
+      # it. More than the runner reads fails with `ExtractorFailedError` instead. It is the extraction's writer: in its
+      # items' `data` and its `metadata`, a number past JavaScript's safe-integer range (an `Integer`, an
+      # integer-valued `Float` or a `HeldNumber`) is an exact number, `{"exactNumber": "<text>"}`, and a real object
+      # that looks like one is escaped with `~` ("Exact numbers" in the extractions contract).
       def write(extraction, io = $stdout)
         raise ArgumentError, Messages.say(:result_written_twice, function: "Request#write") if @written
 
         finished = finish(extraction)
-        document = finished.to_h
+        document = ExactNumbers.written(finished.to_h)
         document["warnings"] = @warnings.map(&:as_json) unless @warnings.empty?
         text = Json.generate(document)
         target = Publishing.target(@json)

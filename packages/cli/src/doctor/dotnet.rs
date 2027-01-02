@@ -323,7 +323,7 @@ pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &V
 }
 
 /// The project's `files` (relative to it) in `definition`'s scope, as extracting reads them: its globs expanded
-/// against those files, so a path that looks like one but names a directory they hold (`src/[AB]`) is that directory.
+/// against those files (`src/[AB]` holds `src/A` and `src/B`, and a `src/[AB]` they hold; `src/[[]AB]` only that).
 fn in_scope(files: &[String], definition: &Value) -> Vec<String> {
     let Some(scope) = crate::runtime::effective_scope(definition) else {
         return files.to_vec();

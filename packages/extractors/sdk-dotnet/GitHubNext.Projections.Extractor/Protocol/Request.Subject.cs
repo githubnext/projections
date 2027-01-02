@@ -65,8 +65,9 @@ public sealed partial class Request
             return name;
         }
 
+        // Checked as written, so a step that holds a NUL or (on Windows) a drive can't drop out before it is seen.
+        _ = AnchorPath(pattern, name);
         var resolved = RepositoryPaths.Lexical(name);
-        _ = AnchorPath(pattern, resolved);
         if (resolved.Length == 0)
         {
             throw new ArgumentException(Messages.Say(Messages.AnchorInvalid, ("anchor", Words.Quoted(pattern))));

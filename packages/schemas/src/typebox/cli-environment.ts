@@ -138,6 +138,19 @@ export const CheckStepSchema = define(
           "On a structural rules or rule tests step: what it found, each at its place, for an editor's problems; excepted violations aren't problems.",
       }),
     ),
+    languages: Type.Optional(
+      Type.Array(
+        Closed({
+          locale: Type.String({description: "The catalog's locale, as its file is named."}),
+          translated: Type.Integer({minimum: 0, description: "How many of the definition's texts the catalog words."}),
+          total: Type.Integer({minimum: 0, description: 'How many texts the definition has that a catalog may word.'}),
+          untranslated: Type.Array(Type.String(), {
+            description: "The texts the catalog leaves to the definition's English, by JSON Pointer; a view says them in English.",
+          }),
+        }),
+        {description: "On the languages step: how much of the definition's own text each of its catalogs words, by locale."},
+      ),
+    ),
   }),
 )
 

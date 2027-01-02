@@ -9,6 +9,7 @@
 mod budget;
 mod churn;
 mod constants;
+mod languages;
 mod projection;
 mod render;
 pub(crate) use render::shell_word;

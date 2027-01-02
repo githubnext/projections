@@ -2,6 +2,11 @@
 //! Without one these tests are skipped with a message, except in CI (`CI` set),
 //! where GitHub-hosted runners have Chrome and a missing browser is a failure.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use projections_cli::{

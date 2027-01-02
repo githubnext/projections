@@ -1,7 +1,7 @@
 //! Stopping a build's processes, and finding the program its command names.
 
 #[cfg(windows)]
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// Stops a build's whole process group at once, whatever it does with a request to stop.
 pub(super) fn kill_forcefully(pid: u32) {
@@ -27,7 +27,7 @@ pub(super) fn kill(pid: u32) {
     }
     #[cfg(windows)]
     {
-        let _ = Command::new("taskkill")
+        let _ = crate::runtime::launch("taskkill", "stop a renderer build")
             .args(["/pid", &pid.to_string(), "/t", "/f"])
             .stdout(Stdio::null())
             .stderr(Stdio::null())

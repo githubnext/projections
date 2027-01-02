@@ -60,7 +60,12 @@ pub(super) fn recorded(base: Option<PathBuf>, definition: &Value, argv: &[String
         return error;
     }
     match create(base, definition, &extractor_name(definition, argv)) {
-        Some(log) => record(&log, definition["id"].as_str().unwrap_or_default(), error),
+        Some(log) => record(
+            &log,
+            definition["id"].as_str().unwrap_or_default(),
+            error,
+            &super::process::started::listed(),
+        ),
         None => error,
     }
 }
@@ -142,11 +147,12 @@ fn private_file(path: &Path) -> std::io::Result<fs::File> {
 
 /// `error` with its failed extractor's whole error written to `log`, made by [`create`], which its failure then names:
 /// how the run's log says the failure ([`super::detail`]), then all the extractor wrote to stderr as the runner kept it,
-/// with the credentials of its URLs removed, as the run's log has them. When the error is no extractor's failure, `log`
-/// is removed; when it can't be written, too, and the failure names the run's log, as it does without a file.
-fn record(log: &Path, id: &str, mut error: anyhow::Error) -> anyhow::Error {
+/// with the credentials of its URLs removed, as the run's log has them, and the programs the CLI `started` in the run.
+/// When the error is no extractor's failure, `log` is removed; when it can't be written, too, and the failure names the
+/// run's log, as it does without a file.
+fn record(log: &Path, id: &str, mut error: anyhow::Error, started: &[String]) -> anyhow::Error {
     let text = match error.downcast_ref::<super::ProcessFailure>() {
-        Some(failure) => logged(id, &error, failure),
+        Some(failure) => logged(id, &error, failure, started),
         None => {
             discard(log);
             return error;
@@ -164,8 +170,8 @@ fn record(log: &Path, id: &str, mut error: anyhow::Error) -> anyhow::Error {
     error
 }
 
-/// What [`record`] writes of `error`, `failure`'s, an extraction of `id`.
-fn logged(id: &str, error: &anyhow::Error, failure: &super::ProcessFailure) -> String {
+/// What [`record`] writes of `error`, `failure`'s, an extraction of `id`, in a run that `started` those programs.
+fn logged(id: &str, error: &anyhow::Error, failure: &super::ProcessFailure, started: &[String]) -> String {
     let stderr = projections_extractor_sdk::redaction::without_credentials(&failure.stderr()).into_owned();
     let stderr = if stderr.trim().is_empty() {
         NOTHING_ON_STDERR.to_owned()
@@ -179,9 +185,22 @@ fn logged(id: &str, error: &anyhow::Error, failure: &super::ProcessFailure) -> S
         format!("\n\nIt wrote to stdout, beside the result it published:\n{}", printed.trim_end())
     };
     format!(
-        "projections: {id} failed: {}\n\n{}{printed}\n",
+        "projections: {id} failed: {}\n\n{}{printed}{}\n",
         super::detail(error),
-        stderr.trim_end()
+        stderr.trim_end(),
+        programs(started)
+    )
+}
+
+/// What a failure's log says of the programs the CLI started in the run ([`super::process::started`]), as `--verbose` says them,
+/// oldest first; nothing when it started none.
+fn programs(listed: &[String]) -> String {
+    if listed.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n\nThe programs the CLI started in this run, oldest first (what they started in turn isn't listed):\n{}",
+        listed.join("\n")
     )
 }
 
@@ -279,7 +298,7 @@ mod tests {
             &format!("{lines}from https://user:{marker}@db.example.test/x\n"),
             false,
         );
-        let error = super::record(&log, "api/v1", anyhow::Error::from(failure));
+        let error = super::record(&log, "api/v1", anyhow::Error::from(failure), &[]);
         let written = std::fs::read_to_string(&log).unwrap();
         assert!(written.starts_with("projections: api/v1 failed: "), "{written}");
         assert!(written.contains("line 0\n") && written.contains("line 59\n"), "{written}");
@@ -299,6 +318,7 @@ mod tests {
             &again,
             "api/v1",
             anyhow::Error::from(super::super::ProcessFailure::exited("projections exited with 1", "", false)),
+            &[],
         );
         assert!(
             std::fs::read_to_string(&again)
@@ -309,7 +329,7 @@ mod tests {
         // What it printed beside a result it published follows stderr, its credentials removed, in both logs.
         let mut printing = super::super::ProcessFailure::exited("projections exited with 1", "an error\n", false);
         printing.printed = format!("Loading https://user:{marker}@db.example.test/x\n").into_bytes();
-        let error = super::record(&again, "api/v1", anyhow::Error::from(printing));
+        let error = super::record(&again, "api/v1", anyhow::Error::from(printing), &[]);
         let written = std::fs::read_to_string(&again).unwrap();
         assert!(
             written.ends_with("an error\n\nIt wrote to stdout, beside the result it published:\nLoading https://db.example.test/x\n"),
@@ -323,11 +343,26 @@ mod tests {
     }
 
     #[test]
+    fn a_log_ends_with_the_programs_the_run_started() {
+        let base = tempfile::tempdir().unwrap();
+        let log = base.path().join("x.log");
+        std::fs::write(&log, "").unwrap();
+        let started = ["process 1: /usr/bin/git (Git) in .: exited with 0".to_owned()];
+        let failure = super::super::ProcessFailure::exited("projections exited with 1", "boom\n", false);
+        let _ = super::record(&log, "api", anyhow::Error::from(failure), &started);
+        let written = std::fs::read_to_string(&log).unwrap();
+        assert!(
+            written.ends_with("boom\n\nThe programs the CLI started in this run, oldest first (what they started in turn isn't listed):\nprocess 1: /usr/bin/git (Git) in .: exited with 0\n"),
+            "{written}"
+        );
+    }
+
+    #[test]
     fn a_log_that_can_t_be_written_leaves_the_failure_naming_the_run_s_log() {
         let base = tempfile::tempdir().unwrap();
         let missing = base.path().join("gone").join("x.log");
         let failure = super::super::ProcessFailure::exited("projections exited with 1", "boom\n", false);
-        let error = super::record(&missing, "api", anyhow::Error::from(failure));
+        let error = super::record(&missing, "api", anyhow::Error::from(failure), &[]);
         let failure = error.downcast_ref::<super::super::ProcessFailure>().unwrap();
         assert_eq!(failure.log, None);
         assert_eq!(
@@ -347,7 +382,7 @@ mod tests {
         );
         let directory = super::logs(base.path()).unwrap();
         let log = super::create_in(&directory, &super::super::utc_now(), &json!({"id": "api"}), "node").unwrap();
-        let _ = super::record(&log, "api", anyhow::anyhow!("not a process"));
+        let _ = super::record(&log, "api", anyhow::anyhow!("not a process"), &[]);
         assert!(!log.exists());
     }
 

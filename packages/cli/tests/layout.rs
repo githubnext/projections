@@ -3,6 +3,11 @@
 //! `projections list` finds with and without definitions, and what an earlier
 //! CLI says of a repository that uses a newer layout or format.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use serde_json::Value;

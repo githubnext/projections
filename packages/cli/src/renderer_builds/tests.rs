@@ -853,6 +853,31 @@ const WRITES_OUTPUT: &str = "const fs = require('fs'); fs.mkdirSync('out', {recu
     fs.appendFileSync('../runs', 'x'); fs.writeFileSync('out/index.html', 'built'); \
     fs.writeFileSync('out/env.json', JSON.stringify({tz: process.env.TZ, home: process.env.HOME ?? null})); console.log('done')";
 
+// A build stopped for running past its time is recorded as stopped for it, not by the signal that stopped it.
+#[cfg(unix)]
+#[test]
+fn a_build_command_stopped_for_its_time_is_recorded_as_timed_out() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = package_with_a_command(root.path(), "setTimeout(() => {}, 60000)");
+    let builds = RendererBuilds::with_command_timeout(builds(root.path(), true), std::time::Duration::from_millis(200));
+    builds.event("map", &definition, "opened").unwrap();
+    let directory = root.path().join("r").display().to_string();
+    let recorded = || {
+        crate::runtime::process::started::listed()
+            .into_iter()
+            .find(|line| line.contains("(renderer build)") && line.contains(&format!(" in {directory}: ")))
+    };
+    for _ in 0..600 {
+        if recorded().is_some_and(|line| !line.ends_with(": started")) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let line = recorded().expect("the build's start is recorded");
+    assert!(line.ends_with(": timed out and was stopped"), "{line}");
+    builds.stop_all();
+}
+
 #[test]
 fn a_package_s_build_command_runs_and_only_a_build_that_succeeded_shows() {
     let root = tempfile::tempdir().unwrap();

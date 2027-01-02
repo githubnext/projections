@@ -50,7 +50,8 @@ export function read(path) {
  * braces in them don't count as code's.
  */
 export function codeOnly(text) {
-  const out = [...text]
+  // In UTF-16 code units, as the indexes below are: a character outside the Basic Multilingual Plane is two.
+  const out = text.split('')
   const blank = (from, to) => {
     for (let index = from; index < to; index++) if (out[index] !== '\n') out[index] = ' '
   }

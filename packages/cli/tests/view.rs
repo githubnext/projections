@@ -2,6 +2,11 @@
 //! `Host` check, the routes it forwards and refuses, the view state pages poll
 //! and report to, and `open_projection`'s choices.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use std::{fs, path::Path, process::Command, sync::Arc, time::Duration};

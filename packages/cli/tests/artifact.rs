@@ -1,3 +1,7 @@
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
 mod support;
 use projections_cli::artifact::{
     MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, checked_comparison, compare_extractions, compare_extractions_from,

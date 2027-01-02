@@ -137,7 +137,8 @@ impl<S: State> Guarantee<S> {
     }
 
     /// This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the
-    /// state, and the stage fails when it doesn't. Give one where it's cheap and meaningful. Checked again, each check must hold.
+    /// state, and the stage fails when it doesn't. Give one where it's cheap and meaningful. Checked again, each check
+    /// must hold.
     pub fn checked(mut self, check: impl for<'c> Fn(&S::At<'c>) -> bool + 'static) -> Self {
         self.checks.push(Rc::new(check));
         self

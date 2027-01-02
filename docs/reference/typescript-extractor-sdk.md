@@ -203,22 +203,21 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 ### `ExtractionFields`
 
 ```ts
-interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "metadata" | "protocolVersion" | "relationships" | "schema">>
+interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "epoch" | "metadata" | "producer" | "protocolVersion" | "relationships" | "schema">>
 ```
 
-What an extraction holds, for `extraction()` and `result()`.
+What an extraction holds, for `extraction()` and `result()`. Not yet `epoch` or `producer`, which readers accept a
+release before the SDK writes them.
 
 | Member | Signature | Description |
 |---|---|---|
 | `correspondence` | `correspondence?: Record<string, Array<string>>` |  |
 | `entities` | `readonly entities?: Items<Omit<Entity, "data"> & { readonly data?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined }> \| undefined` | The entities, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
-| `epoch` | `epoch?: number` |  |
 | `fluency` | `fluency?: Record<string, number>` |  |
 | `metadata` | `readonly metadata?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined` | Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
 | `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
-| `producer` | `producer?: { name: string; version: string; }` |  |
 | `protocolVersion` | `readonly protocolVersion?: Extraction["protocolVersion"] \| undefined` | The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. |
 | `relationships` | `readonly relationships?: Items<Omit<Relationship, "data"> & { readonly data?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined }> \| undefined` | The relationships, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
 | `schema` | `readonly schema?: Extraction["schema"] \| undefined` | The domain schema (default `graph/v0`). |

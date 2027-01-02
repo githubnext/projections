@@ -235,10 +235,7 @@ impl Facts {
             .iter()
             .copied()
             .filter(|rule| rule.collection == collection)
-            .filter(|rule| {
-                rule.kinds
-                    .is_none_or(|kinds| kinds.contains(&before.kind) && kinds.contains(&after.kind))
-            })
+            .filter(|rule| rule.kinds.is_none_or(|kinds| kinds.contains(&after.kind)))
             .collect();
         if applicable.is_empty() {
             return None;

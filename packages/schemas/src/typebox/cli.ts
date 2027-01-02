@@ -26,6 +26,7 @@ import {
   CliCheckSchema,
   CliDoctorSchema,
   CliPrepareSchema,
+  CliTestSchema,
   CliWorkspaceCleanSchema,
   CliWorkspacesSchema,
   type EnvironmentReportSchema,
@@ -331,6 +332,7 @@ export const cliSchemaDocuments = [
   {name: 'cli/screenshot', title: 'CLI viewer screenshot', schema: CliScreenshotV1Schema, version: 1},
   {name: 'cli/sweep', title: 'CLI sweep', schema: CliSweepSchema},
   {name: 'cli/sweep-line', title: 'CLI sweep line', schema: CliSweepLineSchema},
+  {name: 'cli/test', title: 'CLI test', schema: CliTestSchema},
   {name: 'cli/validation', title: 'CLI validation', schema: CliValidationSchema},
   {name: 'cli/view', title: 'CLI viewer', schema: CliViewSchema},
   {name: 'cli/workspace-clean', title: 'CLI workspace clean', schema: CliWorkspaceCleanSchema},
@@ -371,6 +373,8 @@ export type CheckStep = Static<typeof CheckStepSchema>
 export type RulesProblem = Static<typeof RulesProblemSchema>
 /** The `projections.check` document `projections check --json` prints. */
 export type CliCheck = Static<typeof CliCheckSchema>
+/** The `projections.test` document `projections test --json` prints. */
+export type CliTest = Static<typeof CliTestSchema>
 /** A workspace Projections keeps for the repository, as `projections workspace list --json` lists it. */
 export type Workspace = Static<typeof WorkspaceSchema>
 /** The `projections.workspaces` document `projections workspace list --json` prints. */

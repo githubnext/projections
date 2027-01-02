@@ -89,6 +89,7 @@ impl Checker<'_> {
             });
         }
         let rerun = Rerun {
+            command: self.options.command(),
             projection: target.id,
             from: self.options.from.as_deref(),
             ids: &ids,
@@ -230,6 +231,8 @@ fn scenario_title(scenario: &Value, supplied: bool) -> String {
 /// What a failed scenario's rerun command needs: the projection, the extraction it was
 /// given (`--from`), each key's scenario ID and the scenarios.json IDs that are also the check's own.
 struct Rerun<'a> {
+    /// The command that reruns them: `projections check` or `projections test renderers`.
+    command: &'a str,
     projection: &'a str,
     from: Option<&'a Path>,
     ids: &'a Ids,
@@ -240,7 +243,7 @@ impl Rerun<'_> {
     /// The command that checks just these failed checks on just this scenario: the supplied extraction again for the
     /// check's own scenario of a `--from` run, and every scenario for one `--scenario` can't name apart.
     fn command(&self, key: &str, failed: &[&str]) -> String {
-        let mut command = format!("projections check -p {}", self.projection);
+        let mut command = format!("{} -p {}", self.command, self.projection);
         match (self.ids.get(key), self.from) {
             (Some((_, true)), Some(file)) => command.push_str(&format!(" --from {}", shell_word(&file.display().to_string()))),
             (Some((id, own)), _) if *own || !self.shared.contains(&id.as_str()) => command.push_str(&format!(" --scenario {id}")),
@@ -360,6 +363,7 @@ mod tests {
             ("cards/head".to_owned(), ("head".to_owned(), false)),
         ]);
         let rerun = Rerun {
+            command: "projections check",
             projection: "access-map",
             from: None,
             ids: &ids,
@@ -459,6 +463,14 @@ mod tests {
         assert_eq!(
             supplied.command("check/working-tree", &["palette"]),
             "projections check -p access-map --from edited.json --only palette"
+        );
+        let tested = Rerun {
+            command: "projections test renderers",
+            ..rerun
+        };
+        assert_eq!(
+            tested.command("check/head", &["palette"]),
+            "projections test renderers -p access-map --scenario head --only palette"
         );
         assert_eq!(shell_word("fixtures/edited extraction.json"), "'fixtures/edited extraction.json'");
         assert_eq!(shell_word("it's.json"), r"'it'\''s.json'");

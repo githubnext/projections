@@ -168,6 +168,7 @@ pub fn run(runner: &Runner, request: &RunRequest) -> Result<Value> {
                     update: request.update,
                     cases: request.cases.as_deref(),
                     coverage: request.coverage,
+                    checked_out: None,
                 },
             );
             results.push(report.to_json());

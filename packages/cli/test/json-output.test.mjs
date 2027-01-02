@@ -165,6 +165,16 @@ test('check, doctor, prepare, the workspaces and the caches print their document
   const steps = tested.projections.flatMap(projection => projection.steps).filter(step => step.file)
   assert.ok(steps.some(step => step.cases?.length && step.coverage && step.written))
   assert.ok(steps.some(step => step.status === 'warn'))
+  // projections test runs the kinds it names: comparator tests here, and nothing extracted.
+  const comparators = conforms(
+    'cli/test',
+    (await run(root, ['test', 'comparators', '--json', '--coverage', '-p', 'ordered', '-p', 'untested'])).stdout,
+  )
+  assert.deepEqual(comparators.kinds, ['comparators'])
+  const ran = comparators.projections.flatMap(projection => projection.steps.map(step => step.id))
+  assert.ok(ran.includes('comparator-tests') && !ran.includes('extract'), ran.join(', '))
+  const all = conforms('cli/test', (await run(root, ['test', '--json', '--no-browser', '-p', 'ordered'])).stdout)
+  assert.deepEqual(all.kinds, ['comparators', 'rules', 'extractors', 'renderers'])
   // An invalid definition file is its own entry.
   await mkdir(path.join(root, '.github', 'projections', 'broken'))
   await writeFile(path.join(root, '.github', 'projections', 'broken', 'projection.json'), '{"id": "broken"}')

@@ -24,6 +24,7 @@ These apply to every command.
 | [`projections adopt`](#projections-adopt) | Keep explored projections: write their definitions and bookmark their best changes. |
 | [`projections init`](#projections-init) | Scaffold a projection, or add a part to one, and the agent skill. |
 | [`projections check`](#projections-check) | Verify projections end to end: extraction, comparison and renderer checks. |
+| [`projections test`](#projections-test) | Run projections' tests: comparator and rule tests, extractors and renderers. |
 | [`projections enforce`](#projections-enforce) | Enforce projections' structural rules on one revision: rules files beside their definitions. |
 | [`projections migrate`](#projections-migrate) | Move projections in the flat layout, no longer read, into their own folders. |
 | [`projections doctor`](#projections-doctor) | Show what this checkout needs to run its projections, running nothing. |
@@ -144,6 +145,40 @@ projections check [OPTIONS]
 | `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --remote or --artifact), to find environment drift. |
 | `--strict-determinism` | Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors). |
 | `--json` | Print the projections.check document. |
+| `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
+| `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
+| `--no-cache` | Don't read or write the persistent extraction cache. |
+| `--remote <WHEN>` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in. Default: the configuration's remote, else auto for serve, view and mcp, off otherwise. One of: `on` — Always; `off` — Never, whatever the configuration says; `auto` — When the GitHub CLI is signed in to the checkout's GitHub host. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable. Repeatable. |
+| `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
+| `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
+| `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
+
+## `projections test`
+
+Run projections' tests: comparator and rule tests, extractors and renderers.
+
+```sh
+projections test [OPTIONS] [KIND]...
+```
+
+| Argument | Description |
+|---|---|
+| `<KIND>...` | The kinds of test to run: comparators, rules, extractors or renderers. Default: every kind. One of: `comparators` — Each custom comparator's comparator.test.yaml cases; `rules` — Each rules.test.yaml's cases, and every rule's witnesses; `extractors` — The working tree's extraction, its audits, the rules over it and the comparison with HEAD; `renderers` — A custom renderer's build and the renderer checks in a headless browser. |
+| `-p, --projection <ID>` | The projections to test. Default: every one the working tree defines. Repeatable. |
+| `--update` | Write or rewrite the snapshots of comparator tests (never their expectations); only with the comparators kind named. |
+| `--coverage` | Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are. |
+| `--strict-determinism` | Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors). |
+| `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --remote or --artifact), to find environment drift. |
+| `--from <FILE>` | Run the renderer checks on this saved extraction (a projections.extraction document, as show --output writes it) or extractor output for the one projection, instead of extracting the working tree; only with the renderers kind named. A file that is neither, or another projection's, is an input error (exit status 2). |
+| `--no-browser` | Skip the renderer checks, which need Chrome, Chromium or Edge; a custom renderer is still built. |
+| `--scenario <ID>` | Run the renderer checks on this scenario only, for the one projection: `working-tree`, `head` (HEAD → working tree) or a scenario of its renderer package's scenarios.json. Naming only scenarios.json ones skips extracting and comparing. Repeat it for several. Default: every scenario. Repeatable. |
+| `--only <CHECK>` | Run only this renderer check, by ID (`opens-fitted`, `neutral-endpoints`, …). Repeat it for several. Default: every check. Repeatable. |
+| `--browser <PATH>` | Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location. |
+| `--browser-no-sandbox` | Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers from the repository then run without the browser's process isolation. Default: off, unless PROJECTIONS_BROWSER_NO_SANDBOX is 1. |
+| `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: for each check the scenario runs, 3 seconds and 3 times its first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results and the running one fails. |
+| `--json` | Print the projections.test document. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |

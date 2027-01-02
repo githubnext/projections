@@ -10,8 +10,19 @@ fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
-/// The `comparator-tests` step of `projections check` for one definition.
-pub fn check_step(root: &Path, runner: &Runner, definition: &Value, update: bool, coverage: bool) -> Value {
+/// How a projection's comparator tests run.
+#[derive(Default)]
+pub struct Options<'a> {
+    /// Write or rewrite the snapshots.
+    pub update: bool,
+    /// Measure rule coverage.
+    pub coverage: bool,
+    /// In CI under `projections test`, the commit checked out ([`Context::checked_out`]).
+    pub checked_out: Option<&'a str>,
+}
+
+/// The `comparator-tests` step of `projections check` and `projections test` for one definition.
+pub fn check_step(root: &Path, runner: &Runner, definition: &Value, options: Options<'_>) -> Value {
     if artifact::custom_comparator(definition).is_none() {
         return json!({"id": STEP, "title": TITLE, "status": "skip",
             "message": "The default comparator: there is no custom comparator to test"});
@@ -34,9 +45,10 @@ pub fn check_step(root: &Path, runner: &Runner, definition: &Value, update: bool
             root,
             projection: Some(definition),
             runner: Some(runner),
-            update,
+            update: options.update,
             cases: None,
-            coverage,
+            coverage: options.coverage,
+            checked_out: options.checked_out,
         },
     );
     step(&report)

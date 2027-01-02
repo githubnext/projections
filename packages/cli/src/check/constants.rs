@@ -36,3 +36,6 @@ pub const FINAL_READ: Duration = Duration::from_secs(1);
 
 /// Below this, a report says a time to a tenth of a second: a check that just started has run for less than one.
 pub const TENTHS_BELOW: Duration = Duration::from_secs(10);
+
+/// The characters of a commit ID a CI skip names it by.
+pub(super) const SHORT_COMMIT: usize = 12;

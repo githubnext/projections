@@ -15,6 +15,7 @@ mod review;
 mod serve;
 mod show;
 mod sweep_progress;
+mod test;
 mod tokens;
 mod view;
 mod view_page;
@@ -32,6 +33,7 @@ pub use migrate::{Migrate, migrate};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
 pub use serve::{Mcp, Serve, mcp, serve};
 pub use show::{Compare, Format, Show, compare, show};
+pub use test::{Test, TestKind, test};
 pub use tokens::{Tokens, tokens};
 pub use view::{View, ViewCommand, ViewMode, ViewShow, view};
 

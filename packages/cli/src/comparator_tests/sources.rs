@@ -81,6 +81,9 @@ impl Run<'_> {
                     .into());
                 };
                 let id = definition["id"].as_str().unwrap_or_default();
+                if let Some(reason) = crate::check::skipped_in_ci(runner, self.context.root, self.context.checked_out, revision) {
+                    return Err(Skipped(reason).into());
+                }
                 let extracted = self.revisions.entry(revision.clone()).or_insert_with(|| {
                     runner
                         .show(id, revision, Some("working-tree"))

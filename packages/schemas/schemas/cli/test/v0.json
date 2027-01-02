@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/test/v0.json",
+  "title": "CLI test",
+  "description": "Projections' tests run: comparator and rule tests, extractors and renderers, of the kinds named (`projections test --json`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "ok", "kinds", "projections"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.test"},
+    "version": {"type": "number", "const": 0},
+    "ok": {"type": "boolean"},
+    "kinds": {
+      "description": "The kinds of test that ran: those named on the command line, or every one.",
+      "type": "array",
+      "items": {"enum": ["comparators", "rules", "extractors", "renderers"]}
+    },
+    "projections": {
+      "type": "array",
+      "items": {"anyOf": [{"$ref": "#/$defs/projection"}, {"$ref": "#/$defs/invalidProjection"}]}
+    }
+  },
+  "$defs": {
+    "projection": {
+      "description": "A projection tested: each step its kinds ran.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "ok", "steps"],
+      "properties": {
+        "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
+        "title": {"type": "string"},
+        "ok": {"type": "boolean"},
+        "steps": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/check/v0.json#/$defs/step"}
+        }
+      }
+    },
+    "invalidProjection": {
+      "description": "A definition file that failed to load.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "path", "ok", "steps", "diagnostics"],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "path": {"type": "string"},
+        "ok": {"type": "boolean", "const": false},
+        "steps": {
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/cli/check/v0.json#/$defs/step"}
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "https://schemas.projections.githubnext.com/cli/list/v0.json#/$defs/definitionDiagnostic"
+          }
+        }
+      }
+    }
+  }
+}

@@ -544,6 +544,7 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
             coverage: args.coverage,
             parity: args.parity,
             strict_determinism: args.strict_determinism,
+            mode: check::Mode::Check,
         },
     )
     .await?;

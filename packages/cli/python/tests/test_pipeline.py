@@ -31,6 +31,18 @@ def summary(error):
 
 
 class PipelineTest(unittest.TestCase):
+    def test_graph_keeps_label_format_and_parts(self):
+        graph = Graph()
+        graph.entity({"id": "job:a", "kind": "job", "label": "Run tests", "labelFormat": "text"})
+        graph.entity({"id": "job:b", "kind": "job", "label": "Run tests",
+                      "labelParts": [{"text": "Run ", "format": "text"}, {"text": "tests", "format": "code"}]})
+        graph.connect({"id": "r:1", "kind": "runs", "from": "job:a", "to": "job:b",
+                            "label": "then", "labelFormat": "text"})
+        entities = {e["id"]: e for e in graph.entities()}
+        self.assertEqual(entities["job:a"]["labelFormat"], "text")
+        self.assertEqual(entities["job:b"]["labelParts"][1], {"text": "tests", "format": "code"})
+        self.assertEqual(graph.relationships()[0]["labelFormat"], "text")
+
     def test_stage_names_are_the_namespace_and_each_key(self):
         names = projections.stage_names("prisma", TABLES="tables", SOFT_DELETE="soft-delete")
         self.assertEqual((names.TABLES, names.SOFT_DELETE), ("prisma/tables", "prisma/soft-delete"))

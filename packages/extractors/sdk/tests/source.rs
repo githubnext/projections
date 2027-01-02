@@ -464,19 +464,22 @@ fn a_glob_anchor_that_leaves_the_project_matches_the_revisions_files_beside_it()
     let (_root, cx) = materialized_project(&["team*/app/a.txt", "team*/shared/b.txt"], "team*/app");
     let files = cx.files().unwrap().to_vec();
     assert_eq!(files, ["a.txt"]);
-    assert!(cx.subject_matches("../shared/*.txt", &files).unwrap());
-    assert!(cx.subject_matches("../app/*.txt", &files).unwrap());
-    assert!(!cx.subject_matches("../shared/*.json", &files).unwrap());
-    assert!(cx.subject_matches_any(&["../missing/*.txt", "../shared/*.txt"], &files).unwrap());
     // What they match, as the extractor reads it.
-    assert_eq!(cx.glob_files("../shared/*.txt", &files).unwrap(), ["../shared/b.txt"]);
+    let beside = cx.glob_files("../shared/*.txt", &files).unwrap();
+    assert_eq!(beside, ["../shared/b.txt"]);
     assert_eq!(cx.glob_files("../app/*.txt", &files).unwrap(), ["a.txt"]);
     assert_eq!(cx.glob_files("*.txt", &files).unwrap(), ["a.txt"]);
+    assert!(cx.glob_files("../shared/*.json", &files).unwrap().is_empty());
     assert_eq!(cx.read_source("../shared/b.txt").unwrap(), "team*/shared/b.txt");
+    // The subject is anchored with what is selected; `files` are matched as given, so the project's alone hold none.
+    assert!(cx.subject_matches("../shared/*.txt", &beside).unwrap());
+    assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
+    assert!(cx.subject_matches("../app/*.txt", &files).unwrap());
+    assert!(cx.subject_matches_any(&["../missing/*.txt", "../shared/*.txt"], &beside).unwrap());
     // The project's own path is taken as it is: `team*` is that folder, not a glob matching `teamX`.
     let (_root, cx) = materialized_project(&["team*/app/a.txt", "teamX/shared/b.txt"], "team*/app");
     let files = cx.files().unwrap().to_vec();
-    assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
+    assert!(cx.glob_files("../shared/*.txt", &files).unwrap().is_empty());
     // Nor may one climb above the repository.
     assert!(cx.subject_matches("../../../*.txt", &files).is_err());
 }
@@ -500,7 +503,6 @@ fn a_glob_anchor_beside_the_project_finds_only_what_the_scope_holds() {
     let cx = scoped(json!(["packages/app"]));
     let files = cx.files().unwrap().to_vec();
     assert!(cx.glob_files("../shared/*.txt", &files).unwrap().is_empty());
-    assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
     let cx = scoped(json!(["packages/app", "packages/shared"]));
     assert_eq!(cx.glob_files("../shared/*.txt", &files).unwrap(), ["../shared/b.txt"]);
 }

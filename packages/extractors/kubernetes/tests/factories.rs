@@ -44,6 +44,8 @@ fn a_manifest_glob_beside_the_project_reads_what_it_finds() {
     let beside = extract("../shared/*.yaml");
     // A chart's templates beside the project are told as the project's are: skipped, not read as manifests.
     let charted = extract("../shared/**/*.yaml");
+    // However the glob spells its climb: the chart is told by the files its resolved path holds.
+    let spelled = extract("./../shared/chart/templates/*.yaml");
     std::fs::remove_dir_all(&root).unwrap();
     // Present, and read: never manifests found but left unread.
     let beside = beside.unwrap();
@@ -54,5 +56,11 @@ fn a_manifest_glob_beside_the_project_reads_what_it_finds() {
     assert!(
         charted["metadata"]["limitations"].to_string().contains("Helm charts' templates"),
         "{charted}"
+    );
+    let spelled = spelled.unwrap();
+    assert_eq!(spelled["metadata"]["objects"], 0, "{spelled}");
+    assert!(
+        spelled["metadata"]["limitations"].to_string().contains("Helm charts' templates"),
+        "{spelled}"
     );
 }

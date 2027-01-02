@@ -64,17 +64,17 @@ impl Context {
     /// path anchor, a pattern without a wildcard outside a declared scope is an
     /// error; one with a wildcard is matched within the scope. Its `.` and `..`
     /// steps are resolved by their text, as a path anchor's are, and one that
-    /// climbs above the repository is an error. One that leaves the project
-    /// (`../shared/*.txt`) is matched against the revision's files in the scope
-    /// ([`Context::repository_files`]) rather than `files`, which hold the
-    /// project's alone: an extractor that narrows `files` (to its workflows,
-    /// say) narrows [`Context::glob_files`]'s matches the same way and records
-    /// the anchor with [`Context::subject_found`].
+    /// climbs above the repository is an error. `files` are matched as given:
+    /// one that leaves the project (`../shared/*.txt`) matches the files beside
+    /// it that `files` hold as [`Context::glob_files`] lists them
+    /// (`../shared/b.txt`), so anchor it with the files the extractor selects,
+    /// `subject_matches(pattern, &cx.glob_files(pattern, files)?)`, or those it
+    /// keeps of them.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
         let original = pattern;
         let pattern = &self.glob_anchor(pattern)?;
         self.require_in_scope(original, pattern, true)?;
-        let matches = !self.matching_files(pattern, files)?.is_empty();
+        let matches = self.anchor_matcher(pattern)?.any(files);
         self.subject_found(pattern, matches);
         Ok(matches)
     }
@@ -83,11 +83,20 @@ impl Context {
     /// it lists them), or, for a pattern whose `..` steps leave the project, the revision's files in the scope, each
     /// relative to the project (`../shared/b.txt` from `packages/app`), which [`Context::read_source`] reads. Its `.`
     /// and `..` steps are resolved as [`Context::subject_matches`] resolves them, and one that climbs above the
-    /// repository is an error. Select what to read with it wherever [`Context::subject_matches`] anchors the same
-    /// pattern, so a subject that is present is one the extractor reads. A file beside the project is found only when
-    /// the scope holds it: the scope is never widened to find one.
+    /// repository is an error. Anchor the subject with what it selects ([`Context::subject_matches`] over its result),
+    /// so a subject that is present is one the extractor reads. A file beside the project is found only when the scope
+    /// holds it: the scope is never widened to find one.
     pub fn glob_files(&self, pattern: &str, files: &[String]) -> Result<Vec<String>> {
-        self.matching_files(&self.glob_anchor(pattern)?, files)
+        let matcher = self.anchor_matcher(&self.glob_anchor(pattern)?)?;
+        if matcher.base.is_none() {
+            return Ok(files.iter().filter(|file| matcher.matches(file)).cloned().collect());
+        }
+        Ok(self
+            .repository_files()?
+            .iter()
+            .filter(|file| matcher.matches_repository(file))
+            .map(|file| from_project(&matcher.project, file))
+            .collect())
     }
 
     /// [`Context::subject_matches`] for alternative globs an extractor discovers
@@ -111,7 +120,7 @@ impl Context {
         let patterns = if reachable.is_empty() { patterns } else { reachable };
         let mut matching = vec![];
         for pattern in &patterns {
-            if !self.matching_files(&self.glob_anchor(pattern)?, files)?.is_empty() {
+            if self.anchor_matcher(&self.glob_anchor(pattern)?)?.any(files) {
                 matching.push(*pattern);
             }
         }
@@ -140,34 +149,33 @@ impl Context {
         Ok(resolved)
     }
 
-    /// [`Context::glob_files`] for `pattern` as [`Context::glob_anchor`] resolves it. One whose `..` steps leave the
-    /// project is matched beneath the directory those steps reach (`packages` for `../shared/*.txt` from
+    /// How the glob anchor `pattern`, as [`Context::glob_anchor`] resolves it, matches a file. One whose `..` steps
+    /// leave the project is matched beneath the directory those steps reach (`packages` for `../shared/*.txt` from
     /// `packages/app`), taken as the path it is, never as a glob.
-    fn matching_files(&self, pattern: &str, files: &[String]) -> Result<Vec<String>> {
+    fn anchor_matcher(&self, pattern: &str) -> Result<AnchorMatcher> {
+        let project: Vec<String> = self
+            .project()
+            .split('/')
+            .filter(|step| !step.is_empty())
+            .map(str::to_owned)
+            .collect();
         let climbs = pattern.split('/').take_while(|step| *step == "..").count();
         if climbs == 0 {
-            let glob = crate::glob(pattern)?;
-            return Ok(files.iter().filter(|file| glob.is_match(file)).cloned().collect());
+            return Ok(AnchorMatcher {
+                project,
+                base: None,
+                glob: crate::glob(pattern)?,
+            });
         }
-        let project: Vec<&str> = self.project().split('/').filter(|step| !step.is_empty()).collect();
         // One that climbs above the repository is refused before it is matched ([`Context::glob_anchor`]).
-        let Some(kept) = project.len().checked_sub(climbs) else {
-            return Ok(vec![]);
-        };
+        let kept = project.len().saturating_sub(climbs);
         let base = project[..kept].join("/");
         let glob = crate::glob(&pattern.split('/').skip(climbs).collect::<Vec<_>>().join("/"))?;
-        let beneath = |file: &str| -> Option<String> {
-            if base.is_empty() {
-                return Some(file.to_owned());
-            }
-            file.strip_prefix(base.as_str())?.strip_prefix('/').map(str::to_owned)
-        };
-        Ok(self
-            .repository_files()?
-            .iter()
-            .filter(|file| beneath(file).is_some_and(|rest| glob.is_match(&rest)))
-            .map(|file| from_project(&project, file))
-            .collect())
+        Ok(AnchorMatcher {
+            project,
+            base: Some(base),
+            glob,
+        })
     }
 
     /// The anchor `name`, as `relative` gave it, as a repository path: an
@@ -263,9 +271,49 @@ impl Context {
     }
 }
 
+/// How a glob anchor matches files ([`Context::anchor_matcher`]).
+struct AnchorMatcher {
+    /// The project's path, in steps.
+    project: Vec<String>,
+    /// For an anchor that leaves the project, the repository directory its `..` steps reach.
+    base: Option<String>,
+    /// The anchor, or for one that leaves the project what follows its `..` steps.
+    glob: regex::Regex,
+}
+
+impl AnchorMatcher {
+    /// Whether it matches `file`, relative to the project as an extractor lists it (`a.txt`, or `../shared/b.txt` as
+    /// [`Context::glob_files`] lists a file beside the project).
+    fn matches(&self, file: &str) -> bool {
+        match &self.base {
+            None => self.glob.is_match(file),
+            Some(_) => crate::project_path(&self.project.join("/"), file).is_ok_and(|path| self.matches_repository(&path)),
+        }
+    }
+
+    /// Whether it matches one of `files` ([`AnchorMatcher::matches`]).
+    fn any(&self, files: &[String]) -> bool {
+        files.iter().any(|file| self.matches(file))
+    }
+
+    /// Whether an anchor that leaves the project matches the repository path `file`: beneath its base, the rest
+    /// matching its glob.
+    fn matches_repository(&self, file: &str) -> bool {
+        let Some(base) = &self.base else {
+            return false;
+        };
+        let rest = if base.is_empty() {
+            Some(file)
+        } else {
+            file.strip_prefix(base.as_str()).and_then(|rest| rest.strip_prefix('/'))
+        };
+        rest.is_some_and(|rest| self.glob.is_match(rest))
+    }
+}
+
 /// `file`, a repository path, relative to the project whose path's steps are `project`: `../shared/b.txt` for
 /// `packages/shared/b.txt` from `packages/app`, and `a.txt` for `packages/app/a.txt`.
-fn from_project(project: &[&str], file: &str) -> String {
+fn from_project(project: &[String], file: &str) -> String {
     let steps: Vec<&str> = file.split('/').collect();
     let common = project.iter().zip(&steps).take_while(|(left, right)| left == right).count();
     let mut relative = vec![".."; project.len() - common];

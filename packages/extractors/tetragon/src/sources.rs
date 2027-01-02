@@ -72,7 +72,9 @@ pub fn matching(cx: &Context, files: &[String], patterns: &[String], label: &str
     let mut present = vec![];
     for pattern in patterns {
         let matches = if subject {
-            cx.subject_matches(pattern, files)?
+            // Anchored with the files it selects, beside the project too ([`Context::glob_files`]).
+            cx.glob_files(pattern, files)
+                .and_then(|found| cx.subject_matches(pattern, &found))?
         } else {
             let glob = projections_extractor_sdk::glob(pattern).map_err(|error| invalid(label, &error))?;
             files.iter().any(|file| glob.is_match(file))

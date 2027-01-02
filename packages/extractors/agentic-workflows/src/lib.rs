@@ -278,7 +278,7 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
     // holds them, so workflows found present are read.
     let mut candidates = BTreeSet::new();
     for pattern in &patterns {
-        candidates.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_paths(&error))?);
+        candidates.extend(cx.glob_files(pattern, files)?);
     }
     let selected: Vec<String> = candidates
         .into_iter()
@@ -293,28 +293,12 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         .cloned()
         .collect();
     for pattern in &patterns {
-        // One beside the project is matched against the revision's files there, not `workflows`
-        // ([`Context::subject_matches`]): only a workflow among them anchors the subject.
-        let found = if leaves_project(cx, pattern) {
-            let found = cx.glob_files(pattern, files)?.iter().any(|file| workflows.contains(file));
-            cx.subject_found(pattern, found);
-            found
-        } else {
-            cx.subject_matches(pattern, &workflows)?
-        };
         // A declared one the revision lacks is a missing input even when another is there.
-        if !found {
+        if !cx.subject_matches(pattern, &workflows)? {
             cx.missing_input(pattern);
         }
     }
     Ok(selected)
-}
-
-/// Whether the glob `pattern`, resolved by its text, names files beside the project rather than in it.
-fn leaves_project(cx: &Context, pattern: &str) -> bool {
-    let project = cx.project();
-    projections_extractor_sdk::project_path(project, pattern)
-        .is_ok_and(|path| !project.is_empty() && path != project && !path.starts_with(&format!("{project}/")))
 }
 
 /// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]

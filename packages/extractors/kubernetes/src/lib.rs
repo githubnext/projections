@@ -147,7 +147,11 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
         Some(patterns) => {
             for pattern in patterns {
                 // A declared one the revision lacks is a missing input even when another is there.
-                if !cx.subject_matches(pattern, files)? {
+                // Anchored with the files it selects, beside the project too ([`Context::glob_files`]).
+                if !cx
+                    .glob_files(pattern, files)
+                    .and_then(|found| cx.subject_matches(pattern, &found))?
+                {
                     cx.missing_input(pattern);
                 }
             }
@@ -163,13 +167,19 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
     // The files each glob matches as its anchor does ([`Context::glob_files`]): beside the project too, where the scope
     // holds them, so manifests found present are read. A chart beside the project is told by the files around them.
     let mut selected = std::collections::BTreeSet::new();
-    let mut listed = files.to_vec();
     for pattern in &patterns {
         selected.extend(cx.glob_files(pattern, files).map_err(|error| options::invalid_paths(&error))?);
-        let climbs = pattern.split('/').take_while(|step| *step == "..").count();
-        if climbs > 0 {
-            listed.extend(cx.glob_files(&format!("{}**", "../".repeat(climbs)), files)?);
-        }
+    }
+    // Each file selected beside the project is listed as `glob_files` resolves it, so its leading `..` steps are the
+    // climbs to the folder holding it.
+    let climbs: std::collections::BTreeSet<usize> = selected
+        .iter()
+        .map(|file| file.split('/').take_while(|step| *step == "..").count())
+        .filter(|climbs| *climbs > 0)
+        .collect();
+    let mut listed = files.to_vec();
+    for climbs in climbs {
+        listed.extend(cx.glob_files(&format!("{}**", "../".repeat(climbs)), files)?);
     }
     let mut templates = 0;
     for file in selected.iter().filter(|file| !exclude.iter().any(|glob| glob.is_match(file))) {

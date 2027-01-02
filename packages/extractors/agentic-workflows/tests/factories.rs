@@ -59,17 +59,22 @@ fn a_workflow_glob_beside_the_project_selects_what_it_finds() {
         ),
         ("packages/shared/.github/workflows/README.md", "Workflows."),
         ("packages/shared/docs/guide.md", "A guide."),
+        ("packages/app/docs/notes.md", "Notes."),
     ] {
         std::fs::create_dir_all(root.path().join(file).parent().unwrap()).unwrap();
         std::fs::write(root.path().join(file), text).unwrap();
     }
-    let context = |paths: &str| {
+    let scoped = |paths: &str, scope: Option<Vec<&str>>| {
         let definition = json!({"id": "agents", "extractor": "github-agentic-workflows", "inputs": {"paths": [paths]}});
         let mut request = testing::request(root.path(), definition, true);
         request["repository"]["mode"] = json!("materialized");
         request["repository"]["project"] = json!("packages/app");
+        if let Some(scope) = scope {
+            request["repository"]["scope"] = json!(scope);
+        }
         projections_extractor_sdk::Context::new("github-agentic-workflows", request).unwrap()
     };
+    let context = |paths: &str| scoped(paths, None);
     let cx = context("../shared/.github/workflows/*.md");
     let found = workflow_files(&cx, Some(&["../shared/.github/workflows/*.md".to_owned()]), &[]).unwrap();
     // Present, and selected to be read: never a workflow found but left unread.
@@ -85,4 +90,13 @@ fn a_workflow_glob_beside_the_project_selects_what_it_finds() {
     let found = workflow_files(&cx, Some(&["../shared/docs/*.md".to_owned()]), &[]).unwrap();
     assert_eq!(found, ["../shared/docs/guide.md"]);
     assert_eq!(cx.missing_inputs(), ["../shared/docs/*.md"]);
+    // So is one that leaves the project and comes back to documentation in it.
+    let cx = context("../app/docs/*.md");
+    let found = workflow_files(&cx, Some(&["../app/docs/*.md".to_owned()]), &[]).unwrap();
+    assert_eq!(found, ["docs/notes.md"]);
+    assert_eq!(cx.missing_inputs(), ["../app/docs/*.md"]);
+    // A path the declared scope doesn't hold is an error, as any subject anchor outside it is.
+    let path = "../shared/.github/workflows/triage.md";
+    let cx = scoped(path, Some(vec!["packages/app"]));
+    assert!(workflow_files(&cx, Some(&[path.to_owned()]), &[]).is_err());
 }

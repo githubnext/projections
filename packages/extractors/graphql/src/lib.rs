@@ -154,13 +154,17 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
     let patterns: Vec<String> = match &options.paths {
         Some(paths) => {
             for pattern in paths {
-                let matches = cx.subject_matches(pattern, files).map_err(|error| {
-                    failure::failing(
-                        "inputs.paths names files outside the projection: name files in its project and scope",
-                        None,
-                        error,
-                    )
-                })?;
+                // Anchored with the files it selects, beside the project too ([`Context::glob_files`]).
+                let matches = cx
+                    .glob_files(pattern, files)
+                    .and_then(|found| cx.subject_matches(pattern, &found))
+                    .map_err(|error| {
+                        failure::failing(
+                            "inputs.paths names files outside the projection: name files in its project and scope",
+                            None,
+                            error,
+                        )
+                    })?;
                 // A declared one the revision lacks is a missing input even when another is there.
                 if !matches {
                     cx.missing_input(pattern);

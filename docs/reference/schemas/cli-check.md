@@ -105,6 +105,7 @@ No other properties are allowed.
 | `coverage` | [`comparatorCoverage`](#comparatorcoverage) |  |  |
 | `verification` | [Projections verification](verification.md) |  | On a structural rules step: what enforcing the rules found in the working tree's extraction. |
 | `problems` | array of [`rulesProblem`](#rulesproblem) |  | On a structural rules or rule tests step: what it found, each at its place, for an editor's problems; excepted violations aren't problems. |
+| `languages` | array of object |  | On the languages step: how much of the definition's own text each of its catalogs words, by locale. |
 
 No other properties are allowed.
 

@@ -89,6 +89,48 @@ class PipelineTest < Minitest::Test
     assert_equal %w[api], wrapped.call([])
   end
 
+  def test_a_stage_answers_what_its_operation_answers
+    holds = Projections::Guarantee.new(STRIPPED) { true }
+
+    assert_equal 2, Projections::Stage.new("count") { |items| items.length }.call([1, 2])
+    assert_equal 2, Projections::Stage.new("count", gives: [holds]) { |items| items.length }.call([1, 2])
+  end
+
+  # A stage that overrides `call`, counting its calls, and then runs as a stage runs.
+  class Counted < GitHubNext::Projections::Stage
+    attr_reader :calls
+
+    def initialize(...)
+      super
+      @calls = 0
+    end
+
+    def call(context)
+      @calls += 1
+      context << "counted"
+      super
+    end
+  end
+
+  def test_a_replacement_that_overrides_call_is_kept_and_its_checks_run_once
+    checked = Hash.new(0)
+    counted = Projections.guarantee("acme", "counted")
+    stripped = Projections::Guarantee.new(STRIPPED) { |ran| (checked[:stripped] += 1) && ran.include?("strip") }
+    own = Projections::Guarantee.new(counted) { |ran| (checked[:counted] += 1) && ran.include?("counted") }
+    defaults = Projections::Pipeline.new([Projections::Stage.new("strip", gives: [stripped]) { |ran| ran << "strip" }])
+    replacement = Counted.new("wrapped", gives: [STRIPPED, own]) { |ran| ran << "strip" }
+    pipeline = defaults.replace("strip", replacement).after("wrapped", stage("report"))
+
+    assert_same replacement, pipeline.stages.first
+    assert_equal %w[counted strip report], pipeline.run([])
+    assert_equal [1, {stripped: 1, counted: 1}], [replacement.calls, checked]
+
+    skipping = defaults.replace("strip", Counted.new("wrapped", gives: [STRIPPED]) { nil })
+    assert_equal BROKEN, assert_raises(Projections::GuaranteeBrokenError) { skipping.run([]) }.message
+    again = pipeline.replace("wrapped", Projections::Stage.new("again", gives: [STRIPPED, counted]) { nil })
+    assert_match "`again` gives `#{STRIPPED}`", assert_raises(Projections::GuaranteeBrokenError) { again.run([]) }.message
+  end
+
   def test_what_a_stage_declares_changed_after_it_is_made_changes_nothing
     needs = [+STRIPPED]
     gives = [+"prisma/guarantee/tables-read"]

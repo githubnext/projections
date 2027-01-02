@@ -606,14 +606,13 @@ given the context. It may say what it requires of earlier stages and what it pro
 | Member | Signature | Description |
 |---|---|---|
 | `.new` | `def self.new(name, operation = nil, gives: [], needs: [], &block)` | The stage `name`, which runs `operation` or the block, giving `gives` (values or `Guarantee`s) to the stages after it and needing a stage before it to give each of `needs` (values, or `Guarantee`s, read as their values). |
-| `#call` | `def call(context)` | Runs it over `context`, then checks each guarantee it gives that has a check (`check`). A library that runs its stages itself, rather than through `Pipeline#run`, runs each with this, so their checks run. |
+| `#call` | `def call(context)` | Runs it over `context`, then checks each guarantee it gives that has a check (`check`), and answers what its operation answers. A library that runs its stages itself, rather than through `Pipeline#run`, runs each with this, so their checks run (not those it keeps in a pipeline as a replacement: `Pipeline#run` runs those, and a stage's own, itself, once it has called it). |
 | `#check` | `def check(context)` | Checks each guarantee it gives that has a check, once it has run over `context`; raises `GuaranteeBrokenError`, with the SDK contract's words, naming the stage and the guarantee, when one doesn't hold. |
 | `#gives` | `attr_reader :gives` | The guarantees it gives the stages after it, in the order it declares them: each a value, as `Projections.guarantee` makes it, or a `Guarantee`, whose check runs once it has run. |
 | `#gives?` | `def gives?(value)` | Whether it gives the guarantee whose value is `value`. |
 | `#inspect` | `def inspect` | Its class and name, as a line of text. |
 | `#name` | `attr_reader :name` | Its name: the extractor's namespace and its own. |
 | `#needs` | `attr_reader :needs` | The values of the guarantees it needs a stage before it to give, in the order it declares them. |
-| `#operation` | `attr_reader :operation` | What it does over the context: anything that responds to `call`. |
 
 ### `StageFailedError`
 

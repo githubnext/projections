@@ -122,24 +122,51 @@ module GitHubNext
         end
       end
 
-      # What `stage`, in place of `replaced`, gives: each guarantee it gives without a check keeps every check
-      # `replaced` declares of it, all of which must hold, so a wrapper that skips the stage it wraps is still found
-      # out. Fails, with the SDK contract's words, when it doesn't give each guarantee `replaced` gave.
-      def kept(replaced, stage)
+      # The checks `stage`, in place of `replaced`, keeps, by value: each guarantee it gives without a check keeps
+      # every check `replaced` declares of it, or kept itself (`replaced_kept`), all of which must hold, so a wrapper
+      # that skips the stage it wraps is still found out. Fails, with the SDK contract's words, when it doesn't give
+      # each guarantee `replaced` gave.
+      def kept(replaced, replaced_kept, stage)
         dropped = replaced.gives.map { |given| value(given) }.find { |given| !stage.gives?(given) }
         if dropped
           raise ArgumentError, Messages.say(:guarantee_dropped, stage: stage.name, replaced: replaced.name,
                                                                 guarantee: dropped)
         end
 
-        stage.gives.map do |given|
-          next given if given.is_a?(Guarantee)
+        unchecked = stage.gives.grep(String).uniq
+        unchecked.to_h { |given| [given, checks(replaced, replaced_kept, given)] }.reject { |_, held| held.empty? }.freeze
+      end
 
-          held = replaced.gives.select { |old| old.is_a?(Guarantee) && old.name == given }
-          next given if held.empty?
+      # Every check `stage` has of the guarantee `given`: those it declares, then those it keeps (`kept`).
+      def checks(stage, kept, given)
+        [*stage.gives.select { |old| old.is_a?(Guarantee) && old.name == given }, *kept.fetch(given, [])].freeze
+      end
 
-          Guarantee.new(given) { |context| held.all? { |each| each.holds?(context) } }
+      # The value of the first guarantee `stage` gives, in the order it declares them, whose check, or one it keeps
+      # (`kept`, by value), finds it doesn't hold of `context`; nil when each holds.
+      def broken(stage, kept, context)
+        given = stage.gives.find do |each|
+          held = each.is_a?(Guarantee) ? [each] : kept.fetch(each, [])
+          !held.all? { |guarantee| guarantee.holds?(context) }
         end
+        given && value(given)
+      end
+
+      # The key under which a fiber notes the stage whose checks `Pipeline#run` runs itself, once it has called it.
+      DEFERRED = :githubnext_projections_deferred_checks
+
+      # Calls the block, in which `Stage#call` leaves `stage`'s checks to its caller, which runs them once it returns.
+      def deferring(stage)
+        outer = Thread.current[DEFERRED]
+        Thread.current[DEFERRED] = stage
+        yield
+      ensure
+        Thread.current[DEFERRED] = outer
+      end
+
+      # Whether `Stage#call` leaves `stage`'s checks to its caller (`deferring`).
+      def deferred?(stage)
+        Thread.current[DEFERRED].equal?(stage)
       end
     end
   end

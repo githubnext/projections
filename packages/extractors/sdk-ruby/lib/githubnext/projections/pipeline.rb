@@ -22,8 +22,6 @@ module GitHubNext
     class Stage
       # Its name: the extractor's namespace and its own.
       attr_reader :name
-      # What it does over the context: anything that responds to `call`.
-      attr_reader :operation
       # The guarantees it gives the stages after it, in the order it declares them: each a value, as
       # `Projections.guarantee` makes it, or a `Guarantee`, whose check runs once it has run.
       attr_reader :gives
@@ -45,18 +43,21 @@ module GitHubNext
         @needs = Guarantees.declared(:needs, needs)
       end
 
-      # Runs it over `context`, then checks each guarantee it gives that has a check (`check`). A library that runs its
-      # stages itself, rather than through `Pipeline#run`, runs each with this, so their checks run.
+      # Runs it over `context`, then checks each guarantee it gives that has a check (`check`), and answers what its
+      # operation answers. A library that runs its stages itself, rather than through `Pipeline#run`, runs each with
+      # this, so their checks run (not those it keeps in a pipeline as a replacement: `Pipeline#run` runs those, and a
+      # stage's own, itself, once it has called it).
       def call(context)
-        @operation.call(context)
-        check(context)
+        result = @operation.call(context)
+        check(context) unless Guarantees.deferred?(self)
+        result
       end
 
       # Checks each guarantee it gives that has a check, once it has run over `context`; raises
       # `GuaranteeBrokenError`, with the SDK contract's words, naming the stage and the guarantee, when one doesn't hold.
       def check(context)
-        broken = gives.find { |given| given.is_a?(Guarantee) && !given.holds?(context) }
-        raise GuaranteeBrokenError.new(name, broken.name) if broken
+        broken = Guarantees.broken(self, {}, context)
+        raise GuaranteeBrokenError.new(name, broken) if broken
 
         context
       end
@@ -83,6 +84,9 @@ module GitHubNext
 
       # A pipeline of `stages`, in order; fails when two have one name, before any runs.
       def initialize(stages = [])
+        # The checks each replacement keeps of the stage it replaced, by value, for each guarantee it gives without
+        # one: kept beside the stage, which the pipeline runs as it was given.
+        @kept = {}.compare_by_identity.freeze
         stages = stages.to_a.dup.freeze
         names = {}
         stages.each do |stage|
@@ -99,13 +103,13 @@ module GitHubNext
       # A new pipeline with `added` before the stage named `name`; fails when it has no such stage, or a name twice.
       def before(name, *added)
         index = index(name, "before")
-        Pipeline.new([*stages[...index], *added, *stages[index..]])
+        composed([*stages[...index], *added, *stages[index..]])
       end
 
       # A new pipeline with `added` after the stage named `name`; fails when it has no such stage, or a name twice.
       def after(name, *added)
         index = index(name, "after") + 1
-        Pipeline.new([*stages[...index], *added, *stages[index..]])
+        composed([*stages[...index], *added, *stages[index..]])
       end
 
       # A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, when `stage` has
@@ -114,15 +118,15 @@ module GitHubNext
       def replace(name, stage)
         index = index(name, "in place of")
         # A name the replacement repeats is the composition's failure before any guarantee it drops.
-        Pipeline.new([*stages[...index], stage, *stages[index + 1..]])
-        kept = Stage.new(stage.name, stage.operation, gives: Guarantees.kept(stages[index], stage), needs: stage.needs)
-        Pipeline.new([*stages[...index], kept, *stages[index + 1..]])
+        pipeline = composed([*stages[...index], stage, *stages[index + 1..]])
+        replaced = stages[index]
+        pipeline.keeping(stage, Guarantees.kept(replaced, @kept.fetch(replaced, {}), stage))
       end
 
       # A new pipeline without the stage named `name`; fails when it has no such stage.
       def without(name)
         index = index(name, "without")
-        Pipeline.new([*stages[...index], *stages[index + 1..]])
+        composed([*stages[...index], *stages[index + 1..]])
       end
 
       # Fails, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such
@@ -143,7 +147,7 @@ module GitHubNext
         check
         stages.each do |stage|
           begin
-            stage.operation.call(context)
+            Guarantees.deferring(stage) { stage.call(context) }
           rescue StandardError, ScriptError
             failure = StageFailedError.new(stage.name)
             # The stage's name, quoted as its summary quotes it.
@@ -151,13 +155,28 @@ module GitHubNext
                                         Words.message(Words::STAGE_FAILED, stage: Json.generate(stage.name)))
             raise failure
           end
-          stage.check(context)
+          broken = Guarantees.broken(stage, @kept.fetch(stage, {}), context)
+          raise GuaranteeBrokenError.new(stage.name, broken) if broken
         end
         context.finish if context.is_a?(Context)
         context
       end
 
+      protected
+
+      # This pipeline, whose stage `stage` keeps `checks`, by value, as well as those each other stage keeps.
+      def keeping(stage, checks)
+        @kept = @kept.merge(stage => checks).freeze unless checks.empty?
+        self
+      end
+
       private
+
+      # A new pipeline of `stages`, each of which keeps the checks it keeps in this one.
+      def composed(stages)
+        kept = @kept.select { |stage, _| stages.any? { |each| each.equal?(stage) } }
+        kept.reduce(Pipeline.new(stages)) { |pipeline, (stage, checks)| pipeline.keeping(stage, checks) }
+      end
 
       def index(name, place)
         found = stages.index { |stage| stage.name == name }

@@ -145,6 +145,11 @@ fn a_reworded_message_that_isnt_message_format_2_is_reported_at_its_key_unless_r
     assert_eq!(pointer, "/kit.summary.nothing");
     assert!(message.contains("isn't a MessageFormat 2 message"), "{message}");
     assert!(message.contains("(at character 9)"), "{message}");
+    let (_, message) = failure(json!({"kit.summary.nothing": ".input {$x :string}\n.input {$x :integer}\n{{a}}"}));
+    assert!(
+        message.contains("declared twice") && message.contains("(at character 21)"),
+        "{message}"
+    );
     let recorded = json!({"es": {"kit.summary.nothing": "{$count unchanged"}});
     assert_eq!(validate_catalogs(&recorded, &definition()).unwrap(), recorded);
     let worded =

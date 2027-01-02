@@ -8,7 +8,7 @@
 //! concern. Names, option names and keys are compared as written; `messageformat` compares them after NFC
 //! normalization, so two spellings of one name that only normalization makes equal pass here and fail at the edge.
 
-use validate::{Declaration, Expression, Message, Value, validate};
+use validate::{Declaration, Expression, Message, Selector, Value, Variant, validate};
 
 mod expression;
 mod validate;
@@ -158,7 +158,11 @@ impl Parser {
         self.space(Space::Required)?;
         let mut selectors = Vec::new();
         while self.peek() == Some('$') {
-            selectors.push(self.variable()?);
+            let at = self.pos;
+            selectors.push(Selector {
+                at,
+                name: self.variable()?,
+            });
             self.space(Space::Required)?;
         }
         if selectors.is_empty() {
@@ -176,7 +180,8 @@ impl Parser {
         })
     }
 
-    fn variant(&mut self) -> Parsed<Vec<Option<String>>> {
+    fn variant(&mut self) -> Parsed<Variant> {
+        let at = self.pos;
         let mut keys = Vec::new();
         while self.pos < self.source.len() {
             self.space(if keys.is_empty() {
@@ -194,7 +199,7 @@ impl Parser {
             }
         }
         self.pattern(true)?;
-        Ok(keys)
+        Ok(Variant { at, keys })
     }
 
     fn pattern(&mut self, quoted: bool) -> Parsed<()> {
@@ -236,6 +241,7 @@ impl Parser {
     }
 
     fn input(&mut self) -> Parsed<Declaration> {
+        let at = self.pos;
         self.pos += ".input".len();
         self.space(Space::Optional)?;
         self.expect("{", false)?;
@@ -246,6 +252,7 @@ impl Parser {
                 arg: Some(Value::Variable(ref name)),
                 ..
             }) => Ok(Declaration {
+                at,
                 local: false,
                 name: name.clone(),
                 value: value.expect("an expression"),
@@ -258,6 +265,7 @@ impl Parser {
     }
 
     fn local(&mut self) -> Parsed<Declaration> {
+        let at = self.pos;
         self.pos += ".local".len();
         self.space(Space::Required)?;
         self.expect("$", true)?;
@@ -268,7 +276,12 @@ impl Parser {
         self.expect("{", false)?;
         // Without markup, an expression is never markup.
         let value = self.expression(false)?.expect("an expression");
-        Ok(Declaration { local: true, name, value })
+        Ok(Declaration {
+            at,
+            local: true,
+            name,
+            value,
+        })
     }
 }
 

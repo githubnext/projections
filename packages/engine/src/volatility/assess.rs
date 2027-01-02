@@ -3,7 +3,7 @@ use super::generated::judge_generated;
 use super::paths::{Concrete, expand, render};
 use super::presentation;
 use super::tolerance::{Effective, Rule, judge, merge};
-use crate::facts::{Facts, PathStep, Unrecorded};
+use crate::facts::{Facts, Unrecorded};
 use crate::model::{Confidence, Datum, Extraction, Fields, ItemRef, lookup};
 use crate::{pointer, utf16_cmp};
 use projections_engine_verified::content::{self, Skip};
@@ -108,10 +108,18 @@ impl Declarations {
     /// endpoint alone is not a content change.
     pub fn same_content(&self, before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMap<String, String>>) -> bool {
         let skip = self.skipped(before, after);
-        if let Some(normalized) = self.facts.as_ref().and_then(|facts| facts.normalize(before, after)) {
-            let (old, new) = normalized.items(before, after);
-            return normalized.unrecorded.iter().all(|fact| skipped(&skip, &fact.path))
-                && residual_paths(&Content::of(&old, endpoints), &Content::of(&new, None), &skip).is_empty();
+        if let Some(facts) = &self.facts {
+            // A volatile value that differs, even within tolerance, is listed, so it can't hide either: facts are
+            // normalized only where nothing volatile differs.
+            let (varied, protect) = self.judged(*before, *after);
+            if !varied.is_empty() {
+                return false;
+            }
+            if let Some(normalized) = facts.normalize(before, after, &protect) {
+                let (old, new) = normalized.items(before, after);
+                return normalized.unrecorded.is_empty()
+                    && residual_paths(&Content::of(&old, endpoints), &Content::of(&new, None), &skip).is_empty();
+            }
         }
         if skip.below.is_empty() {
             return Content::of(before, endpoints) == Content::of(after, None);
@@ -189,7 +197,7 @@ impl Declarations {
     /// comparison, so a fact there is never reported `unrecorded`.
     pub fn assess(&self, before: ItemRef, after: ItemRef, endpoints: Option<&HashMap<String, String>>) -> Assessment {
         let (varied, skip) = self.judged(before, after);
-        let Some(mut normalized) = self.facts.as_ref().and_then(|facts| facts.normalize(&before, &after)) else {
+        let Some(normalized) = self.facts.as_ref().and_then(|facts| facts.normalize(&before, &after, &skip)) else {
             let residual = residual_paths(&Content::of(&before, endpoints), &Content::of(&after, None), &skip);
             return Assessment {
                 varied,
@@ -197,34 +205,13 @@ impl Declarations {
                 unrecorded: Vec::new(),
             };
         };
-        let mut unrecorded: Vec<Unrecorded> = std::mem::take(&mut normalized.unrecorded);
-        unrecorded.retain(|fact| !skipped(&skip, &fact.path));
         let (old, new) = normalized.items(&before, &after);
         Assessment {
             varied,
             residual: residual_paths(&Content::of(&old, endpoints), &Content::of(&new, None), &skip),
-            unrecorded,
+            unrecorded: normalized.unrecorded.clone(),
         }
     }
-}
-
-/// Whether a fact's path in an item is at or below a path `skip` sets aside.
-fn skipped(skip: &Skip, path: &[PathStep]) -> bool {
-    let mut node = skip;
-    for step in path {
-        if node.here {
-            return true;
-        }
-        let key = match step {
-            PathStep::Key(key) => key.clone(),
-            PathStep::Index(index) => index.to_string(),
-        };
-        match node.below.get(&key) {
-            Some(below) => node = below,
-            None => return false,
-        }
-    }
-    node.here
 }
 
 /// How a declaration judges one of its concrete paths, its `*` segments

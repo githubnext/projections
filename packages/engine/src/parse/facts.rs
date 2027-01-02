@@ -47,7 +47,7 @@ pub(crate) fn fluency(
         levels.push((*owner_name, stated as u32));
     }
     for owner_name in std::iter::once(&schema).chain(vocabularies) {
-        if level(owner_name) > 0 && !levels.iter().any(|(name, _)| name == owner_name) {
+        if level(owner_name) != 0 && !levels.iter().any(|(name, _)| name == owner_name) {
             return Err(fail(
                 "missing-fluency",
                 path,

@@ -81,11 +81,17 @@ impl Draft<'_> {
                 replace_version_attributes(&mut self.definition, &Value::Null);
             }
             Extractor::Starter(language) => {
-                let language = language.or_else(|| detect_language(&crate::project::directory(self.root))).context(
-                    "Choose the extractor's language with --language node, python, java, go or swift. \
-                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, pom.xml, build.gradle, build.gradle.kts, go.mod or Package.swift at the project's root says which toolchain this project uses; \
-                     for another language, write the program and pass --command",
-                )?;
+                let language = language
+                    .or_else(|| detect_language(&crate::project::directory(self.root)))
+                    .ok_or_else(|| {
+                        super::InitRefused::error(
+                            super::Refusal::LanguageRequired,
+                            "Choose the extractor's language with --language node, python, java, go or swift. \
+                             No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, pom.xml, build.gradle, build.gradle.kts, go.mod or Package.swift at the project's root says which toolchain this project uses; \
+                             for another language, write the program and pass --command"
+                                .to_owned(),
+                        )
+                    })?;
                 let program = format!("{}/{}", self.component, language.file());
                 self.files.push((program.clone(), fill(language.template(), self.values)));
                 for (companion, template) in language.companions() {

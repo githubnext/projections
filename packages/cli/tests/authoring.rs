@@ -110,6 +110,36 @@ fn explore_reports_ambiguous_workspace_package_manager_as_configuration() {
 }
 
 #[test]
+fn init_with_json_prints_what_it_wrote_and_refuses_with_a_code() {
+    // No manifest says the project's language: the refusal's code says to choose one.
+    let repo = repository(None);
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let refused = cli(root, &["init", "flags", "--no-skill", "--json"]);
+    assert!(!refused.status.success());
+    let report: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert_eq!(report["format"], "projections.error");
+    assert_eq!(report["error"]["code"], "LANGUAGE_REQUIRED", "{report}");
+    let document: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["init", "flags", "--language", "node", "--no-skill", "--json"],
+    )))
+    .unwrap();
+    assert_eq!(document["format"], "projections.init");
+    assert!(
+        document["created"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(".github/projections/flags/projection.json")),
+        "{document}"
+    );
+    assert!(document["prompt"].as_str().unwrap().contains("\"flags\""), "{document}");
+    let again = cli(root, &["init", "flags", "--no-skill", "--json"]);
+    let report: Value = serde_json::from_slice(&again.stdout).unwrap();
+    assert_eq!(report["error"]["code"], "PROJECTION_EXISTS", "{report}");
+}
+
+#[test]
 fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdirectory() {
     let repo = repository(Some("package.json"));
     let root = repo.path();
@@ -511,6 +541,11 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     fs::write(&view, "// edited\n").unwrap();
     let error = fail(cli(root, &["init", "flags", "--renderer", "custom"]));
     assert!(error.contains("already has files"), "{error}");
+    // With --json, the refusal's code says why, for a host that offers the fix.
+    let refused = cli(root, &["init", "flags", "--renderer", "custom", "--json"]);
+    assert!(!refused.status.success());
+    let report: Value = serde_json::from_slice(&refused.stdout).unwrap();
+    assert_eq!(report["error"]["code"], "PROJECTION_EXISTS", "{report}");
     assert_eq!(fs::read_to_string(&view).unwrap(), "// edited\n");
 
     // The starter comparator passes the starter tests.

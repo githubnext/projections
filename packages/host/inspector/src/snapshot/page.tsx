@@ -26,8 +26,8 @@ import {customRendererPath, type ComparisonReview} from '@githubnext/projections
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
 import {snapshotDrawn} from './drawn.js'
-import {frames, markSnapshot, markWaiting, quiet} from './marker.js'
-import {snapshotReadiness, snapshotWaiting} from './readiness.js'
+import {frames, markFailure, markSnapshot, markWaiting, quiet} from './marker.js'
+import {snapshotReadiness, snapshotWaiting, type SnapshotFailure} from './readiness.js'
 import {snapshotScope} from './scope.js'
 import type {SnapshotSettings} from './settings.js'
 import {usePageViewport} from './viewport.js'
@@ -147,7 +147,7 @@ export function SnapshotPage({
     playing: false,
     loop: false,
   })
-  const [failure, setFailure] = useState<string | undefined>()
+  const [failure, setFailure] = useState<SnapshotFailure | undefined>()
   const renderer = projection.renderer
   const keys: PaneKey[] = twoPaneMode(projection.mode) && comparing ? ['before', 'after'] : ['main']
   const panes = keys.map(key => projection.panes[key])
@@ -190,10 +190,10 @@ export function SnapshotPage({
   const waiting = readiness === 'waiting' ? snapshotWaiting(assessed) : undefined
   useEffect(() => markWaiting(waiting), [waiting])
   // The first failure is the snapshot's.
-  if (!failure && typeof readiness === 'object') setFailure(readiness.failure)
+  if (!failure && typeof readiness === 'object') setFailure(readiness)
   useEffect(() => {
     if (failure) {
-      markSnapshot('failed', failure)
+      markFailure(failure)
       return undefined
     }
     if (readiness !== 'painted') return undefined
@@ -240,7 +240,7 @@ export function SnapshotPage({
   const labels = comparing
     ? {before: sideLabel(snapshot.before, settings.subjects?.before), after: sideLabel(snapshot.after, settings.subjects?.after)}
     : undefined
-  return <SnapshotFrame projection={projection} settings={settings} comparing={comparing} failure={failure} labels={labels} />
+  return <SnapshotFrame projection={projection} settings={settings} comparing={comparing} failure={failure?.failure} labels={labels} />
 }
 
 /**

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/version/v0.json",
+  "title": "CLI version",
+  "description": "What the CLI can do (`projections --version --json`), so a script asks it rather than reading the words an option is refused in.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "cli", "capabilities", "helpers"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.version"},
+    "version": {"type": "number", "const": 0},
+    "cli": {
+      "description": "The CLI's version: the release, or `<next>-dev.<commit>` for a development build.",
+      "type": "string"
+    },
+    "capabilities": {
+      "description": "What this CLI can do, each a stable name a script checks for before relying on it (decision 0234): `apng`, `apng-color-modes`, `color-mode`, `color-modes`, `image-themes`, `init-json`, `locale`, `max-width`, `not-comparable`, `notes-file`, `pr-artifact-art` and `renderer-bundle`. A later CLI may list more. A CLI from before this document lists none: compare its version instead.",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "helpers": {
+      "description": "The sets of extractor helpers this build embeds, by their directory under `helpers` (`dotnet-programs`, `java-sdk`, `node` …): none for a source build, and a build without a toolchain leaves its set out.",
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  }
+}

@@ -83,8 +83,7 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
         return Err(HttpError::new(StatusCode::FORBIDDEN, "Offline review never runs repository code"));
     }
     if !state.trust {
-        return Err(HttpError::new(
-            StatusCode::FORBIDDEN,
+        return Err(HttpError::trust_required(
             "Preparing runs the repository's prepare steps, which are repository code: trust the workspace (serve --stdio --trust)",
         ));
     }

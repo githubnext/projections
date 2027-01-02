@@ -1,5 +1,6 @@
 import type {PlaybackFrame} from '@githubnext/projections-host'
 import type {DrawnSize} from '@githubnext/projections-renderer-sdk/protocol'
+import type {SnapshotFailure} from './readiness.js'
 
 export {quiet} from '../constants.js'
 
@@ -24,6 +25,7 @@ export function markSnapshot(
   step?: string,
 ): void {
   const data = document.documentElement.dataset
+  delete data.projectionsSnapshotFailure
   if (state === 'ready' && viewport) data.projectionsSnapshotViewport = viewport
   else delete data.projectionsSnapshotViewport
   if (state === 'ready' && colorMode) data.projectionsSnapshotColorMode = colorMode
@@ -38,6 +40,15 @@ export function markSnapshot(
   else delete data.projectionsSnapshot
   if (message) data.projectionsSnapshotError = message
   else delete data.projectionsSnapshotError
+}
+
+/**
+ * Marks the snapshot failed with `failure`'s message and, when it has one, its kind
+ * (`data-projections-snapshot-failure`), which a capture branches on rather than the message's words.
+ */
+export function markFailure({failure, kind}: SnapshotFailure): void {
+  markSnapshot('failed', failure)
+  if (kind) document.documentElement.dataset.projectionsSnapshotFailure = kind
 }
 
 /** Says what a snapshot that isn't ready yet waits for (see `snapshotWaiting`), or nothing. */

@@ -28,12 +28,25 @@ export const maxArtifactBytes = artifactByteLimit
 export class ArtifactError extends Error {
   /** One error diagnostic: the code above, the JSON Pointer `path` into the artifact and the message. */
   readonly diagnostics: readonly Diagnostic[]
+  /**
+   * For `ARTIFACT_RULES`, why the comparator's rules failed when their runtime said, as its error code (`deadline`,
+   * `out-of-fuel`, `memory-limit`, `input-too-large`, `output-too-large` …), which a host branches on rather than the
+   * message's words (decision 0234).
+   */
+  readonly reason: string | undefined
 
-  constructor(code: string, path: string, message: string) {
+  constructor(code: string, path: string, message: string, reason?: string) {
     super(message)
     this.name = 'ArtifactError'
     this.diagnostics = [{severity: 'error', code, path, message}]
+    this.reason = reason
   }
+}
+
+/** The error code a comparator runtime's failure carries (`ComparatorRuntimeError.code`), when it has one. */
+const runtimeCode = (error: unknown): string | undefined => {
+  const code = isObject(error) ? error['code'] : undefined
+  return typeof code === 'string' ? code : undefined
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -239,6 +252,7 @@ async function rerunCustom(
       'ARTIFACT_RULES',
       '/comparator',
       `The comparator ${custom.id} is invalid: ${error instanceof Error ? error.message : String(error)}`,
+      runtimeCode(error),
     )
   }
   if (digest !== value.comparator.digest) {
@@ -260,6 +274,7 @@ async function rerunCustom(
       'ARTIFACT_RULES',
       '/comparator',
       `The comparator ${custom.id} failed: ${error instanceof Error ? error.message : String(error)}`,
+      runtimeCode(error),
     )
   }
   const comparison = await engine.validateComparison(before.extraction, after.extraction, output)

@@ -372,8 +372,21 @@ fn comparison_is_recomputed_and_rejects_supplied_claim_tampering() {
         compare_extractions(&before, &redefined),
         "declared sources of the definition's extractor or comparator differ",
     );
+    // What differs is a code and a part, which the Action reads, never the message's words.
+    let apart = |result: anyhow::Result<Value>| {
+        let report = projections_cli::diagnostics::report(&result.unwrap_err());
+        (report["code"].clone(), report["part"].clone())
+    };
+    assert_eq!(
+        apart(compare_extractions(&before, &redefined)),
+        (json!("NOT_COMPARABLE"), json!("definition"))
+    );
     redefined["provenance"]["definition"]["description"] = json!("Changed");
     error_contains(compare_extractions(&before, &redefined), "projection definition itself differs");
+    assert_eq!(
+        apart(compare_extractions(&before, &redefined)),
+        (json!("NOT_COMPARABLE"), json!("definition"))
+    );
     let mut custom = after.clone();
     let mut custom_before = before.clone();
     for document in [&mut custom, &mut custom_before] {
@@ -387,7 +400,15 @@ fn comparison_is_recomputed_and_rejects_supplied_claim_tampering() {
     incompatible["extraction"]["schema"] = json!("graph/v0");
     refresh_digest(&mut incompatible);
     error_contains(compare_extractions(&before, &incompatible), "share one domain schema");
+    assert_eq!(
+        apart(compare_extractions(&before, &incompatible)),
+        (json!("NOT_COMPARABLE"), json!("schema"))
+    );
     error_contains(compare_extractions(&before, &saved("other", "After")), "different projections");
+    assert_eq!(
+        apart(compare_extractions(&before, &saved("other", "After"))),
+        (json!("NOT_COMPARABLE"), json!("projection"))
+    );
     let unchanged = compare_extractions(&before, &before).unwrap();
     assert_eq!(unchanged["comparison"]["changes"], json!([]));
 }

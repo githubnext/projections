@@ -373,10 +373,13 @@ test('a comparison made by a custom comparator verifies only with its comparator
   const failing = {
     ...runtime,
     compare: async () => {
-      throw new Error('out of fuel')
+      throw Object.assign(new Error('the comparator ran out of fuel'), {code: 'out-of-fuel'})
     },
   }
   assert.equal(await code(saved, {bytes: rules, runtime: failing}), 'ARTIFACT_RULES /comparator')
+  // Why, as the runtime's code: a host tells a bound it hit from a broken comparator by it, never by the words.
+  const refused = await loadArtifact(encode(saved), {engine, rules: {bytes: rules, runtime: failing}}).catch(error => error)
+  assert.equal(refused.reason, 'out-of-fuel')
   const invalid = {
     ...runtime,
     check: async () => {

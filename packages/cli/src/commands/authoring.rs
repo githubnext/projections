@@ -79,6 +79,9 @@ pub struct Init {
     /// Don't write, update or move the agent skill; projections help authoring prints its guide
     #[arg(long, requires = "id", conflicts_with_all = ["skills_dir", "claude"])]
     pub no_skill: bool,
+    /// Print the projections.init document: the files it wrote and the prompt for a coding agent
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Args)]
@@ -334,6 +337,9 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
     text.push_str(&format!(
         "\nAsk your coding agent:\n  {prompt}\n\nprojections help authoring prints the guide the agent follows.\n"
     ));
+    if args.json {
+        return output(&scaffold::init_document(&report, &prompt, &text), None, 1024 * 1024);
+    }
     io::stdout().lock().write_all(text.as_bytes())?;
     Ok(())
 }

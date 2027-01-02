@@ -3,7 +3,7 @@
 //! the Engine normalizes the rest as the extraction. Reading the parsed object rather than the text means a key however
 //! it is spelled (`"warn\u0069ngs"`) is the same key.
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use projections_extractor_sdk::Diagnostic;
 use serde_json::{Value, json};
 
@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 const FAILURE: &str = "failure";
 
 /// The extraction a successful extractor wrote to `stdout`, normalized by the Engine, and the warnings it reported beside
-/// it. Fails as the Engine's `decode` does (`Engine rejected input: [...]`) for output it rejects, and for output carrying
+/// it. Fails as the Engine's `decode` does ([`projections_extractor_sdk::EngineRejected`]) for output it rejects, and for output carrying
 /// a failure report though the extractor succeeded.
 pub(super) fn read(stdout: &str) -> Result<(Value, Vec<Diagnostic>)> {
     if stdout.len() > projections_engine::MAX_EXTRACTION_BYTES {
@@ -48,7 +48,7 @@ fn rejected(failure: projections_engine::Failure) -> anyhow::Error {
         .into_iter()
         .map(|diagnostic| json!({"severity": "error", "code": diagnostic.code, "path": diagnostic.path, "message": diagnostic.message}))
         .collect();
-    anyhow!("Engine rejected input: {}", Value::Array(diagnostics))
+    projections_extractor_sdk::EngineRejected(Value::Array(diagnostics)).into()
 }
 
 #[cfg(test)]

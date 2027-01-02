@@ -1,15 +1,15 @@
 //! Comparing extractions with the default or a custom comparator, and
 //! validating comparison documents.
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use super::attribution::{attribution, check_saved_attribution, ordered_notices};
 use super::builtin::{builtin_comparator, definition_builtin};
 use super::missing::missing_input_notices;
+use super::pairing::pairing_mismatch;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use crate::notice::{self, Notice};
-use projections_engine::Pairing;
 
 /// A comparator that failed as it ran, in the runtime's words: `Comparator {comparator} failed ({code}): {message}`.
 /// Its `code` is the runtime's, which names the kind of failure apart from the details of this run, such as the
@@ -223,37 +223,6 @@ pub fn run_custom_comparator_with_coverage(
     (comparison, coverage)
 }
 
-/// Explains why two extractions can't be compared, or `None` when they can:
-/// the engine pairs them ([`projections_engine::pairing`]), and they must share
-/// one domain schema.
-pub fn pairing_mismatch(before: &Value, after: &Value) -> Option<String> {
-    let (old, new) = (&before["provenance"], &after["provenance"]);
-    let differ = |why: String| {
-        Some(format!(
-            "Compared extractions come from different projection definitions ({} and {}): {why}. Extract both revisions with one definition",
-            old["definitionDigest"], new["definitionDigest"],
-        ))
-    };
-    match projections_engine::pairing(before, after) {
-        Err(failure) => return Some(format!("Compared extractions can't be paired: {}", failure[0])),
-        Ok(Pairing::Same) => {}
-        Ok(Pairing::Projection) => {
-            return Some(format!(
-                "Compared extractions come from different projections ({} and {})",
-                before["projection"]["id"], after["projection"]["id"]
-            ));
-        }
-        Ok(Pairing::Definition(differing)) => {
-            return differ(format!("the projection definition itself differs ({})", differing.join(", ")));
-        }
-        Ok(Pairing::Components) => return differ("the declared sources of the definition's extractor or comparator differ".into()),
-    }
-    if before["extraction"]["schema"] != after["extraction"]["schema"] {
-        return Some("Compared extractions must share one domain schema".into());
-    }
-    None
-}
-
 /// Compares two saved extractions of one projection definition with its
 /// default comparator.
 pub fn compare_extractions(before: &Value, after: &Value) -> Result<Value> {
@@ -276,7 +245,7 @@ pub fn compare_extractions_from(before: &Value, after: &Value, rules: Option<&[u
     let before = validate_extraction(before)?;
     let after = validate_extraction(after)?;
     if let Some(mismatch) = pairing_mismatch(&before, &after) {
-        bail!("{mismatch}");
+        return Err(mismatch.into());
     }
     let definition = &before["provenance"]["definition"];
     let options = definition["comparator"].get("options").cloned().unwrap_or_else(|| json!({}));
@@ -526,7 +495,7 @@ fn as_saved(value: &Value, notices: Vec<Notice>) -> Result<Value> {
     let before = validate_extraction(&value["before"])?;
     let after = validate_extraction(&value["after"])?;
     if let Some(mismatch) = pairing_mismatch(&before, &after) {
-        bail!("{mismatch}");
+        return Err(mismatch.into());
     }
     sha256_digest(&value["comparator"]["digest"], "comparator.digest")?;
     let comparison =

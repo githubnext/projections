@@ -27,7 +27,9 @@ domain schemas an extraction's `schema` field selects.
 | [CLI explore candidates](cli-explore.md) | `https://schemas.projections.githubnext.com/cli/explore/v0.json` | The built-in projections that apply to the repository (`projections explore --list --json`). |
 | [CLI extractor](cli-extractor.md) | `https://schemas.projections.githubnext.com/cli/extractor/v0.json` | One built-in extractor: its inputs, schema, renderer and definition template (`projections extractor view --json`). |
 | [CLI extractor list](cli-extractors.md) | `https://schemas.projections.githubnext.com/cli/extractors/v0.json` | The built-in extractors (`projections extractor list --json`). |
+| [CLI init](cli-init.md) | `https://schemas.projections.githubnext.com/cli/init/v0.json` | What `projections init --json` wrote, and the prompt for a coding agent. A refusal is a `projections.error` with the code `PROJECTION_EXISTS` or `LANGUAGE_REQUIRED`. |
 | [CLI list](cli-list.md) | `https://schemas.projections.githubnext.com/cli/list/v0.json` | The projections a revision defines, read without running anything (`projections list --json`). |
+| [CLI notes](cli-notes.md) | `https://schemas.projections.githubnext.com/cli/notes/v0.json` | The notes and warnings drawing gave (`show` or `compare` with `--notes FILE`), which it also says on stderr. |
 | [CLI prepare](cli-prepare.md) | `https://schemas.projections.githubnext.com/cli/prepare/v0.json` | The environment's prepare steps, run in the working tree or a commit's workspace (`projections prepare --json`). |
 | [CLI pull request review](cli-pull-request.md) | `https://schemas.projections.githubnext.com/cli/pull-request/v0.json` | A pull request reviewed without running its code, with the base's definitions (`projections pr --json`). |
 | [CLI viewer screenshot](cli-screenshot.md) | `https://schemas.projections.githubnext.com/cli/screenshot/v0.json` | The PNG `projections view screenshot --json` wrote, and what it shows. |
@@ -35,6 +37,7 @@ domain schemas an extraction's `schema` field selects.
 | [CLI sweep line](cli-sweep-line.md) | `https://schemas.projections.githubnext.com/cli/sweep-line/v0.json` | One line of a streamed sweep (`projections explore --sweep --json-lines`). |
 | [CLI sweep](cli-sweep.md) | `https://schemas.projections.githubnext.com/cli/sweep/v0.json` | Each candidate and adopted projection tried on recent changes (`projections explore --sweep --json`). |
 | [CLI validation](cli-validation.md) | `https://schemas.projections.githubnext.com/cli/validation/v0.json` | A valid saved extraction, comparison or scenarios document (`projections validate --json`). |
+| [CLI version](cli-version.md) | `https://schemas.projections.githubnext.com/cli/version/v0.json` | What the CLI can do (`projections --version --json`), so a script asks it rather than reading the words an option is refused in. |
 | [CLI viewer](cli-view.md) | `https://schemas.projections.githubnext.com/cli/view/v0.json` | What the viewer shows and what the person selected (`projections view show\|current\|refresh --json`). |
 | [CLI workspace clean](cli-workspace-clean.md) | `https://schemas.projections.githubnext.com/cli/workspace-clean/v0.json` | The workspaces `projections workspace clean --json` removed, and those it kept. |
 | [CLI workspace list](cli-workspaces.md) | `https://schemas.projections.githubnext.com/cli/workspaces/v0.json` | The workspaces Projections keeps for the repository (`projections workspace list --json`). |

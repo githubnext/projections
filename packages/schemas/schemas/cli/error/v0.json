@@ -57,15 +57,47 @@
             "INVALID_EXTRACTION",
             "INVALID_INPUT",
             "INVALID_DEFINITION",
+            "NOT_COMPARABLE",
+            "PROJECTION_EXISTS",
+            "LANGUAGE_REQUIRED",
             "ERROR"
           ]
         },
         "message": {"type": "string"},
+        "part": {
+          "description": "For `NOT_COMPARABLE`, what of the two extractions differs: `definition`, the projection's definition or its extractor's or comparator's sources; `projection`, the projection itself; `schema`, their domain schemas; or `pairing`, when the Engine couldn't pair them at all.",
+          "enum": ["definition", "projection", "schema", "pairing"]
+        },
         "hint": {"description": "What to do next.", "type": "string"},
         "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
         "stderr": {
           "description": "A failed extractor's standard error, for `EXTRACTOR_FAILED`.",
           "type": "string"
+        },
+        "failure": {
+          "description": "For `EXTRACTOR_FAILED`, the failure the extractor reported itself (the protocol's failure report), as fields: a script reads these rather than `message`, which words them for a person. Absent when it reported none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary"],
+          "properties": {
+            "summary": {"description": "What went wrong, in the extractor's words.", "type": "string"},
+            "first": {
+              "description": "The first error it found, located when it knows where.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["message"],
+              "properties": {
+                "message": {"type": "string"},
+                "path": {"type": "string"},
+                "line": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                "column": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+                "code": {
+                  "description": "The tool's own code for the error, such as `TS2304`.",
+                  "type": "string"
+                }
+              }
+            }
+          }
         },
         "words": {
           "description": "For `EXTRACTOR_FAILED`, the failure summary the extractor reported, as messages of the extractor SDKs' catalog (`packages/extractors/sdk/messages/en.json`), shown in order, when its SDK said it in its own words: a viewer words them in its language in place of the summary within `message`. Absent for a summary in the extractor's own words.",

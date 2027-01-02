@@ -214,6 +214,7 @@ fn wants_json(command: &Commands) -> bool {
     match command {
         Commands::Show(args) => args.format.json || args.format.output.is_some(),
         Commands::Compare(args) => args.format.json || args.format.output.is_some(),
+        Commands::Init(args) => args.json,
         Commands::Check(args) => args.json,
         Commands::Enforce(args) => args.format.json || args.format.output.is_some(),
         Commands::Doctor(args) => args.json,
@@ -238,6 +239,16 @@ fn wants_json(command: &Commands) -> bool {
 }
 
 fn main() -> std::process::ExitCode {
+    // `--version --json`: what this CLI can do, for a script that runs a CLI it didn't build.
+    let arguments: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if projections_cli::capabilities::asks_for_document(&arguments) {
+        let mut text = projections_cli::capabilities::document().to_string();
+        text.push('\n');
+        return match io::stdout().lock().write_all(text.as_bytes()) {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(_) => std::process::ExitCode::FAILURE,
+        };
+    }
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {

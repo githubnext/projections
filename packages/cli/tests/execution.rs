@@ -1360,7 +1360,7 @@ fn a_projections_workflow_only_on_a_branch_is_named_rather_than_blamed_on_a_path
                 ),
                 (
                     "*\"contents/.github/workflows/projections.yml\"*",
-                    "echo 'gh: Not Found (HTTP 404)' >&2; exit 1",
+                    r#"printf 'HTTP/2.0 404 Not Found\r\nContent-Type: application/json\r\n\r\n{"message":"Not Found"}'; echo 'gh: Not Found (HTTP 404)' >&2; exit 1"#,
                 ),
                 ("*\"contents/.github/workflows/ci.yml\"*", "printf 'jobs: {}\\n'"),
                 (

@@ -74,11 +74,13 @@ fn apply(root: &Path, changes: Vec<Change>, expected: Option<&str>, dry_run: boo
     if dry_run {
         return Ok(result);
     }
-    if let Some(expected) = expected {
-        ensure!(
-            expected == current_digest,
-            "The files changed since the preview; review the new difference first"
-        );
+    if let Some(expected) = expected
+        && expected != current_digest
+    {
+        return Err(crate::definition_file::PreviewChanged(
+            "The files changed since the preview; review the new difference first".to_owned(),
+        )
+        .into());
     }
     for change in changes.iter().filter(|change| change.before.as_deref() != Some(&change.after)) {
         let path = root.join(&change.path);
@@ -100,9 +102,7 @@ fn apply(root: &Path, changes: Vec<Change>, expected: Option<&str>, dry_run: boo
 }
 
 /// The precondition failure a write reports, for a `409` response.
-pub fn is_conflict(error: &anyhow::Error) -> bool {
-    error.to_string().contains("changed since the preview")
-}
+pub use crate::definition_file::is_conflict;
 
 fn definition_text(definition: &Value) -> Result<String> {
     json_text::render(definition, None, &json_text::DEFINITION_ORDER)

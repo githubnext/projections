@@ -80,11 +80,10 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
     {
         Ok(listed) => listed,
         Err(error) => {
-            let message = format!("{error:#}");
-            let reason = if message.contains("No such file") || message.contains("not found") {
+            let reason = if gh_missing(&error) {
                 "needs the GitHub CLI (gh)".to_owned()
             } else {
-                message.lines().next().unwrap_or_default().to_owned()
+                format!("{error:#}").lines().next().unwrap_or_default().to_owned()
             };
             return Ok(json!({"available": false, "reason": reason, "pulls": [], "branch": null}));
         }
@@ -200,6 +199,14 @@ pub fn pair(runner: &Runner, request: &Value) -> Result<Value> {
         }
     }
     bail!("No {base} branch here to compare pull request #{number} with")
+}
+
+/// Whether `gh` couldn't run because it isn't installed: its start failed with the system's "not found".
+fn gh_missing(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<crate::runtime::StartFailure>())
+        .any(|failure| failure.error.kind() == std::io::ErrorKind::NotFound)
 }
 
 #[cfg(test)]

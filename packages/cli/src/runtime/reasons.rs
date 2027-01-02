@@ -441,6 +441,7 @@ done";
             stderr: b"Extractor typescript-public-api: TypeScript reported 2 errors\nType 'null' is not assignable to type 'string'.\n"
                 .to_vec(),
             timed_out: false,
+            cause: super::super::Cause::Exit,
             overflow: None,
             runner_git: false,
             log: None,
@@ -478,6 +479,7 @@ done";
             stdout: report.as_bytes().to_vec(),
             stderr: stderr.as_bytes().to_vec(),
             timed_out: false,
+            cause: super::super::Cause::Exit,
             overflow: None,
             runner_git: false,
             log: None,
@@ -514,6 +516,7 @@ done";
                 stdout: report.to_string().into_bytes(),
                 stderr: Vec::new(),
                 timed_out: false,
+                cause: super::super::Cause::Exit,
                 overflow: None,
                 runner_git: false,
                 log: None,

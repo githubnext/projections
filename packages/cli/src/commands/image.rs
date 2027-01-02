@@ -156,6 +156,10 @@ pub struct Png {
     /// scripts can't run. It leaves custom renderers out
     #[arg(long, value_name = "FILE", conflicts_with = "playback")]
     pub pr_artifact: Option<PathBuf>,
+    /// Also write the notes and warnings drawing gives (which it says on stderr too) to a new JSON FILE, a projections.notes
+    /// document, for a script that acts on them
+    #[arg(long, value_name = "FILE", requires = "shared")]
+    pub notes: Option<PathBuf>,
     /// Leave the Projections mark, drawn in text, out of the top of the --pr-artifact page's opening comment, which
     /// GitHub's Code view shows first; the comment still says what the file is
     #[arg(long, requires = "pr_artifact")]
@@ -306,7 +310,27 @@ pub(super) async fn draw(png: &Png, document: Value, runner: &Runner, source: De
     draw_with(png, document, runner, source, None, None, cancel).await
 }
 
-/// Draws `document`, with the renderer of `definition_revision` when given.
+/// The notes and warnings drawing gives: each said on stderr as it comes (`projections: note: …`), and kept for
+/// `--notes FILE`, which a script reads instead of stderr.
+#[derive(Default)]
+struct Said(Vec<Value>);
+
+impl Said {
+    fn note(&mut self, message: impl std::fmt::Display) {
+        let message = message.to_string();
+        eprintln!("projections: note: {message}");
+        self.0.push(json!({"severity": "note", "message": message}));
+    }
+
+    fn warning(&mut self, message: impl std::fmt::Display) {
+        let message = message.to_string();
+        eprintln!("projections: warning: {message}");
+        self.0.push(json!({"severity": "warning", "message": message}));
+    }
+}
+
+/// Draws `document`, with the renderer of `definition_revision` when given, then writes what it said to `--notes FILE`:
+/// whether it drew or failed, since a failure's notes can say why.
 pub(super) async fn draw_with(
     png: &Png,
     document: Value,
@@ -315,6 +339,40 @@ pub(super) async fn draw_with(
     definition_revision: Option<String>,
     renderer_bundle: Option<PathBuf>,
     cancel: Arc<AtomicBool>,
+) -> Result<Drawn> {
+    let mut said = Said::default();
+    let drawn = drawing(
+        png,
+        document,
+        runner,
+        source,
+        definition_revision,
+        renderer_bundle,
+        cancel,
+        &mut said,
+    )
+    .await;
+    if let Some(path) = &png.notes {
+        let notes = json!({"format": "projections.notes", "version": 0, "notes": said.0});
+        let written = crate::create_file(path, &serde_json::to_vec(&notes)?);
+        // A failed drawing's own error says more than a notes file that couldn't be written.
+        if drawn.is_ok() {
+            written?;
+        }
+    }
+    drawn
+}
+
+#[allow(clippy::too_many_arguments, reason = "draw_with's arguments, and what it said")]
+async fn drawing(
+    png: &Png,
+    document: Value,
+    runner: &Runner,
+    source: DefinitionSource,
+    definition_revision: Option<String>,
+    renderer_bundle: Option<PathBuf>,
+    cancel: Arc<AtomicBool>,
+    said: &mut Said,
 ) -> Result<Drawn> {
     if !png.draws() {
         return Ok(Drawn::Complete);
@@ -341,7 +399,7 @@ pub(super) async fn draw_with(
         }
     };
     if let Some(path) = &png.html {
-        export_html(path, html_export::export(&export(html_export::Target::File))?)?;
+        export_html(path, html_export::export(&export(html_export::Target::File))?, said)?;
     }
     if let Some(path) = &png.pr_artifact {
         let page = |withhold: Option<String>| html_export::Request {
@@ -352,9 +410,9 @@ pub(super) async fn draw_with(
             )))
         };
         let (exported, without_custom) = html_export::pr_artifact_page(page)?;
-        let bytes = export_html(path, exported)?;
+        let bytes = export_html(path, exported, said)?;
         if let Some(warning) = html_export::pr_artifact_warning(path, bytes, without_custom) {
-            eprintln!("projections: warning: {warning}");
+            said.warning(warning);
         }
     }
     if png.png.is_none() && !png.plays() {
@@ -406,10 +464,10 @@ pub(super) async fn draw_with(
         let also: Vec<snapshot::ColorMode> = png.color_modes()[1..].iter().map(|mode| mode.snapshot()).collect();
         let recording = snapshot::record(request, 1000.0 / png.fps, &also).await?;
         for notice in &recording.notices {
-            eprintln!("projections: note: {}", crate::render::printable_lines(notice));
+            said.note(crate::render::printable_lines(notice));
         }
         for warning in &recording.warnings {
-            eprintln!("projections: warning: {}", crate::render::printable_lines(warning));
+            said.warning(crate::render::printable_lines(warning));
         }
         let recorded = std::iter::once(recording.frames).chain(recording.others);
         let directories = png.themed(png.frames.as_deref());
@@ -431,18 +489,18 @@ pub(super) async fn draw_with(
     // Every color mode's image has the first's notices and warnings: only what differs is said again.
     let (first, _) = rendered.split_first().expect("an image for each color mode");
     for notice in &first.notices {
-        eprintln!("projections: note: {}", crate::render::printable_lines(notice));
+        said.note(crate::render::printable_lines(notice));
     }
     for warning in &first.warnings {
-        eprintln!("projections: warning: {}", crate::render::printable_lines(warning));
+        said.warning(crate::render::printable_lines(warning));
     }
     let mut drawn = Drawn::Complete;
     for ((_, path), image) in images.iter().zip(&rendered) {
         for notice in image.notices.iter().filter(|notice| !first.notices.contains(notice)) {
-            eprintln!("projections: note: {}", crate::render::printable_lines(notice));
+            said.note(crate::render::printable_lines(notice));
         }
         if let Some(incomplete) = &image.incomplete {
-            eprintln!("projections: warning: {}", crate::render::printable_lines(incomplete));
+            said.warning(crate::render::printable_lines(incomplete));
         }
         drawn = drawn.and(save(path, &image.png, image.incomplete.is_none())?);
     }
@@ -450,18 +508,18 @@ pub(super) async fn draw_with(
 }
 
 /// Writes the HTML export `exported` to the new file `path`, saying how large it is; returns its size.
-fn export_html(path: &Path, exported: html_export::Exported) -> Result<usize> {
+fn export_html(path: &Path, exported: html_export::Exported, said: &mut Said) -> Result<usize> {
     crate::create_file(path, &exported.html)?;
     let bytes = exported.html.len();
     for notice in &exported.notices {
-        eprintln!("projections: note: {}", crate::render::printable_lines(notice));
+        said.note(crate::render::printable_lines(notice));
     }
     if bytes > html_export::LARGE_BYTES {
-        eprintln!(
-            "projections: warning: {} is {}, which a browser may be slow to open",
+        said.warning(format!(
+            "{} is {}, which a browser may be slow to open",
             path.display(),
             html_export::size(bytes)
-        );
+        ));
     }
     eprintln!("Wrote {} ({})", path.display(), html_export::size(bytes));
     Ok(bytes)

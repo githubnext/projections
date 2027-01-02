@@ -205,6 +205,7 @@ fn an_extractor_that_times_out_in_a_partial_clone_is_told_to_fetch_first() {
             stdout: Vec::new(),
             stderr: Vec::new(),
             timed_out: true,
+            cause: super::super::Cause::Other,
             overflow: None,
             runner_git: false,
             log: None,

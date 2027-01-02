@@ -32,7 +32,20 @@ pub(super) struct Mark {
     pub waiting: String,
     /// The recording's step the page was ready for (`Step::id`), when `ready` after one.
     pub step: String,
+    /// What kind of failure it is, when `failed` and the page says (`data-projections-snapshot-failure`):
+    /// [`MODE_UNAVAILABLE`] for a mode the renderer lacks.
+    pub failure: String,
 }
+
+/// What reads a page's [`Mark`], as `[state, error, viewport, waiting, color mode, step, failure]`.
+pub(super) const MARK_EXPRESSION: &str = "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, \
+     projectionsSnapshotWaiting, projectionsSnapshotColorMode, projectionsSnapshotStep, projectionsSnapshotFailure}) => \
+     JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', \
+     projectionsSnapshotWaiting ?? '', projectionsSnapshotColorMode ?? '', projectionsSnapshotStep ?? '', \
+     projectionsSnapshotFailure ?? '']))(document.documentElement.dataset)";
+
+/// The kind of a page's failure when its renderer has no mode the capture asked for.
+pub(super) const MODE_UNAVAILABLE: &str = "mode-unavailable";
 
 /// A sample of the playback a recording asked the page to draw in place (`recording::step`): the name it gave the
 /// request, which the page marks once ready for it, and what it shows.
@@ -51,8 +64,8 @@ pub(super) enum Readiness {
     Ready,
     /// Still painting, or painted for another viewport: read it again.
     Waiting,
-    /// The page failed, with this message: nothing is saved.
-    Failed(String),
+    /// The page failed, saying why: nothing is saved.
+    Failed(PageFailed),
 }
 
 /// The message of a page that failed without saying why.
@@ -68,8 +81,11 @@ pub(super) fn viewport(width: u32, height: u32) -> String {
 pub(super) fn readiness(mark: &Mark, width: u32, height: u32, color_mode: ColorMode, step: Option<&Step>) -> Readiness {
     let stepped = step.is_none_or(|step| mark.step == step.id);
     match mark.state.as_str() {
-        "failed" if mark.error.is_empty() => Readiness::Failed(UNEXPLAINED_FAILURE.to_owned()),
-        "failed" => Readiness::Failed(mark.error.clone()),
+        "failed" if mark.error.is_empty() => Readiness::Failed(PageFailed::new(UNEXPLAINED_FAILURE.to_owned())),
+        "failed" => Readiness::Failed(PageFailed {
+            message: mark.error.clone(),
+            kind: mark.failure.clone(),
+        }),
         "ready" if mark.viewport == viewport(width, height) && mark.color_mode == color_mode.name() && stepped => Readiness::Ready,
         _ => Readiness::Waiting,
     }
@@ -103,18 +119,40 @@ impl fmt::Display for Unready {
 
 impl std::error::Error for Unready {}
 
-/// A page that reported a failure (`Readiness::Failed`), with its message: the capture fails, saving nothing, whenever
-/// it is read, even out of time.
+/// A page that reported a failure (`Readiness::Failed`), with its message and its kind when the page gave one
+/// ([`Mark::failure`]): the capture fails, saving nothing, whenever it is read, even out of time.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct PageFailed(pub String);
+pub(super) struct PageFailed {
+    pub message: String,
+    pub kind: String,
+}
+
+impl PageFailed {
+    /// A failure of no particular kind.
+    pub(super) fn new(message: String) -> Self {
+        Self {
+            message,
+            kind: String::new(),
+        }
+    }
+}
 
 impl fmt::Display for PageFailed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.message)
     }
 }
 
 impl std::error::Error for PageFailed {}
+
+/// Whether `error` is a snapshot page that failed because its renderer has no mode the capture asked for, as the page
+/// marks it ([`MODE_UNAVAILABLE`]).
+pub fn lacks_mode(error: &anyhow::Error) -> bool {
+    error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<PageFailed>())
+        .any(|failed| failed.kind == MODE_UNAVAILABLE)
+}
 
 /// `error`, from a capture whose deadline has passed (`past`, and not cancelled), as the capture out of time it is
 /// (`unready`): a browser call that ran out of time after the page was ready says no more than that. A page's failure,
@@ -255,6 +293,26 @@ mod tests {
         );
     }
 
+    /// A failure the page marks with a kind carries it, which a capture branches on rather than the message.
+    #[test]
+    fn a_failure_the_page_marks_carries_its_kind() {
+        let marked = Mark {
+            error: "The API renderer has no diff mode; it offers animated".to_owned(),
+            failure: MODE_UNAVAILABLE.to_owned(),
+            ..mark("failed", "")
+        };
+        let Readiness::Failed(failed) = readiness(&marked, 1280, 4096, ColorMode::Light, None) else {
+            panic!("a failed mark fails the capture");
+        };
+        assert_eq!(failed.kind, MODE_UNAVAILABLE);
+        assert!(super::lacks_mode(&anyhow::Error::from(failed)));
+        let unmarked = PageFailed::new("The API renderer has no diff mode; it offers animated".to_owned());
+        assert!(
+            !super::super::lacks_mode(&anyhow::Error::from(unmarked)),
+            "the words alone say nothing"
+        );
+    }
+
     /// A failure fails the capture at any viewport, with the page's message or one that says it failed.
     #[test]
     fn a_page_that_failed_fails_the_capture() {
@@ -264,11 +322,11 @@ mod tests {
         };
         assert_eq!(
             readiness(&failed, 1280, 4096, ColorMode::Light, None),
-            Readiness::Failed("The Graph renderer stopped".to_owned())
+            Readiness::Failed(PageFailed::new("The Graph renderer stopped".to_owned()))
         );
         assert_eq!(
             readiness(&mark("failed", ""), 1280, 4096, ColorMode::Light, None),
-            Readiness::Failed(UNEXPLAINED_FAILURE.to_owned())
+            Readiness::Failed(PageFailed::new(UNEXPLAINED_FAILURE.to_owned()))
         );
     }
 
@@ -304,7 +362,7 @@ mod tests {
         let timed_out = || anyhow::anyhow!("The browser did not answer Page.captureScreenshot in time");
         assert!(out_of_time(timed_out(), true, late).downcast_ref::<Unready>().is_some());
         assert!(out_of_time(timed_out(), false, late).downcast_ref::<Unready>().is_none());
-        let failed = out_of_time(PageFailed("The Graph renderer stopped".to_owned()).into(), true, late);
+        let failed = out_of_time(PageFailed::new("The Graph renderer stopped".to_owned()).into(), true, late);
         assert_eq!(failed.to_string(), "The Graph renderer stopped");
     }
 

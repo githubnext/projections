@@ -19,8 +19,7 @@ use crate::{
 pub(in crate::service) async fn write(state: &Arc<ServiceState>, body: &Value) -> Result<Value, HttpError> {
     let dry_run = body["dryRun"].as_bool().unwrap_or(false);
     if !dry_run && state.explore.is_none() && !state.trust {
-        return Err(HttpError::new(
-            StatusCode::FORBIDDEN,
+        return Err(HttpError::trust_required(
             "Writing repository files needs an explore session (a repository with no projections yet) or --trust (in VS Code, a trusted workspace)",
         ));
     }

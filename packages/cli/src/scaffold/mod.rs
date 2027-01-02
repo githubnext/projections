@@ -30,8 +30,10 @@ use write::creatable;
 pub(crate) use write::create;
 
 pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
+pub use outcome::{InitRefused, Refusal, init_document};
 
 mod matching_sdk;
+mod outcome;
 mod package;
 mod parts;
 mod sources;
@@ -357,10 +359,14 @@ pub fn init(options: Options) -> Result<Report> {
     let definition_path = definition_file(root, directory, id)?;
     let existing = exists(root, &definition_path);
     let mut definition = if existing {
-        ensure!(
-            options.extractor.is_some() || options.renderer.is_some() || options.comparator,
-            "Projection {id} already exists at {definition_path}. To add a part, pass --renderer custom, --comparator custom, or an extractor option"
-        );
+        if options.extractor.is_none() && options.renderer.is_none() && !options.comparator {
+            return Err(InitRefused::error(
+                Refusal::Exists,
+                format!(
+                    "Projection {id} already exists at {definition_path}. To add a part, pass --renderer custom, --comparator custom, or an extractor option"
+                ),
+            ));
+        }
         read_definition(&root.join(&definition_path))?
     } else {
         json!({"id": id})
@@ -423,10 +429,13 @@ pub fn init(options: Options) -> Result<Report> {
         .filter(|path| exists(root, path))
         .collect();
     if !conflicts.is_empty() {
-        bail!(
-            "Projection {id} already has files, so nothing was written: {}. Choose another ID, or edit them",
-            conflicts.join(", ")
-        );
+        return Err(InitRefused::error(
+            Refusal::Exists,
+            format!(
+                "Projection {id} already has files, so nothing was written: {}. Choose another ID, or edit them",
+                conflicts.join(", ")
+            ),
+        ));
     }
     if let Some(skill_file) = &skill_file {
         let mut planned = files

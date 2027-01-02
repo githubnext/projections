@@ -73,6 +73,18 @@ pub fn helpers_identity() -> Option<String> {
     (!HELPERS.is_empty()).then(|| crate::cache::identity(env!("CARGO_PKG_VERSION"), HELPERS))
 }
 
+/// The sets of extractor helpers this build embeds, each by its directory under `helpers` (`dotnet-programs`, `java-sdk`,
+/// `node` …), sorted: none for a source build, and a distribution built without a toolchain leaves its set out.
+pub fn embedded_helper_sets() -> Vec<&'static str> {
+    let mut sets: Vec<&str> = HELPERS
+        .iter()
+        .filter_map(|(path, _)| path.strip_prefix("helpers/")?.split('/').next())
+        .collect();
+    sets.sort_unstable();
+    sets.dedup();
+    sets
+}
+
 /// One embedded extractor helper file by its installed name (for example `helpers/java-sdk/projections-extractor.jar`),
 /// or `None` when this build doesn't embed it.
 pub fn embedded_helper(name: &str) -> Option<&'static [u8]> {

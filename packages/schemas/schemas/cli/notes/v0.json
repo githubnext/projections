@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/cli/notes/v0.json",
+  "title": "CLI notes",
+  "description": "The notes and warnings drawing gave (`show` or `compare` with `--notes FILE`), which it also says on stderr.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "notes"],
+  "properties": {
+    "format": {"type": "string", "const": "projections.notes"},
+    "version": {"type": "number", "const": 0},
+    "notes": {
+      "description": "In the order the CLI said them on stderr.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "message"],
+        "properties": {"severity": {"enum": ["note", "warning"]}, "message": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -70,12 +70,44 @@ export const CliErrorReportSchema = define(
         'INVALID_EXTRACTION',
         'INVALID_INPUT',
         'INVALID_DEFINITION',
+        'NOT_COMPARABLE',
+        'PROJECTION_EXISTS',
+        'LANGUAGE_REQUIRED',
         'ERROR',
       ]),
       message: Type.String(),
+      part: Type.Optional(
+        Type.Enum(['definition', 'projection', 'schema', 'pairing'], {
+          description:
+            "For `NOT_COMPARABLE`, what of the two extractions differs: `definition`, the projection's definition or its extractor's or comparator's sources; `projection`, the projection itself; `schema`, their domain schemas; or `pairing`, when the Engine couldn't pair them at all.",
+        }),
+      ),
       hint: Type.Optional(Type.String({description: 'What to do next.'})),
       diagnostics: Type.Array(CliDiagnosticSchema),
       stderr: Type.Optional(Type.String({description: "A failed extractor's standard error, for `EXTRACTOR_FAILED`."})),
+      failure: Type.Optional(
+        Closed(
+          {
+            summary: Type.String({description: "What went wrong, in the extractor's words."}),
+            first: Type.Optional(
+              Closed(
+                {
+                  message: Type.String(),
+                  path: Type.Optional(Type.String()),
+                  line: Type.Optional(Count),
+                  column: Type.Optional(Count),
+                  code: Type.Optional(Type.String({description: "The tool's own code for the error, such as `TS2304`."})),
+                },
+                {description: 'The first error it found, located when it knows where.'},
+              ),
+            ),
+          },
+          {
+            description:
+              "For `EXTRACTOR_FAILED`, the failure the extractor reported itself (the protocol's failure report), as fields: a script reads these rather than `message`, which words them for a person. Absent when it reported none.",
+          },
+        ),
+      ),
       words: Type.Optional(
         Type.Unsafe<StructuredMessage[]>({
           ...wordsSchema,

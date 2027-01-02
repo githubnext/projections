@@ -10,16 +10,31 @@ use axum::{
 use serde_json::{Value, json};
 
 const MAX_REQUEST_BYTES: usize = 4096;
-pub(super) struct HttpError(pub(super) StatusCode, pub(super) String);
+/// A refused request: its status, its message and its diagnostic's code.
+pub(super) struct HttpError(pub(super) StatusCode, pub(super) String, pub(super) &'static str);
+
+/// The code of a diagnostic that says nothing more specific.
+const RUNNER_ERROR: &str = "RUNNER_ERROR";
 
 impl HttpError {
     pub(super) fn new(status: StatusCode, message: impl Into<String>) -> Self {
-        Self(status, message.into())
+        Self(status, message.into(), RUNNER_ERROR)
+    }
+
+    /// A `403` that trust (`--trust`, or a trusted workspace) would grant, its diagnostic `TRUST_REQUIRED` so a client
+    /// can offer it.
+    pub(super) fn trust_required(message: impl Into<String>) -> Self {
+        Self(StatusCode::FORBIDDEN, message.into(), "TRUST_REQUIRED")
     }
 }
 
 pub(super) fn diagnostic(message: impl Into<String>) -> Value {
-    json!({"severity": "error", "code": "RUNNER_ERROR", "path": "", "message": message.into()})
+    coded(RUNNER_ERROR, message)
+}
+
+/// A diagnostic with `code`.
+fn coded(code: &str, message: impl Into<String>) -> Value {
+    json!({"severity": "error", "code": code, "path": "", "message": message.into()})
 }
 
 pub(super) fn error_diagnostics(error: &anyhow::Error) -> Vec<Value> {
@@ -28,7 +43,7 @@ pub(super) fn error_diagnostics(error: &anyhow::Error) -> Vec<Value> {
 
 impl IntoResponse for HttpError {
     fn into_response(self) -> Response {
-        json_response(self.0, json!({"diagnostics": [diagnostic(self.1)]}))
+        json_response(self.0, json!({"diagnostics": [coded(self.2, self.1)]}))
     }
 }
 

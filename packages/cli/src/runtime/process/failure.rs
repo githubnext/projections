@@ -5,6 +5,29 @@ use std::path::PathBuf;
 /// About how much of a failed process's stderr, and of what it wrote to stdout as log, its error shows.
 pub(in crate::runtime) const SHOWN_BYTES: usize = 4096;
 
+/// What failed a process first, which a caller reads rather than its message (decision 0234).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    /// It exited unsuccessfully.
+    Exit,
+    /// The runner's own I/O failed with the disk full (`io::ErrorKind::StorageFull`) while it ran it.
+    StorageFull,
+    /// Anything else the runner stopped it for or couldn't do: a timeout, a cancellation, too much output, a pipe.
+    Other,
+}
+
+impl Cause {
+    /// What failed a run first: `earlier`, the runner's own failure when it had one, else how it ended (`status`).
+    pub(in crate::runtime) fn of(earlier: Option<&anyhow::Error>, status: std::process::ExitStatus) -> Self {
+        match earlier {
+            Some(error) if crate::runtime::temporary::storage_full(error) => Cause::StorageFull,
+            Some(_) => Cause::Other,
+            None if status.success() => Cause::Other,
+            None => Cause::Exit,
+        }
+    }
+}
+
 /// A process that failed: what went wrong, and what it wrote.
 #[derive(Debug)]
 pub struct ProcessFailure {
@@ -13,6 +36,8 @@ pub struct ProcessFailure {
     pub(in crate::runtime) stderr: Vec<u8>,
     /// Whether it was stopped for running past its timeout.
     pub(in crate::runtime) timed_out: bool,
+    /// What failed it first ([`Cause`]).
+    pub(in crate::runtime) cause: Cause,
     /// When it wrote more to stdout than it may, how much it wrote, if no more
     /// than the runner counted.
     pub(in crate::runtime) overflow: Option<Option<u64>>,
@@ -35,6 +60,7 @@ impl ProcessFailure {
             stdout: Vec::new(),
             stderr: Vec::new(),
             timed_out: true,
+            cause: Cause::Other,
             overflow: None,
             runner_git: false,
             log: None,
@@ -53,6 +79,15 @@ impl ProcessFailure {
     /// Whether it was stopped for running past its timeout.
     pub fn timed_out(&self) -> bool {
         self.timed_out
+    }
+    /// Whether what failed it is that it exited unsuccessfully, not anything the runner stopped it for.
+    pub fn nonzero_exit(&self) -> bool {
+        self.cause == Cause::Exit
+    }
+
+    /// What the process wrote to stdout, as text.
+    pub fn stdout(&self) -> String {
+        String::from_utf8_lossy(&self.stdout).into_owned()
     }
 
     /// The process's stderr, as text.
@@ -93,6 +128,7 @@ impl ProcessFailure {
             stdout: Vec::new(),
             stderr: stderr.as_bytes().to_vec(),
             timed_out,
+            cause: if timed_out { Cause::Other } else { Cause::Exit },
             overflow: None,
             runner_git: false,
             log: None,

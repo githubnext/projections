@@ -148,19 +148,30 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
     }
     let extraction = crate::engine("normalize", json!({"extraction": value["extraction"]}))?;
     let canonical = crate::engine("canonicalize", json!({"extraction": extraction}))?;
-    let digest = value["digest"]
-        .as_str()
-        .context("Extraction digest mismatch: the document has no digest")?;
-    ensure!(
-        hex(digest, &[64]) && canonical["digest"].as_str() == Some(digest),
-        "Extraction digest mismatch: {DIGEST_MISMATCH}"
-    );
+    let Some(digest) = value["digest"].as_str() else {
+        return Err(DigestMismatch("Extraction digest mismatch: the document has no digest".to_owned()).into());
+    };
+    if !(hex(digest, &[64]) && canonical["digest"].as_str() == Some(digest)) {
+        return Err(DigestMismatch(format!("Extraction digest mismatch: {DIGEST_MISMATCH}")).into());
+    }
     Ok(json!({
         "format": "projections.extraction", "version": 0,
         "projection": metadata, "extraction": extraction,
         "provenance": normalized_provenance, "digest": digest,
     }))
 }
+
+/// A saved extraction whose digest doesn't match it (or that has none): it was changed after it was saved.
+#[derive(Debug)]
+pub struct DigestMismatch(String);
+
+impl std::fmt::Display for DigestMismatch {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for DigestMismatch {}
 
 /// Why a saved extraction's digest doesn't match it, and what to do instead.
 pub const DIGEST_MISMATCH: &str = "its extraction was changed after it was saved. To use a hand-edited extraction, name its projection with -p ID (compare --before-extraction … -p ID, show --from … -p ID): the extraction is then taken as extractor output and digested again";

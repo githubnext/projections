@@ -57,6 +57,7 @@ pub use recording::{PlaybackFrame, Recording, record};
 
 pub use color_modes::render_color_modes;
 pub use late::paint_timeout;
+pub use readiness::lacks_mode;
 pub use settings::{ColorMode, CustomRenderer, Focus, FocusOn, Frame, MAX_PIXELS, Mode, matte, validate_settings};
 pub use size::{Extent, Size};
 pub use width::{NARROWEST, READABLE};
@@ -444,18 +445,10 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
 /// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport, color mode and recording step it was ready at), `failed` (with its
 /// message) or empty (with what it waits for, when it says), which it also is while the page can't say yet (see `page::probe`).
 fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<readiness::Mark> {
-    let text = page::probe(
-        browser,
-        session,
-        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting, \
-         projectionsSnapshotColorMode, projectionsSnapshotStep}) => JSON.stringify([projectionsSnapshot ?? '', \
-         projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', projectionsSnapshotWaiting ?? '', \
-         projectionsSnapshotColorMode ?? '', projectionsSnapshotStep ?? '']))(document.documentElement.dataset)",
-        deadline,
-    )?;
+    let text = page::probe(browser, session, readiness::MARK_EXPRESSION, deadline)?;
     let value: Value = text
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(json!(["", "", "", "", "", ""]));
+        .unwrap_or(json!(["", "", "", "", "", "", ""]));
     let field = |index: usize| value[index].as_str().unwrap_or_default().to_owned();
     Ok(readiness::Mark {
         state: field(0),
@@ -464,6 +457,7 @@ fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result
         waiting: field(3),
         color_mode: field(4),
         step: field(5),
+        failure: field(6),
     })
 }
 
@@ -593,7 +587,7 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
         };
         match readiness::readiness(&last, options.width, options.height, options.color_mode, options.step.as_ref()) {
             readiness::Readiness::Ready => return Ok(()),
-            readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
+            readiness::Readiness::Failed(failed) => return Err(failed.into()),
             readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
         }
     }
@@ -633,7 +627,7 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
             options.color_mode,
             options.step.as_ref(),
         ) {
-            readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
+            readiness::Readiness::Failed(failed) => return Err(failed.into()),
             readiness::Readiness::Waiting if options.snapshot => {
                 // Captures from before it lapsed don't count, nor do the attempts they took; `deadline` still bounds it.
                 wait_ready(browser, session, options, deadline)?;

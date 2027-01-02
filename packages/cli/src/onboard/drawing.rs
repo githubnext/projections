@@ -247,8 +247,7 @@ pub fn on_demand(
         .map_or(Measure::Unmeasured, |comparison| draw(&comparison))
 }
 
-/// Whether a picture couldn't be drawn in diff mode because its renderer has none, as the snapshot page says
-/// (`The API renderer has no diff mode; it offers …`).
+/// Whether a picture couldn't be drawn in diff mode because its renderer has none, as the snapshot page marks it.
 fn lacks_diff(error: &anyhow::Error) -> bool {
-    format!("{error:#}").contains("has no diff mode")
+    snapshot::lacks_mode(error)
 }

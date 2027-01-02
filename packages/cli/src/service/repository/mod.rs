@@ -28,8 +28,7 @@ pub(super) async fn run_comparator_tests(state: &Arc<ServiceState>, request: Req
     // Rules run sandboxed, so running is always allowed; writing snapshots
     // changes repository files, so it needs the same grant as saving a definition.
     if input.update && !state.trust {
-        return Err(HttpError::new(
-            StatusCode::FORBIDDEN,
+        return Err(HttpError::trust_required(
             "Updating snapshots writes repository files: start with --trust",
         ));
     }
@@ -68,8 +67,7 @@ pub(super) async fn save_definition(state: &Arc<ServiceState>, request: Request)
     // Previewing is always allowed; writing changes repository code, so it
     // needs the same grant as running it.
     if !dry_run && !state.trust {
-        return Err(HttpError::new(
-            StatusCode::FORBIDDEN,
+        return Err(HttpError::trust_required(
             "Saving to a definition writes repository files: it needs --trust (in VS Code, a trusted workspace)",
         ));
     }

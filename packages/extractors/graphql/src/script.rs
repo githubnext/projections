@@ -1,4 +1,4 @@
-//! The `graphql-schema` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `graphql-schema` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/graphql`, and the context its stages get over the [`Api`]. With the `scripts` feature.
 //!
 //! The module exports `graphql`: the stage names (`graphql.TYPES` is [`STAGE_TYPES`], and so on), a factory for each

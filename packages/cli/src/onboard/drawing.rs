@@ -146,6 +146,7 @@ impl Drawing {
             timeout = timeout.min(left);
         }
         let request = |mode| snapshot::Request {
+            locale: None,
             document: comparison.clone(),
             repo: self.repo.clone(),
             trust: self.trust,

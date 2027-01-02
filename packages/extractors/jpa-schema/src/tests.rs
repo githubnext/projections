@@ -74,47 +74,47 @@ fn invalid_inputs_fail_without_java() {
         (
             json!({"sources": ["src/../src/main/java"]}),
             INVALID_SOURCES,
-            "The anchor \"src/../src/main/java\" isn't within the project",
+            "The anchor \"src/../src/main/java\" isn't within the repository",
         ),
         (
             json!({"sources": "./src/main/../main/java/Order.java"}),
             INVALID_SOURCES,
-            "The anchor \"src/main/../main/java/Order.java\" isn't within the project",
+            "The anchor \"src/main/../main/java/Order.java\" isn't within the repository",
         ),
         (
             json!({"sources": ["src/main/java", "src/../src/**/*.java"]}),
             INVALID_SOURCES,
-            "The anchor \"src/../src/**/*.java\" isn't within the project",
+            "The anchor \"src/../src/**/*.java\" isn't within the repository",
         ),
         (
             json!({"sources": ["../elsewhere/"]}),
             INVALID_SOURCES,
-            "The anchor \"../elsewhere\" isn't within the project",
+            "The anchor \"../elsewhere\" isn't within the repository",
         ),
         (
             json!({"sources": "/srv/app"}),
             INVALID_SOURCES,
-            "The anchor \"/srv/app\" isn't within the project",
+            "The anchor \"/srv/app\" isn't within the repository",
         ),
         // A root, a Windows drive and a `..` behind a backslash leave it too.
         (
             json!({"sources": ["///"]}),
             INVALID_SOURCES,
-            "The anchor \"///\" isn't within the project",
+            "The anchor \"///\" isn't within the repository",
         ),
         (
             json!({"sources": ["C:/app"]}),
             INVALID_SOURCES,
-            "The anchor \"C:/app\" isn't within the project",
+            "The anchor \"C:/app\" isn't within the repository",
         ),
         // Rooted once the program strips its `./`.
         (
             json!({"sources": [".//src/main/java"]}),
             INVALID_SOURCES,
-            "isn't within the project",
+            "isn't within the repository",
         ),
-        (json!({"sources": ["./C:/app"]}), INVALID_SOURCES, "isn't within the project"),
-        (json!({"sources": ["src\\..\\app"]}), INVALID_SOURCES, "isn't within the project"),
+        (json!({"sources": ["./C:/app"]}), INVALID_SOURCES, "isn't within the repository"),
+        (json!({"sources": ["src\\..\\app"]}), INVALID_SOURCES, "isn't within the repository"),
     ] {
         let error = testing::extract(&context(&root, inputs.clone()), collect).unwrap_err();
         let failed = Failed::summarized(&error, Summaries::Sdk);

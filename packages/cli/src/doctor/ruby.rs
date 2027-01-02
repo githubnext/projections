@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The built-ins whose program the Ruby bridge runs. Interim, while the CLI bundles them
-/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// (`docs/builtins/README.md#interim-bundling`).
 const BRIDGED: [&str; 2] = ["rails-schema", "rails-routes"];
 
 /// Whether the Ruby check, rather than the check of the programs a built-in runs, finds `extractor`'s `program`: a

@@ -63,8 +63,20 @@ final class Messages {
     /** Said when a subject anchor is empty or not a path. */
     static final String ANCHOR_INVALID = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}";
 
-    /** Said when a subject anchor leaves the project. */
-    static final String ANCHOR_OUTSIDE_PROJECT = "The anchor {anchor} isn't within the project; name it relative to the project";
+    /** Said when a subject anchor leaves the repository. */
+    static final String ANCHOR_OUTSIDE_PROJECT = "The anchor {anchor} isn't within the repository; name it relative to the project";
+
+    /**
+     * Said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root
+     * with <code>..</code>.
+     */
+    static final String PATH_OUTSIDE_REPOSITORY = "Path must stay within the repository: {path}";
+
+    /**
+     * Said when a path the definition declares (an input, a subject anchor or a scope) holds a <code>&#92;</code>,
+     * which no declared path may, on any system.
+     */
+    static final String PATH_BACKSLASH = "Use / to separate the folders of a declared path, not \\: {path}";
 
     /** Said when a subject anchor is outside the definition's declared scope. */
     static final String ANCHOR_OUTSIDE_SCOPE = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope";

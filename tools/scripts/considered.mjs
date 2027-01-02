@@ -6,7 +6,9 @@
 //
 //   node tools/scripts/considered.mjs [check] [--json|--sarif]   check the repository (npm run check:considered), and
 //                                                                 that no variance allows more than its file has
-//   node tools/scripts/considered.mjs lower                      step each variance down to its file's actual value
+//   node tools/scripts/considered.mjs lower                      step each variance down to its file's actual value,
+//                                                                 and lay the file out as `format` does
+//   node tools/scripts/considered.mjs format                     sort the variances and put a blank line before each
 //   node tools/scripts/considered.mjs install                    download the pinned release for this platform
 //   node tools/scripts/considered.mjs --where                    print the binary it would run, or fail
 //   node tools/scripts/considered.mjs --version                  print the pinned version
@@ -111,21 +113,42 @@ async function check(args) {
   }
   const checks = await variances()
   if (!json && !checks) return
-  const {result, report, stale} = measure(checks)
+  const {result, report, config, stale} = measure(checks)
+  // Laid out as every writer lays it out, so changes to neighboring variances merge without a conflict.
+  const layout = checks?.layoutProblem(config)
   if (json) {
     process.stderr.write(result.stderr)
-    console.log(JSON.stringify({...report, stale}, null, 2))
-  } else for (const variance of stale) console.log(checks.describe(variance))
+    console.log(JSON.stringify({...report, stale, ...(layout ? {layout} : {})}, null, 2))
+  } else {
+    for (const variance of stale) console.log(checks.describe(variance))
+    if (layout) console.log(layout)
+  }
   // Not process.exit, which would cut a long report off before a pipe takes it all.
-  process.exitCode = result.status || (stale.length ? 1 : 0)
+  process.exitCode = result.status || (stale.length || layout ? 1 : 0)
+}
+
+/** Lays .considered.yaml out (tools/scripts/considered-variances.mjs), as after `considered variance add`. */
+async function format() {
+  const checks = await variances()
+  if (!checks) process.exit(2)
+  const file = join(root, '.considered.yaml')
+  const text = readFileSync(file, 'utf8')
+  const laidOut = checks.layout(text)
+  if (laidOut === text) return console.log('.considered.yaml is laid out')
+  writeFileSync(file, laidOut)
+  console.log('Laid out .considered.yaml: its variances sorted by path, with a blank line before each')
 }
 
 async function stepDown() {
   const checks = await variances()
   if (!checks) process.exit(2)
   const {config, stale} = measure(checks)
-  if (!stale.length) return console.log('Every variance in .considered.yaml is at its file’s actual value')
-  writeFileSync(join(root, '.considered.yaml'), checks.lower(config, stale))
+  // Laid out whether or not a variance steps down, so this one command fixes every failure of the variance checks.
+  const lowered = checks.lower(config, stale)
+  if (lowered !== config) writeFileSync(join(root, '.considered.yaml'), lowered)
+  if (!stale.length) {
+    return console.log(`Every variance in .considered.yaml is at its file’s actual value${lowered === config ? '' : '; laid the file out'}`)
+  }
   for (const {subject, metric, approved, actual} of stale) {
     console.log(`${subject}: ${metric} ${actual === undefined ? 'variance removed' : `${approved.max ?? approved.min} → ${actual}`}`)
   }
@@ -162,6 +185,7 @@ async function install() {
 const [command, ...rest] = process.argv.slice(2)
 if (command === 'install') await install()
 else if (command === 'lower') await stepDown()
+else if (command === 'format') await format()
 else if (command === '--version') console.log(version)
 else if (command === '--where') {
   const found = resolve()

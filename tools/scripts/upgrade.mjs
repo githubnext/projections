@@ -6,7 +6,7 @@
 //   pair      a before and after with real changes: released before → new after gives the same verdicts as new → new
 //
 // Failures on main are listed in upgrade/known.json, each with a reason; the list only shrinks. Both CLIs extract the
-// same checked-out fixtures, so no commit but this one is checked out (decision 0003). `tools test upgrade` runs it.
+// same checked-out fixtures, so no commit but this one is checked out (decision 0203). `tools test upgrade` runs it.
 //
 //   node tools/scripts/upgrade.mjs [--from <projections>] [--to <projections>] [--extractor <id>]… [--strict] [--json]
 //   node tools/scripts/upgrade.mjs --record          rewrite known.json from this run (reasons kept, new ones empty)

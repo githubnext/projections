@@ -29,7 +29,7 @@ For example, two questions that are already settled:
 
 - Whether a hosted view or service may extract someone else's repository: no.
   Extraction runs only on the repository owner's compute
-  ([0001](../../../.decisions/0001-extraction-on-owners-compute.md)).
+  ([0201](../../../.decisions/0201-extraction-on-owners-compute.md)).
 - How extractors refer to each other: they don't. Extractions combine only
   within one extractor, by composing stages
-  ([0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md)).
+  ([0209](../../../.decisions/0209-built-ins-from-public-parts.md)).

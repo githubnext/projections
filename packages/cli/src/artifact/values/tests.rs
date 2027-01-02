@@ -308,3 +308,20 @@ fn a_command_names_the_distinct_operating_systems_it_wants_a_link_free_copy_on()
         assert!(format!("{error:#}").contains(message), "{error:#}");
     }
 }
+
+#[test]
+fn a_declared_path_with_a_backslash_says_to_use_a_slash() {
+    let said = |path: &str, label: &str| format!("{label}: Use / to separate the folders of a declared path, not \\: {path}");
+    let error = validate_definition(
+        &json!({"id": "x", "extractor": {"command": ["node", "x.js"], "sources": ["tools\\x.js"]},
+            "renderer": "graph"}),
+    )
+    .unwrap_err();
+    assert_eq!(error_pointer(&error).as_deref(), Some("/extractor/sources/0"));
+    assert_eq!(error.to_string(), said("tools\\x.js", "extractor.sources[0]"));
+    let error = validate_definition(&json!({"id": "x", "extractor": "repository-map", "renderer": "graph",
+            "execution": {"scope": ["src\\app"]}}))
+    .unwrap_err();
+    assert_eq!(error_pointer(&error).as_deref(), Some("/execution/scope"));
+    assert_eq!(error.to_string(), said("src\\app", "execution.scope[]"));
+}

@@ -175,13 +175,13 @@ No other properties are allowed.
 | `id` | string | Yes | The rule's ID: lowercase letters, digits and hyphens. Pattern `^[a-z0-9-]+$`. |
 | `description` | string | Yes | What it is, in a sentence a reviewer reads. Pattern `\S`. At least 1 character. |
 | `enforcement` | `"required"` or `"advisory"` | Yes | `required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning. |
-| `values` | any or any | Yes | A list field contains none of (`none-of`), or only (`subset-of`), the listed values. |
+| `values` | object | Yes | A list field contains none of (`none-of`), or only (`subset-of`), the listed values. Exactly one of `none-of` or `subset-of`. |
 | `values.select` | [`entityRef`](#entityref) | Yes |  |
 | `values.field` | string | Yes | A field path: `id`, `kind`, or `data.` and the field, with `.name` per nested object. Pattern `^(id\|kind\|data(\.[^.]+)+)$`. |
 | `values.none-of` | array of string or number or boolean |  | At least 1 item. |
 | `values.subset-of` | array of string or number or boolean |  | At least 1 item. |
 | `values.message` | string |  | A CEL expression for the message, in place of the generated one. At least 1 character. |
-| `exceptions` | array of any or any |  |  |
+| `exceptions` | array of object |  |  |
 
 No other properties are allowed.
 

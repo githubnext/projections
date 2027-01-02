@@ -10,8 +10,8 @@ import {themeSeedMaxLength} from './constants.js'
 export {themeSeedMaxLength} from './constants.js'
 
 /**
- * A seed mode: one color mode of a theme seed (decision 0122), its colors as sRGB (`#rgb`, `#rrggbb(aa)`, `rgb()`,
- * `rgba()`) and its font families as font lists.
+ * A seed mode: one color mode of a theme seed (docs/concepts/themes.md), its colors as sRGB (`#rgb`, `#rrggbb(aa)`,
+ * `rgb()`, `rgba()`) and its font families as font lists.
  */
 export interface ThemeSeedMode {
   /** The app's surface the page sits on; required. */

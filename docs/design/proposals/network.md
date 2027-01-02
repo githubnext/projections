@@ -1,9 +1,8 @@
 # Proposal: no surprise network use
 
 Status: **Adopted 2026-12-19
-([0040](../../../.decisions/0040-no-surprise-network-use.md),
-[0041](../../../.decisions/0041-ci-flag-becomes-remote.md)), and implemented for
-[#1489](https://github.com/githubnext/projections/issues/1489):
+([0214](../../../.decisions/0214-network-never-a-surprise.md)), and implemented
+for [#1489](https://github.com/githubnext/projections/issues/1489):
 [network use](../../runner/network.md) says how it works, and
 [network call sites](../network-inventory.md) lists where each access is in the
 code and which rule it falls under.** Two parts are deferred. A comparison that

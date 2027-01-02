@@ -1,17 +1,19 @@
 // How a CI plan (ci-plan.ts) is made, by three sections of .github/ci-rules.json (CONTRIBUTING.md#what-ci-runs,
-// decision 0051):
+// decision 0226):
 //
 // - `draft`: a draft pull request without a `full` label runs only the draft's cheap jobs.
 // - `smoke`: its events (a push to main) run only the smoke set, unless the pushed change holds its `full`, or is
 //   documentation alone, which runs what a pull request's would.
+// - `release`: a release's version commit, a push to a release branch that is the version bump alone, runs only the
+//   release set.
 // - `platforms`: macOS, Windows and WebKit run in a full run, with its label, or for a change its `when` holds for;
 //   otherwise their jobs are left out and every browser suite runs in Chromium alone.
 import type {Layout} from './ci-browser.ts'
 import type {ClassifiedFile} from './ci-files.ts'
 import {FULL, holds, reasons, type CiRules, type Context, type When} from './ci-rules.ts'
 
-/** How a plan is made: a draft's cheap jobs, the smoke set, or following the change (or everything). */
-export type Mode = 'draft' | 'smoke' | 'change'
+/** How a plan is made: a draft's cheap jobs, the smoke set, the release set, or following the change (or everything). */
+export type Mode = 'draft' | 'smoke' | 'release' | 'change'
 
 export interface Run {
   mode: Mode
@@ -29,6 +31,8 @@ export interface Trigger {
   draft: boolean
   /** Why everything runs, from outside the change. */
   reasons: readonly string[]
+  /** Whether the run is a release's version commit, which runs the release set (ci-release.ts decides). */
+  release?: boolean
 }
 
 /** Why each full file runs everything: its rule, with the files it matched. */
@@ -55,8 +59,9 @@ export function runOf(
   rules: CiRules,
   files: readonly ClassifiedFile[],
   base: Context,
-  {event, labels, draft, reasons: given}: Trigger,
+  {event, labels, draft, reasons: given, release = false}: Trigger,
 ): Run {
+  if (release) return {mode: 'release', full: [], docsOnly: false, platforms: []}
   const fullLabels = labels.filter(label => rules.full.labels.includes(label))
   if (draft && event === 'pull_request' && !fullLabels.length) return {mode: 'draft', full: [], docsOnly: base.docsOnly, platforms: []}
   const smoke = rules.smoke.events.includes(event)
@@ -83,6 +88,7 @@ export function decides(rules: CiRules, run: Run, state: Context): (when: When, 
   const draftOnly = new Set(rules.draft.only)
   return (when, job, entry) => {
     if (run.mode === 'draft') return rules.draft.jobs.includes(job) && holds(when, state)
+    if (run.mode === 'release') return selects(rules.release.jobs, job, entry)
     if (draftOnly.has(job)) return false
     if (run.mode === 'smoke') return selects(rules.smoke.jobs, job, entry)
     if (!run.platforms.length && selects(rules.platforms.jobs, job, entry)) return false

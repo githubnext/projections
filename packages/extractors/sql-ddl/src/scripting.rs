@@ -1,4 +1,4 @@
-//! The `sql-schema` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `sql-schema` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/sql`, and the context its stages get over the [`crate::Database`]. With the `scripts` feature.
 //!
 //! The module exports `sql`: the stage names (`sql.APPLY` is [`STAGE_APPLY`], and so on), a factory for each stage

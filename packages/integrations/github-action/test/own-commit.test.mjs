@@ -1,4 +1,4 @@
-// The invariant that a CI job projects only the commit it checked out (AGENTS.md#invariants,
+// The decision that a CI job projects only the commit it checked out (AGENTS.md#own-commit,
 // docs/design/local-execution.md#ci-and-the-base-side), guarded statically over the Action's commands: each
 // action.yml's steps, every script they run, with what those import, and the actions they use. End to end, test/e2e/
 // runs the Action on a depth-1 checkout of one commit with no remote or refs, and checks that it projected that commit
@@ -23,7 +23,7 @@ depend on that job's build output and environment, and then publishes its extrac
 and integrating with pull requests belong to a separate, event-triggered consumer that only combines artifacts and never \
 checks out or extracts another commit. Another commit (the merge base, say) wasn't built or set up by this job, so \
 extracting it here could be wrong, or fail for reasons unrelated to the pull request. See \
-docs/design/local-execution.md#ci-and-the-base-side and AGENTS.md#invariants. If a match has nothing to do with another \
+docs/design/local-execution.md#ci-and-the-base-side and AGENTS.md#own-commit. If a match has nothing to do with another \
 commit, add it to \`allowed\` in packages/integrations/github-action/test/own-commit.test.mjs with the reason.`
 
 /** What the Action's steps and scripts must not do, each a pattern over one line of code. */

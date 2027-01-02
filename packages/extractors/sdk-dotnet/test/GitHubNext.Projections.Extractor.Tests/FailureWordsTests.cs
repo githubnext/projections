@@ -5,7 +5,7 @@ namespace GitHubNext.Projections.Extractor.Tests;
 
 /// <summary>
 /// A failure's summary in the SDK's own words also said as the SDKs' messages
-/// (.decisions/0119-producer-words-are-a-catalog-beside-it.md), with the IDs and arguments every SDK emits.
+/// (.decisions/0222-words-chosen-at-the-edge.md), with the IDs and arguments every SDK emits.
 /// </summary>
 public class FailureWordsTests
 {

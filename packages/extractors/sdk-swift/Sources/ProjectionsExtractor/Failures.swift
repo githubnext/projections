@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a failure report's summary shares of an error the extractor doesn't throw with ``Extractor/fail(_:first:)``
-/// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+/// (.decisions/0216-shared-summaries-hold-authored-words.md). Either way the whole error goes to stderr, the run's log
 /// the summary points to.
 public enum Summaries: Sendable {
     /// Only the SDK's words, the default: which stage failed, which tool and how, else the error's type. Throw

@@ -1,8 +1,13 @@
 //! The search path a bridge's program runs other programs by name from.
 
-use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, child_path, confine};
+use super::{ChildPath, GIT, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, child_path};
+#[cfg(unix)]
+use super::{GIT_NEEDED, confine};
+#[cfg(unix)]
 use crate::programs::repository_directories_from;
+#[cfg(unix)]
 use crate::{Failed, Summaries, testing};
+#[cfg(unix)]
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::fs;

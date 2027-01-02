@@ -1,5 +1,5 @@
 //! The tool runner: [`Context::tool`] starts a [`ToolCommand`], which runs a program from an argument list, never through
-//! a shell (.decisions/0033-no-shell-string-parsing.md), after checking trust, with the base environment and the
+//! a shell (.decisions/0217-shell-strings-are-never-parsed.md), after checking trust, with the base environment and the
 //! definition's granted variables, its stdout bounded by [`Context::max_tool_output`] and its stderr recorded as a
 //! diagnostic, as every SDK's runner does (TypeScript's and Python's `Request.run`, Go's and .NET's `Request.Run` with a
 //! `ToolCommand`).

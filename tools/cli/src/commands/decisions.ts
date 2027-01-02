@@ -1,8 +1,8 @@
-// `decisions`: the settled decisions, invariants and principles relevant to a topic or a change (.decisions/).
+// `decisions`: the settled decisions relevant to a topic or a change (.decisions/).
 import {TOOLS} from '../lib/gates.ts'
 import type {DecisionSource} from '../lib/decision-format.ts'
 import {decisionSources, loadDecisions, shownPath, trackedFiles} from '../lib/decision-records.ts'
-import {governing, merge, searchDecisions, standing, visible, type Reason} from '../lib/decisions.ts'
+import {every, governing, merge, searchDecisions, visible, type Reason} from '../lib/decisions.ts'
 import {changedFiles, resolveBase} from '../lib/git.ts'
 import {clip} from '../lib/markdown.ts'
 import {matches} from '../lib/repo.ts'
@@ -61,8 +61,7 @@ export function decisionsReport(root: string, words: readonly string[], options:
   if (words.length) selections.push(searchDecisions(shown, words).slice(0, options.limit))
   if (options.changed) selections.push(governing(shown, changedIn(options.since)))
   if (options.paths.length) selections.push(governing(shown, pathsIn(options.paths)))
-  if (options.changed || options.paths.length) selections.push(standing(shown))
-  if (options.all) selections.push(shown.map(decision => ({decision, why: [], score: 0})))
+  if (options.changed || options.paths.length || options.all) selections.push(every(shown))
   const chosen = merge(...selections)
   const next = [
     ...(chosen.length ? ['Read the records that apply, and follow them. A change to one is a new record that supersedes it.'] : []),
@@ -74,7 +73,6 @@ export function decisionsReport(root: string, words: readonly string[], options:
     decisions: chosen.map(({decision, why}) => ({
       id: decision.id,
       title: decision.title,
-      kind: decision.kind,
       ...(decision.status === 'accepted' ? {} : {status: decision.status}),
       decision: clip(decision.summary, decisionSummaryLength),
       file: shownPath(decision, from),

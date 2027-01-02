@@ -44,11 +44,7 @@ pub fn saved_side(file: &str, document: &Value) -> String {
 /// [`saved_side`], as the file and the document name it.
 fn named_side(file: &str, document: &Value) -> String {
     let provenance = &document["provenance"];
-    let supplied = provenance["limitations"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|limitation| text(limitation).starts_with("Supplied as extractor output"));
+    let supplied = crate::limitation::supplied_output_of(provenance).is_some();
     let revision = &provenance["revision"];
     let commit = short(text(&revision["commit"]));
     if supplied {

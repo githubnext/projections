@@ -18,11 +18,23 @@ definitions into [`packages/schemas/schemas/comparison-document/v0.json`](../../
 | `comparator.id` | string | Yes | At least 1 character. |
 | `comparator.digest` | string | Yes | Pattern `^sha256:[0-9a-f]{64}$`. |
 | `attribution` | [`attribution`](#attribution) |  |  |
-| `notices` | array of string |  | Informational: how the compared revisions define the projection differently, for example a changed definition or a projection missing at one revision. When `attribution` differs, or one side is `unrecorded`, its notice leads. Not verified. At most 20 items. |
+| `notices` | array of string |  | The notices of `noticeEntries`, in English alone and in the same order. Deprecated for `noticeEntries`, which v1 keeps in its place; writers write both until then. At most 20 items. |
+| `noticeEntries` | array of [`noticeEntry`](#noticeentry) |  | Informational: how the compared revisions define the projection differently (a changed definition, a projection missing at one revision), each its English and, where the CLI wrote it, its words. An `attribution` that differs, or an `unrecorded` side, leads. Not verified. Absent from comparisons saved before Projections recorded it. At most 20 items. |
 
 No other properties are allowed.
 
 ## Definitions
+
+### `noticeEntry`
+
+One notice: what qualifies the comparison, such as how its revisions define the projection differently.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `message` | string | Yes | The notice in English, as `notices` says it. At least 1 character. At most 4096 characters. |
+| `words` | array of object |  | The notice as messages of the CLI's catalog (`packages/cli/messages/en.json`), shown in order: a viewer words them in its language in place of `message`. Absent for a notice the CLI didn't word, such as one worded from the comparison's `attribution` or its sides' `missingInputs`, which hosts word from that data. At least 1 item. At most 4 items. |
+
+No other properties are allowed.
 
 ### `difference`
 

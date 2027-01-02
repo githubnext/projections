@@ -46,9 +46,8 @@ functions:
     returns: dyn
     body: |-
       cond({
-        old == null: template('{record} is a new {kind}{supersedes}.', {
+        old == null: template('{record} is a new decision{supersedes}.', {
           'record': record(new),
-          'kind': new.kind,
           'supersedes': size(new.data.?supersedes.orValue([])) > 0
             ? ', superseding ' + ids(new.data.supersedes) : ''}),
         new == null: template('{record} was deleted; a record is superseded, never deleted, and its ID never reused.',

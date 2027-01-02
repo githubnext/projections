@@ -1,5 +1,5 @@
 // The host's fixed words, one catalog: each message has a stable ID and its English default, and is a whole message,
-// never a fragment put together with others (decision 0095), as the kit's are (`kitMessages`). The host's components
+// never a fragment put together with others (decision 0222), as the kit's are (`kitMessages`). The host's components
 // read them through `useHostMessage`. The IDs are the contract: renaming or removing one is a breaking change, and a
 // new word the host shows gets one here. A message with arguments is MessageFormat 2, formatted by the renderer SDK
 // (`formatHostMessage`).
@@ -253,6 +253,34 @@ one {{The notice moved to About this projection.}}
   'revisions.pair': 'Revisions: {$before} → {$after}',
   /** The merged revisions picker's name, by the one revision shown (`label`). */
   'revisions.one': 'Revision: {$label}',
+  /** A revision label's name for the working tree (`revisionLabelText`). */
+  'revision.working-tree': 'Working tree',
+  /** What a revision label says after the working tree's name when it has uncommitted changes. */
+  'revision.uncommitted': 'uncommitted changes',
+  /** A revision label's commit `subject`, as written, in quotes: `"Add auth"`. */
+  'revision.subject': '"{$subject}"',
+  /**
+   * How long ago a revision was committed, in a revision label: its `count` of a `unit` (`year`, `month`, `day`, `hour`
+   * or `minute`), `1 day ago`, `5 minutes ago`.
+   */
+  'revision.age': `.input {$count :integer}
+.input {$unit :string}
+.match $count $unit
+one year {{{$count} year ago}}
+* year {{{$count} years ago}}
+one month {{{$count} month ago}}
+* month {{{$count} months ago}}
+one day {{{$count} day ago}}
+* day {{{$count} days ago}}
+one hour {{{$count} hour ago}}
+* hour {{{$count} hours ago}}
+one minute {{{$count} minute ago}}
+* minute {{{$count} minutes ago}}
+* * {{{$count} {$unit} ago}}`,
+  /** How long ago a revision committed less than a minute ago was, in a revision label. */
+  'revision.just-now': 'just now',
+  /** What joins a revision label's parts: `main · "Add auth" · 2 days ago`. */
+  'revision.separator': ' · ',
   /** What a pane says while the embedder extracts the pair. */
   'pane.extracting': 'Extracting…',
   /** What a pane says while the embedder compares the pair. */
@@ -372,6 +400,9 @@ export type HostMessageId = keyof typeof hostMessages
 /** Every one of the host's fixed words, by ID. */
 export type HostMessages = Readonly<Record<HostMessageId, string>>
 
+/** The unit `revision.age` counts a revision's age in. */
+export type RevisionAgeUnit = 'year' | 'month' | 'day' | 'hour' | 'minute'
+
 /** The arguments each of the host's messages with arguments takes, by ID. */
 export interface HostMessageArguments {
   /** How many notices the control dismisses. */
@@ -390,6 +421,10 @@ export interface HostMessageArguments {
   'revisions.pair': {before: string; after: string}
   /** The revision's label. */
   'revisions.one': {label: string}
+  /** The commit's subject, as written. */
+  'revision.subject': {subject: string}
+  /** How many of the unit ago, and the unit. */
+  'revision.age': {count: number; unit: RevisionAgeUnit}
   /** The renderer's title. */
   'pane.loading-renderer': {renderer: string | MessageWord}
   /** The item's ID. */

@@ -99,16 +99,19 @@ that module), a `registration` (its scope and kind: `class`, `value`, `factory`,
 or `alias` for `useExisting`), and an `implementation` (the class or factory
 function). Dependencies come from Nest's serialized graph—the same data Nest
 Devtools inspects—so every constructor, property, and factory injection points
-to the exact provider Nest resolved across imports and re-exports. Each
-dependency is identified by the token it requests (and its occurrence, when a
-constructor requests one token twice) or its property's key, never its position,
-so adding a parameter to a base class many services inherit adds one dependency
-per service rather than changing every later one. Modules are also captured as
-entities with their declared `imports` and provided services. By default
-(`include: application`), the graph keeps your application's modules plus the
-framework providers they inject directly, but not what those inject in turn (an
-injected `@nestjs/bullmq` queue, but not its options or their configuration);
-set `include: all` to include every Nest-internal provider as well.
+to the exact provider Nest resolved across imports and re-exports. A dependency
+on a `useExisting` alias points to the provider the alias stands for on Nest
+11.2.10 and later, and to the alias itself on earlier versions, as each records
+it. Each dependency is identified by the token it requests (and its occurrence,
+when a constructor requests one token twice) or its property's key, never its
+position, so adding a parameter to a base class many services inherit adds one
+dependency per service rather than changing every later one. Modules are also
+captured as entities with their declared `imports` and provided services. By
+default (`include: application`), the graph keeps your application's modules
+plus the framework providers they inject directly, but not what those inject in
+turn (an injected `@nestjs/bullmq` queue, but not its options or their
+configuration); set `include: all` to include every Nest-internal provider as
+well.
 
 ## Options
 

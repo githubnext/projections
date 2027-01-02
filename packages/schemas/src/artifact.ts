@@ -16,6 +16,7 @@ import {
   maxArtifactRuntimes,
   maxArtifactVerificationBytes,
   maxPathLength,
+  maxPullRequestArtifactBytes,
   rendererArtifactVersion,
 } from './constants.js'
 
@@ -173,4 +174,9 @@ export const artifactContract = {
   comparator: {prefix: 'comparators/', suffix: '.yaml', maxBytes: maxArtifactComparatorBytes, maxPathLength, since: 2},
   renderer: artifactRenderer,
   profiles: artifactProfiles,
+  /**
+   * A pull request artifact page (`--pr-artifact`, published as an `embedded_html` artifact): not a file of the
+   * artifact, but a limit the CLI that writes the page and the Action that publishes it share.
+   */
+  pullRequestArtifact: {maxBytes: maxPullRequestArtifactBytes},
 }

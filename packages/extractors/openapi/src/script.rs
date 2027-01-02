@@ -1,4 +1,4 @@
-//! The `openapi-spec` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `openapi-spec` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/openapi`, and the context its stages get over the [`Api`]. With the `scripts` feature.
 //!
 //! The module exports `openapi`: the stage names (`openapi.OPERATIONS` is [`STAGE_OPERATIONS`], and so on), a factory

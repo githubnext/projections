@@ -32,6 +32,8 @@ export interface BuiltInViewProps {
   onAnnotationActivate?: ((rowId: string) => void) | undefined
   /** The summary bar's figures (`ProjectionController.summary`), which the text view states in the bar's words. */
   summary?: readonly SummaryFigure[] | undefined
+  /** The locale the view formats in (`ProjectionController.locale`); omitted, the browser's. */
+  locale?: string | undefined
 }
 
 /** A row's annotation marker, when it has one and the view can report activations. */
@@ -211,11 +213,21 @@ export function TableView({subject, rows, total = rows.length, selectedId, onSel
 }
 
 /** The host's built-in text view: a plain-language outline in reading order. */
-export function TextView({subject, rows, progress, selectedId, onSelect, annotations, onAnnotationActivate, summary}: BuiltInViewProps) {
+export function TextView({
+  subject,
+  rows,
+  progress,
+  selectedId,
+  onSelect,
+  annotations,
+  onAnnotationActivate,
+  summary,
+  locale,
+}: BuiltInViewProps) {
   const marker = (row: Row) => <Marker row={row} annotations={annotations} onAnnotationActivate={onAnnotationActivate} />
   // The summary bar's sentence, word for word, so the text says what the bar says: its presence lead too, with no figures.
   const words = useHostMessages()
-  const sentence = summary ? figuresSentence(summary, subject.mode === 'comparison', undefined, viewPresence(subject), words) : ''
+  const sentence = summary ? figuresSentence(summary, subject.mode === 'comparison', locale, viewPresence(subject), words) : ''
   const summarized = sentence ? <p data-summary-sentence="">Summary: {sentence}.</p> : null
   if (subject.mode === 'extraction') {
     const {extraction} = subject

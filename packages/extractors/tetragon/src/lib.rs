@@ -46,6 +46,8 @@ mod options;
 mod pipeline;
 mod policy;
 mod scope;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod sources;
 mod terms;
 

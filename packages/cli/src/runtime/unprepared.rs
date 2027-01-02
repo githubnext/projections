@@ -1,6 +1,7 @@
 //! The environment's prepare steps an untrusted run doesn't run: they run repository code, so only with `--trust`.
 
 use crate::environment::{Environment, Step};
+use crate::limitation::Limitation;
 
 use super::{Runner, placement::Placement, revision::Revision};
 
@@ -31,11 +32,12 @@ pub(super) fn options(selected: &[&Step], environment: &Environment) -> crate::e
     crate::environment::Options { force: false, steps }
 }
 
-/// What a run without its prepare steps says about them: what they prepare is missing, so it is approximate.
-pub(super) fn limitation(steps: &str) -> String {
-    format!(
-        "Approximate: {steps} didn't run, since prepare steps run repository code, which needs --trust; what they prepare is missing here. Rerun with --trust to run them."
-    )
+/// What a run without its `selected` prepare steps of `environment` says about them: what they prepare is missing, so
+/// it is approximate. `None` when they run.
+pub(super) fn limitation(selected: &[&Step], environment: Option<&Environment>, trust: bool) -> Option<Limitation> {
+    let environment = environment.filter(|_| !trust && !selected.is_empty())?;
+    let ids: Vec<String> = selected.iter().map(|step| step.id.clone()).collect();
+    Some(crate::limitation::unprepared(&ids, &environment.path))
 }
 
 /// An extraction's failure, saying first that the prepare steps didn't run when they didn't: what failed may be what

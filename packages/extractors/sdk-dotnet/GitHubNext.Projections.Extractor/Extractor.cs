@@ -112,7 +112,7 @@ public static class Extractor
 
     /// <summary>
     /// A failure's summary for <paramref name="error"/>, in the SDK's words alone
-    /// (.decisions/0034-failure-summaries-are-the-sdks-words.md): which stages failed (<see cref="StageFailedException"/>),
+    /// (.decisions/0216-shared-summaries-hold-authored-words.md): which stages failed (<see cref="StageFailedException"/>),
     /// outermost first, then which tool and how (<see cref="ToolException"/>: one that failed, didn't start or wrote too
     /// much), else that the extractor failed, with the exception's type (<see cref="TypeOf"/>). Never a message: one could
     /// repeat what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
@@ -124,7 +124,7 @@ public static class Extractor
 
     /// <summary>
     /// <see cref="Summary"/> and, when it is all in the SDK's own words, those words as the SDKs' messages, shown in order
-    /// (.decisions/0119-producer-words-are-a-catalog-beside-it.md): none with <see cref="Summaries.Messages"/>, which are
+    /// (.decisions/0222-words-chosen-at-the-edge.md): none with <see cref="Summaries.Messages"/>, which are
     /// the extractor's own.
     /// </summary>
     internal static (string Summary, IReadOnlyList<FailureMessage>? Words) Said(Exception error, Summaries summaries = Summaries.Sdk)

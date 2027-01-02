@@ -1,6 +1,7 @@
 // The "removed in v1" ledger (packages/schemas/removed-in-v1.json) against the published schemas: every node a schema
 // marks `deprecated` has an entry, and every entry names a node its schema has, with what replaces it, how v1 upgrades a
-// v0 document, and the decision behind it. See decision 0093 and docs/contracts.md#versioning-and-publishing.
+// v0 document, and the decision behind it. See docs/maintainers/schema-publishing.md#replacing-a-field and
+// docs/contracts.md#versioning-and-publishing.
 
 const FIELDS = ['schema', 'pointer', 'replacement', 'upgrade', 'decision']
 // A done removal keeps where it was and what replaced it.

@@ -119,6 +119,9 @@ export function traceLines(item: Trace, depth = 0): string[] {
 function decided(plan: CiPlan, rules: CiRules, job: string, entry?: string): string[] | undefined {
   const selected = (selection: Record<string, true | string[]>) => selects(selection, job, entry)
   if (plan.mode === 'draft' && !rules.draft.jobs.includes(job)) return [`✗ a draft runs only ${rules.draft.jobs.join(', ')}`]
+  if (plan.mode === 'release') {
+    return selected(rules.release.jobs) ? [`✓ ${rules.release.description}`] : [`✗ the release set leaves it out`]
+  }
   if (plan.mode !== 'draft' && rules.draft.only.includes(job)) return ['✗ drafts alone run it']
   if (plan.mode === 'smoke') {
     return selected(rules.smoke.jobs) ? [`✓ ${rules.smoke.description}`] : [`✗ the smoke set leaves it out`]

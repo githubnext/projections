@@ -32,8 +32,9 @@ internal static class ProtocolFamily
             var (name, argument) = (check![0]!.GetValue<string>(), check[1]!.GetValue<string>());
             checkedAnchors.Add(name switch
             {
-                "subjectExists" => request.SubjectExists(argument),
-                "subjectMatches" => request.SubjectMatches(argument),
+                "subjectExists" => JsonValue.Create(request.SubjectExists(argument)),
+                "subjectMatches" => JsonValue.Create(request.SubjectMatches(argument)),
+                "readText" => JsonValue.Create(request.ReadText(argument)),
                 _ => throw new InvalidOperationException($"no check {name}"),
             });
         }

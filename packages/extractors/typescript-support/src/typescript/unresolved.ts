@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {sourcePosition} from './model.js'
 import {ignoredError} from './causes.js'
 import {unresolvedNodes} from './unresolved-nodes.js'
 import {implicitAny, implicitDeclaration, unresolvedType} from './implicit.js'
@@ -47,7 +48,7 @@ function written(node: ts.TypeNode, source: ts.SourceFile): string {
 export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node, untyped?: UntypedModule): Unresolved[] {
   const source = node.getSourceFile()
   return unresolvedNodes(checker, node).map(child => {
-    const line = source.getLineAndCharacterOfPosition(child.getStart(source)).line + 1
+    const line = (sourcePosition(child)?.line ?? -1) + 1
     const name = ts.isIdentifier(child) ? child.text : written(child, source)
     if (untyped && implicitAny(checker, child, untyped)) return {name, file: source.fileName, line, implicit: true}
     if (ignoredError(checker, child)) return {name, file: source.fileName, line, ignored: true}

@@ -239,6 +239,18 @@ export interface Stage<Analysis, Step = never> {
   readonly run: (context: Context<Analysis, Step>) => void | Promise<void>
 }
 
+// Keep the snapshotted implementation identifiable across immutable compositions.
+// A name alone cannot distinguish an installed factory from its replacement.
+const replacements = new WeakMap<object, StageName>()
+export function slotOf(stage: {readonly name: StageName}): StageName {
+  return replacements.get(stage) ?? stage.name
+}
+
+const implementations = new WeakMap<object, object>()
+export function implementationOf(run: object): object {
+  return implementations.get(run) ?? run
+}
+
 /** Immutable, ordered named stages. */
 export class Pipeline<Analysis, Step = never> {
   /** Its stages, in the order they run. */
@@ -259,7 +271,11 @@ export class Pipeline<Analysis, Step = never> {
     this.stages = Object.freeze(
       stages.map(stage => {
         const {name, run} = stage
-        return Object.freeze({name, run: (context: Context<Analysis, Step>) => run.call(stage, context)})
+        const invoke = (context: Context<Analysis, Step>) => run.call(stage, context)
+        implementations.set(invoke, implementationOf(run))
+        const snapshot = Object.freeze({name, run: invoke})
+        if (replacements.has(stage)) replacements.set(snapshot, slotOf(stage))
+        return snapshot
       }),
     )
   }
@@ -288,7 +304,11 @@ export class Pipeline<Analysis, Step = never> {
   /** A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. */
   replace(name: StageName, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> {
     const index = this.index(name, 'in place of')
-    return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+    const pipeline = new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+    const previous = this.stages[index]
+    const replacement = pipeline.stages[index]
+    if (previous && replacement) replacements.set(replacement, slotOf(previous))
+    return pipeline
   }
 
   /** A new pipeline without the stage named `name`; throws when it has no such stage. */

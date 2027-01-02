@@ -117,7 +117,6 @@ const internalIds = [
   'Callable:call',
   'Callable:construct',
   'Callable:index:string',
-  'Ctor:constructor',
   'ResolveOptions:instance:externalize',
   'ResolveOptions:instance:idOnly',
   'resolveInternal',
@@ -144,6 +143,8 @@ const publishedIds = [
   'Callable',
   'Callable:instance:shown',
   'Ctor',
+  // Stripping the explicit constructor leaves an implicit public new Ctor().
+  'Ctor:constructor',
 ]
 
 /** The package's API extracted under a tsconfig with `stripInternal` as given. */
@@ -250,7 +251,16 @@ test('under stripInternal, a kept declaration is described as its declaration fi
   assert.doesNotMatch(JSON.stringify(stripped.get('Level')?.contract), /Secret/u)
   assert.equal(stripped.get('Hidden')?.signature, 'enum Hidden {}')
   assert.doesNotMatch(JSON.stringify(stripped.get('Quoted')), /a: b/u)
-  assert.match(JSON.stringify(stripped.get('Hidden')?.contract), /"text":"\{\}"/u)
+  // The compiler still models the numeric index of a memberless ambient enum.
+  const ambient = await extract(
+    t,
+    {'src/index.d.ts': 'export declare enum Hidden {}'},
+    {
+      entrypoints: {'.': 'src/index.d.ts'},
+      printed: false,
+    },
+  )
+  assert.deepEqual(stripped.get('Hidden')?.contract, ambient.entities[0]?.data?.contract)
   const kept = await dataOf(t, false)
   assert.deepEqual(native(kept.get('Branded')), {
     nominalBrand: true,

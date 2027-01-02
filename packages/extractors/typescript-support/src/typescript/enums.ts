@@ -1,6 +1,7 @@
 // Enums as code writes them: the checker spreads an enum into its members' literal types inside a union
 // (`order?: AssetOrder` is `AssetOrder.Asc | AssetOrder.Desc | undefined`), and writes a member by its value.
 import ts from 'typescript'
+import {declarationOrigins, sourcePosition} from './model.js'
 import {propertyKey} from './printing.js'
 import {declares} from './symbols.js'
 
@@ -85,8 +86,21 @@ export function enumDeclaration(
 ): string {
   const declarations = (symbol.declarations ?? []).filter(ts.isEnumDeclaration)
   const [first] = declarations
+  // Declaration emit adds declare even to a runtime enum. Keep the source modifier
+  // when the map identifies the original enum, but take members from emit.
+  const source = first && declarationOrigins.get(first.getSourceFile())?.original
+  const position = source && sourcePosition(first)
+  const original =
+    source &&
+    position &&
+    source.statements.find(
+      statement =>
+        ts.isEnumDeclaration(statement) &&
+        statement.name.text === first.name.text &&
+        statement.getStart(source) === source.getPositionOfLineAndCharacter(position.line, position.character),
+    )
   const keywords = [
-    ...(first && declares(first, ts.SyntaxKind.DeclareKeyword) ? ['declare'] : []),
+    ...(first && declares(original ?? first, ts.SyntaxKind.DeclareKeyword) ? ['declare'] : []),
     ...(first && declares(first, ts.SyntaxKind.ConstKeyword) ? ['const'] : []),
   ]
   const members = declarations.flatMap(declaration => declaration.members.filter(keep).map(member => enumMemberText(checker, member)))

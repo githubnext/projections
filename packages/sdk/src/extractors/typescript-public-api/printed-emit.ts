@@ -33,7 +33,7 @@ export class Emitter {
   }
 
   /** The statements declaration emit writes for one source declaration, found by name (and namespaces) in its file's. */
-  emittedFor(declaration: TypeScript.Declaration): Emitted {
+  emittedFor(declaration: TypeScript.Declaration, defaultExport = false): Emitted {
     const ts = this.#ts
     const source = declaration.getSourceFile()
     const emitted = source.isDeclarationFile ? source : this.#emittedFile(source)
@@ -41,6 +41,14 @@ export class Emitter {
     if (!emitted || name === undefined) return {nodes: []}
     const statements = this.#scope(emitted, ts.isVariableDeclaration(declaration) ? declaration.parent.parent : declaration)
     if (!statements) return {nodes: []}
+    if (defaultExport && source.isDeclarationFile && ts.isVariableDeclaration(declaration)) {
+      const assignment = statements.find(
+        item => ts.isExportAssignment(item) && !item.isExportEquals && ts.isIdentifier(item.expression) && item.expression.text === name,
+      )
+      if (assignment && ts.isExportAssignment(assignment)) {
+        return {file: emitted, nodes: [...statements.flatMap(item => this.#matching(item, declaration, name, statements)), assignment]}
+      }
+    }
     return {file: emitted, nodes: statements.flatMap(item => this.#matching(item, declaration, name, statements))}
   }
 
@@ -110,6 +118,7 @@ export class Emitter {
   }
 
   #emittedFile(source: TypeScript.SourceFile): TypeScript.SourceFile | undefined {
+    if (source.isDeclarationFile) return source
     const key = source.fileName
     if (this.#emitted.has(key)) return this.#emitted.get(key)
     const program = this.#api.analysis.project.programs.find(candidate => candidate.getSourceFile(key) === source)

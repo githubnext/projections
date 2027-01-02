@@ -21,7 +21,7 @@ export {exportedSymbols, packageOwners, wildcardReporters} from '../typescript/e
 export type {Exported} from '../typescript/exports.js'
 export {containsId, MemberNodes} from '../typescript/members.js'
 export type {MemberSink} from '../typescript/members.js'
-export {child, code, evidence, id, inputs, native, slash, sort} from '../typescript/model.js'
+export {child, code, evidence, id, inputs, native, slash, sort, declarationOrigins} from '../typescript/model.js'
 export type {Package, Project} from '../typescript/model.js'
 export {entryModule, entrySource} from '../typescript/modules.js'
 export {patternMatches} from '../typescript/patterns.js'
@@ -34,7 +34,7 @@ export {
   toleratedErrorsText,
   toleratedWarning,
 } from '../typescript/programs.js'
-export {projectFor} from '../typescript/project.js'
+export {programSources, projectFor} from '../typescript/project.js'
 export {resolve} from '../typescript/symbols.js'
 export {hasRuntimeSurface, isTypeOnlyExport} from '../typescript/type-only.js'
 export type {Unresolved} from '../typescript/unresolved.js'

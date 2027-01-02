@@ -6,7 +6,7 @@ import type * as TypeScript from 'typescript'
 import {native, type Entity, type Json} from '@githubnext/projections-typescript-support/api'
 import type {Api, Declaration, Export, Member} from './api.ts'
 import {PRINTED_FACT} from './constants.ts'
-import {TYPESCRIPT_PUBLIC_API, type ApiStage} from './pipeline.ts'
+import {onPublish, TYPESCRIPT_PUBLIC_API, type ApiStage} from './pipeline.ts'
 import {Emitter} from './printed-emit.ts'
 import {normalize, type Normalization, type PrintedOptions} from './printed-order.ts'
 import {Routes} from './printed-routes.ts'
@@ -40,15 +40,30 @@ export function printed(options: PrintedOptions = {}): ApiStage {
   return {
     name: TYPESCRIPT_PUBLIC_API.PRINTED,
     run(context) {
-      const printer = new Printer(context.analysis, normalization)
-      const unprinted = [
-        ...context.analysis.declarations().map(declaration => record(declaration.entity, printer.declaration(declaration))),
-        ...context.analysis.members().map(member => record(member.entity, printer.member(member))),
-      ].filter(recorded => !recorded).length
-      if (!unprinted) return
-      const limitation = `${unprinted} ${unprinted === 1 ? 'declaration has' : 'declarations have'} no \`contract.printed\`: TypeScript's declaration emit didn't print ${unprinted === 1 ? 'it' : 'them'}.`
-      const earlier = context.metadata.limitations
-      context.metadata.limitations = [...[earlier ?? []].flat(), limitation]
+      function render() {
+        const printer = new Printer(context.analysis, normalization)
+        const unprinted = [
+          ...context.analysis.declarations().map(declaration => record(declaration.entity, printer.declaration(declaration))),
+          ...context.analysis.members().map(member => record(member.entity, printer.member(member))),
+        ].filter(recorded => !recorded).length
+        if (!unprinted) return undefined
+        const limitation = `${unprinted} ${unprinted === 1 ? 'declaration has' : 'declarations have'} no \`contract.printed\`: TypeScript's declaration emit didn't print ${unprinted === 1 ? 'it' : 'them'}.`
+        return limitation
+      }
+      const note = render()
+      const previous = [context.metadata.limitations ?? []].flat()
+      if (note) context.metadata.limitations = [...previous, note]
+      onPublish(context.analysis, () => {
+        const current = [context.metadata.limitations ?? []].flat()
+        if (note) {
+          const at = current.indexOf(note)
+          if (at >= 0) current.splice(at, 1)
+        }
+        const updated = render()
+        if (updated) current.push(updated)
+        if (current.length) context.metadata.limitations = current
+        else delete context.metadata.limitations
+      })
     },
   }
 }
@@ -57,7 +72,10 @@ export function printed(options: PrintedOptions = {}): ApiStage {
 function record(entity: Entity, text: string | undefined): boolean {
   const contract = entity.data?.contract
   if (typeof contract !== 'object' || contract === null || Array.isArray(contract)) return true
-  if (text === undefined) return false
+  if (text === undefined) {
+    Reflect.deleteProperty(contract, PRINTED_FACT)
+    return false
+  }
   entity.data = {...entity.data, contract: {...(contract as Record<string, Json>), [PRINTED_FACT]: text}}
   return true
 }
@@ -152,12 +170,13 @@ class Printer {
       declarations.find(declaration => ts.isClassDeclaration(declaration) && hasNominalMembers(ts, declaration, instanceOnly))
     const routed = source ? this.#routes.route(checker, source, item.name, nominalFor(false)) : {hops: [], typeOnly: false}
     // Exported only as a type, a class is nominal by its instance members alone: its constructors and statics aren't exported.
-    const {hops, typeOnly} = source && routed.typeOnly ? this.#routes.route(checker, source, item.name, nominalFor(true)) : routed
+    const {hops, typeOnly, assignment} =
+      source && routed.typeOnly ? this.#routes.route(checker, source, item.name, nominalFor(true)) : routed
     const typeSide = typeOnly && hasTypeSide(ts, declarations)
     const emitted: {declaration: Node; node: Node; file: TypeScript.SourceFile}[] = []
     const seen = new Set<Node>()
     for (const declaration of declarations) {
-      const {file, nodes} = this.#emitter.emittedFor(declaration)
+      const {file, nodes} = this.#emitter.emittedFor(declaration, assignment === declaration.getSourceFile())
       if (!file) continue
       for (const node of nodes.filter(each => !seen.has(each))) {
         seen.add(node)

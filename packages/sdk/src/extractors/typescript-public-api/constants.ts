@@ -1,3 +1,6 @@
+/** Source map format emitted by the TypeScript declaration writer. */
+export const SOURCE_MAP_VERSION = 3
+
 /**
  * What a generated file's leading comments say, by the common conventions: `@generated` (as Relay, Prisma and others
  * write it), Go's `Code generated … DO NOT EDIT.` and `auto-generated`.

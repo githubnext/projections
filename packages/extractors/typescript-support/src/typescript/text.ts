@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {declarationOrigins, sourcePosition} from './model.js'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {
   acceptedReference,
@@ -77,7 +78,7 @@ export function typeText(
     return {
       name: node ? `the type of ${declarationName(node)}` : 'a type',
       file: source?.fileName ?? '',
-      line: node && source ? source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 : 0,
+      line: node && source ? (sourcePosition(node)?.line ?? -1) + 1 : 0,
     }
   }
   /** The names `frame` writes that didn't resolve, read once. */
@@ -246,7 +247,7 @@ export function typeText(
   /** Whether a symbol is always spelled by name: exported, from a declaration file, or another package's declared type. */
   const spelled = (named: ts.Symbol): boolean =>
     exported.has(named) ||
-    declaredIn(named, source => source.isDeclarationFile) ||
+    declaredIn(named, source => source.isDeclarationFile && !declarationOrigins.has(source)) ||
     Boolean(named.flags & DECLARED && !declaredIn(named, source => local(source.fileName)))
   const enums = enumsOf(checker, spelled)
   /** Whether a symbol is a type alias, interface, class or enum this package declares without exporting. */

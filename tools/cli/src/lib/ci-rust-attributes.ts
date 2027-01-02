@@ -10,8 +10,9 @@ export interface CfgAttribute {
   open: Place
   inner: boolean
   /**
-   * For an inner attribute, the lines (from 0) of the block it applies to, from its `{` to its `}`: an inline module's
-   * or a function's. `undefined` for one at the file's level, which applies to the whole file, and for an outer one.
+   * For an inner attribute, the lines (from 0) of the item it applies to, from the item's start (its attributes and
+   * signature) to its block's `}`: an inline module or a function. `undefined` for one at the file's level, which
+   * applies to the whole file, and for an outer one.
    */
   scope?: {from: number; to: number}
 }
@@ -27,11 +28,15 @@ const innerCfg = ['!', '[', 'cfg', '(']
 export function cfgAttributes(lines: readonly string[]): CfgAttribute[] {
   const all = [...tokens(lines, {line: 0, column: 0})]
   const found: CfgAttribute[] = []
-  // The braces open at each token: the innermost is the block an inner attribute there applies to.
-  const braces: Place[] = []
+  // The braces open at each token, each with the line its item starts on (the first token after the `;`, `{` or `}`
+  // before it): the innermost is the block an inner attribute there applies to.
+  const braces: {brace: Place; start: number}[] = []
+  let start: number | undefined
   for (const [index, token] of all.entries()) {
-    if (token.text === '{') braces.push(token)
+    start ??= token.line
+    if (token.text === '{') braces.push({brace: token, start})
     else if (token.text === '}') braces.pop()
+    if ([';', '{', '}'].includes(token.text)) start = undefined
     if (token.text !== '#' || lines[token.line]?.search(/\S/u) !== token.column) continue
     const follows = (expected: readonly string[]) => expected.every((text, offset) => all[index + 1 + offset]?.text === text)
     const inner = follows(innerCfg)
@@ -39,7 +44,7 @@ export function cfgAttributes(lines: readonly string[]): CfgAttribute[] {
     const open = all[index + (inner ? innerCfg.length : outerCfg.length)]
     if (!open) continue
     const block = inner ? braces.at(-1) : undefined
-    const scope = block && {from: block.line, to: closing(lines, block, '{', '}').line}
+    const scope = block && {from: block.start, to: closing(lines, block.brace, '{', '}').line}
     found.push({line: token.line, open: {line: open.line, column: open.column}, inner, ...(scope && {scope})})
   }
   return found

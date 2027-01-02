@@ -115,6 +115,37 @@ test('an attribute in a comment or a string compiles nothing out', () => {
   assert.deepEqual(findings(['#![cfg(test)]', after].join('\n'), rust), [])
 })
 
+test('the arm or statement after a test-only block is read, whatever it starts with', () => {
+  for (const pattern of ['(_, _)', '&None', '[..]', '-1', '| 1 | 2', '..=5', '*x']) {
+    const text = [
+      'fn f() {',
+      '    match pair {',
+      '        #[cfg(test)]',
+      '        (0, _) => {',
+      '            fake()',
+      '        }',
+      `        ${pattern} => {`,
+      '            Command::new("x");',
+      '        }',
+      '    }',
+      '}',
+    ].join('\n')
+    assert.deepEqual(findings(text, rust), [8], pattern)
+  }
+  for (const statement of [
+    '(Command::new("x")).spawn();',
+    '*slot = Command::new("x");',
+    '[Command::new("x")];',
+    '!Command::new("x").status().is_ok();',
+  ]) {
+    const text = ['fn f() {', '    #[cfg(test)]', '    {', '        fake();', '    }', `    ${statement}`, '}'].join('\n')
+    assert.deepEqual(findings(text, rust), [6], statement)
+  }
+  // A test-only block an expression carries on stays test-only to its end.
+  const carried = ['fn f() {', '    #[cfg(test)]', '    let _ = if a { 1 } else { 2 } && { Command::new("t"); true };', '}'].join('\n')
+  assert.deepEqual(findings(carried, rust), [])
+})
+
 test("an inner attribute compiles only the block it's in for tests, or at the file's level the file", () => {
   const text = [
     'fn before() { Command::new("a"); }', // 1

@@ -27,8 +27,22 @@ const itemKeywords = new Set([
 
 /** What ends an element outside brackets; a `let` statement, whose patterns hold no bare comma, ends at its `;` alone. */
 const ends = {element: new Set([';', ',']), statement: new Set([';'])}
-/** What, after a block, carries an expression on: `else`, a method call, `?`, an operator, another block, an index. */
-const continues = new Set(['else', 'as', '.', '?', '=', '!', '<', '>', '&', '|', '+', '-', '*', '/', '%', '^', '{', '[', '('])
+/**
+ * What, after a block, carries an expression on: `else`, a cast, `?`, the operators no pattern or statement starts
+ * with, and another block (`if unsafe { … } { … }`), which no match arm starts with. `(`, `[`, `-` and `*` can start the
+ * next match arm or statement, so they don't.
+ */
+const continues = new Set(['else', 'as', '?', '=', '<', '>', '+', '/', '%', '^', '{'])
+/**
+ * What, after a block, carries an expression on only with the token that follows: `&&`, `||` and `!=`, but not a
+ * reference or `|` pattern or a `!`; and a method call or field (`.`), but not a range pattern (`..`).
+ */
+const carriesWith: ReadonlyMap<string, (next: string) => boolean> = new Map([
+  ['&', (next: string) => next === '&'],
+  ['|', (next: string) => next === '|'],
+  ['!', (next: string) => next === '='],
+  ['.', (next: string) => next !== '.'],
+])
 
 /**
  * What an attribute applies to, from its first tokens: an item (ended by its `;` or its block), a `let` statement (ended
@@ -63,10 +77,21 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
   const before = ['', '']
   let last = from
   let block: number | undefined
+  // A token after a block that carries the expression on only with the one that follows it.
+  let pending: string | undefined
   for (const token of stream) {
     const {text, line} = token
-    if (block !== undefined) {
+    if (pending !== undefined) {
+      if (!carriesWith.get(pending)?.(text)) return block ?? last
+      before.unshift(pending)
+      pending = undefined
+      block = undefined
+    } else if (block !== undefined) {
       if (ends.element.has(text)) return line
+      if (carriesWith.has(text)) {
+        pending = text
+        continue
+      }
       if (!continues.has(text)) return block
       block = undefined
     }

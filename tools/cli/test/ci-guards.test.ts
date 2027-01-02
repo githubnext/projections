@@ -112,6 +112,13 @@ test('a module an OS guard declares out of line is guarded whole, from the file 
   ])
   assert.deepEqual(guardedModules('src/view.rs', '#[cfg(windows)]\npub(crate) mod pipes;\n'), ['src/view/pipes.rs', 'src/view/pipes/**'])
   assert.deepEqual(guardedModules('tests/native.rs', '#[cfg(unix)]\nmod helpers;\n'), ['tests/helpers.rs', 'tests/helpers/**'])
+  // Inside a guarded inline module, a module's file is in that module's directory.
+  for (const guarded of [
+    'pub mod platform {\n    #![cfg(windows)]\n    mod console;\n}\n',
+    '#[cfg(windows)]\npub mod platform {\n    mod console;\n}\n',
+  ]) {
+    assert.deepEqual(guardedModules('src/lib.rs', guarded), ['src/platform/console.rs', 'src/platform/console/**'], guarded)
+  }
   // A `#[path]` module and a whole-file guard's modules are shared with other crates: not followed.
   assert.deepEqual(guardedModules('tests/native.rs', '#[cfg(unix)]\n#[path = "../src/x.rs"]\nmod x;\n'), [])
   assert.deepEqual(guardedModules('tests/windows.rs', '#![cfg(windows)]\nmod support;\n'), [])
@@ -136,6 +143,18 @@ test("an inner OS guard covers the block it's in, not the whole file", () => {
     {from: 7, to: 9},
   ])
   assert.deepEqual(guardedLines('#![cfg(windows)]\nfn f() {}'), [{from: 1, to: 2}])
+  // An inner guard in a function's body covers its attributes and signature too.
+  const function_ = [
+    'fn before() {}', // 1
+    '#[inline]', // 2
+    'pub fn console_mode(', // 3
+    '    mode: u32,', // 4
+    ') -> u32 {', // 5
+    '    #![cfg(windows)]', // 6
+    '    mode', // 7
+    '}', // 8
+  ].join('\n')
+  assert.deepEqual(guardedLines(function_), [{from: 2, to: 8}])
 })
 
 test('an OS guard in a comment or a string guards nothing', () => {

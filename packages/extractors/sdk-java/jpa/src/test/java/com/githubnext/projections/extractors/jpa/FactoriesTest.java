@@ -120,6 +120,23 @@ public final class FactoriesTest {
     }
 
     @Test
+    void aSelectionIsResolvedByItsTextAsADeclaredPath() {
+        Path root = Fixtures.revision(Map.of("src/PetOwner.java", OWNER));
+        try {
+            String folder = run(root, "{\"sources\":[\"src\"]}", JpaSchema::defaults);
+            assertEqual(folder, run(root, "{\"sources\":[\"lib/../src\"]}", JpaSchema::defaults));
+            String glob = run(root, "{\"sources\":[\"src/*.java\"]}", JpaSchema::defaults);
+            assertEqual(glob, run(root, "{\"sources\":[\"src/../src/*.java\"]}", JpaSchema::defaults));
+            assertEqual(folder, run(root, "{\"sources\":[\"lib/../src/PetOwner.java\"]}", JpaSchema::defaults));
+            if (Fixtures.readsRefused() == null) {
+                assertTrue(folder.contains("PetOwner"), folder);
+            }
+        } finally {
+            Fixtures.delete(root);
+        }
+    }
+
+    @Test
     void aGlobMatchesWithoutBacktracking() {
         // A backtracking matcher takes combinatorial time to find that this exclude misses the source; Rust's regex
         // doesn't, and nor does this one.

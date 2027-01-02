@@ -23,8 +23,21 @@ final class Subjects {
      */
     static boolean matches(Request request, String pattern, List<String> files) {
         request.subjectMatches(pattern);
-        Glob glob = Glob.of(pattern);
+        Glob glob = Glob.of(resolved(request, pattern));
         return files.stream().anyMatch(file -> glob.matches(file));
+    }
+
+    /**
+     * {@code selection}, a path or glob {@code inputs.sources} declares that the subject checks accepted, with its
+     * {@code .} and {@code ..} steps resolved by their text ({@link Request#declaredPath}), as the files it names are
+     * listed.
+     */
+    static String resolved(Request request, String selection) {
+        try {
+            return request.declaredPath(selection);
+        } catch (ExtractorInputException refused) {
+            throw new IllegalArgumentException(refused.getMessage(), refused);
+        }
     }
 
     /** Whether the path anchor {@code path} exists, recorded; {@code ""} is the project itself. */

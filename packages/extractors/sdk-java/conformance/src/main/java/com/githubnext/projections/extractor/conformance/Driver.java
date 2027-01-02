@@ -86,8 +86,7 @@ public final class Driver {
         System.out.flush();
     }
 
-    /** The text of the file {@code relative} names, or the SDK's refusal, as an unchecked error that keeps its message. */
-    /** What {@code read} answers, its refusal an unchecked exception with the same message. */
+    /** The text {@code read} reads, or the SDK's refusal, as an unchecked error that keeps its message. */
     private static String unchecked(Read read) {
         try {
             return read.read();

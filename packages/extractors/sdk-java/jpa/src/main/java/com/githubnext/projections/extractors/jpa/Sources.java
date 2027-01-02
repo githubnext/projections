@@ -68,7 +68,10 @@ final class Sources {
         return text.substring(0, end);
     }
 
-    /** The files one selection names: a glob's matches, a folder's sources, or a file. */
+    /**
+     * The files one selection names: a glob's matches, a folder's sources, or a file. Once the subject check accepts
+     * it, it is resolved as a declared path ({@link Subjects#resolved}), so {@code src/../src} names {@code src}.
+     */
     private static List<String> selected(Request request, List<String> files, String selection, List<String> missing) {
         String trimmed = trimEndSlashes(trimStart(selection, "./"));
         List<String> chosen = new ArrayList<>();
@@ -78,7 +81,7 @@ final class Sources {
                 missing.add(trimmed);
                 return chosen;
             }
-            Glob pattern = Glob.of(trimmed);
+            Glob pattern = Glob.of(Subjects.resolved(request, trimmed));
             for (String file : files) {
                 if (sourceFile(file) && pattern.matches(file)) {
                     chosen.add(file);
@@ -91,8 +94,9 @@ final class Sources {
             missing.add(trimmed);
             return chosen;
         }
+        String resolved = Subjects.resolved(request, trimmed);
         if (Subjects.isDirectory(request, trimmed)) {
-            String prefix = trimmed.equals(".") ? "" : trimmed + "/";
+            String prefix = resolved.isEmpty() ? "" : resolved + "/";
             for (String file : files) {
                 if (file.startsWith(prefix) && sourceFile(file)) {
                     chosen.add(file);
@@ -100,12 +104,12 @@ final class Sources {
             }
             return chosen;
         }
-        if (!sourceFile(trimmed)) {
+        if (!sourceFile(resolved)) {
             throw Extractor.fail(
                     NOT_A_SOURCE,
                     Diagnostic.of("Not a .java or .kt file").at(trimmed));
         }
-        chosen.add(trimmed);
+        chosen.add(resolved);
         return chosen;
     }
 

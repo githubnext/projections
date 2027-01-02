@@ -8,34 +8,6 @@
   "required": ["protocolVersion", "schema", "entities", "relationships"],
   "properties": {
     "protocolVersion": {"description": "The extractor protocol's version.", "type": "number", "const": 0},
-    "epoch": {
-      "description": "The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the digest.",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 9007199254740991
-    },
-    "producer": {
-      "description": "What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or how two extractions compare by it. Part of the digest.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["name", "version"],
-      "properties": {
-        "name": {
-          "description": "The extractor's name, such as its package's.",
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S",
-          "maxLength": 256
-        },
-        "version": {
-          "description": "The extractor's version, as it declares it.",
-          "type": "string",
-          "minLength": 1,
-          "pattern": "\\S",
-          "maxLength": 128
-        }
-      }
-    },
     "schema": {
       "$ref": "#/$defs/domainSchema",
       "description": "The domain schema the extraction follows, such as `graph/v0`."
@@ -120,6 +92,34 @@
       "type": "object",
       "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/text"}, "minItems": 1, "uniqueItems": true},
       "propertyNames": {"minLength": 1}
+    },
+    "epoch": {
+      "description": "The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the digest.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "producer": {
+      "description": "What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or how two extractions compare by it. Part of the digest.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "description": "The extractor's name, such as its package's.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "maxLength": 256
+        },
+        "version": {
+          "description": "The extractor's version, as it declares it.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "maxLength": 128
+        }
+      }
     }
   },
   "if": {"required": ["presence"], "properties": {"presence": {"const": "absent"}}},

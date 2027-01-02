@@ -49,54 +49,6 @@ public final class Extraction extends JsonRecord {
         return protocolVersion((Long) value);
     }
 
-    /**
-     * The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to
-     * be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports
-     * them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the
-     * digest. Null when it is absent.
-     */
-    public Long epoch() {
-        return get("epoch", Codec.LONG);
-    }
-
-    /**
-     * Sets the extractor's epoch, which it raises when it starts reading code too differently for its old and new
-     * output to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
-     * reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part
-     * of the digest. Null removes it.
-     */
-    public Extraction epoch(Long value) {
-        set("epoch", value, Codec.LONG);
-        return this;
-    }
-
-    /**
-     * Sets the extractor's epoch, which it raises when it starts reading code too differently for its old and new
-     * output to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
-     * reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part
-     * of the digest.
-     */
-    public Extraction epoch(long value) {
-        return epoch((Long) value);
-    }
-
-    /**
-     * What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
-     * or how two extractions compare by it. Part of the digest. Null when it is absent.
-     */
-    public ExtractionProducer producer() {
-        return get("producer", ExtractionProducer.CODEC);
-    }
-
-    /**
-     * Sets what the extractor says it is: its name and version, as it declares them. Informational: nothing decides
-     * whether or how two extractions compare by it. Part of the digest. Null removes it.
-     */
-    public Extraction producer(ExtractionProducer value) {
-        set("producer", value, ExtractionProducer.CODEC);
-        return this;
-    }
-
     /** The domain schema the extraction follows, such as <code>graph/v0</code>. Required. Null when it is absent. */
     public String schema() {
         return get("schema", Codec.STRING);
@@ -316,6 +268,54 @@ public final class Extraction extends JsonRecord {
      */
     public Extraction correspondence(JsonObject value) {
         set("correspondence", value, Codec.OBJECT);
+        return this;
+    }
+
+    /**
+     * The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to
+     * be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports
+     * them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the
+     * digest. Null when it is absent.
+     */
+    public Long epoch() {
+        return get("epoch", Codec.LONG);
+    }
+
+    /**
+     * Sets the extractor's epoch, which it raises when it starts reading code too differently for its old and new
+     * output to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
+     * reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part
+     * of the digest. Null removes it.
+     */
+    public Extraction epoch(Long value) {
+        set("epoch", value, Codec.LONG);
+        return this;
+    }
+
+    /**
+     * Sets the extractor's epoch, which it raises when it starts reading code too differently for its old and new
+     * output to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
+     * reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part
+     * of the digest.
+     */
+    public Extraction epoch(long value) {
+        return epoch((Long) value);
+    }
+
+    /**
+     * What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
+     * or how two extractions compare by it. Part of the digest. Null when it is absent.
+     */
+    public ExtractionProducer producer() {
+        return get("producer", ExtractionProducer.CODEC);
+    }
+
+    /**
+     * Sets what the extractor says it is: its name and version, as it declares them. Informational: nothing decides
+     * whether or how two extractions compare by it. Part of the digest. Null removes it.
+     */
+    public Extraction producer(ExtractionProducer value) {
+        set("producer", value, ExtractionProducer.CODEC);
         return this;
     }
 }

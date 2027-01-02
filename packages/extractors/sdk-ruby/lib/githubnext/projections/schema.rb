@@ -185,16 +185,6 @@ module GitHubNext
         # The extractor protocol's version. Required.
         field :protocol_version, "protocolVersion", :integer, required: true
 
-        # The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
-        # to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
-        # reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out.
-        # Part of the digest.
-        field :epoch, "epoch", :integer
-
-        # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides
-        # whether or how two extractions compare by it. Part of the digest.
-        field :producer, "producer", :ExtractionProducer
-
         # The domain schema the extraction follows, such as `graph/v0`. Required.
         field :schema, "schema", :string, required: true
 
@@ -249,16 +239,16 @@ module GitHubNext
         # match these claims before the item's other `previousIds`, so a claim the projection configures wins over one
         # the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
         field :correspondence, "correspondence", :object
-      end
 
-      # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
-      # or how two extractions compare by it. Part of the digest.
-      class ExtractionProducer < Record
-        # The extractor's name, such as its package's. Required.
-        field :name_, "name", :string, required: true
+        # The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
+        # to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
+        # reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out.
+        # Part of the digest.
+        field :epoch, "epoch", :integer
 
-        # The extractor's version, as it declares it. Required.
-        field :version, "version", :string, required: true
+        # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides
+        # whether or how two extractions compare by it. Part of the digest.
+        field :producer, "producer", :ExtractionProducer
       end
 
       # One thing an extraction describes.
@@ -471,6 +461,16 @@ module GitHubNext
         ABSENT = "absent"
         # Every value, in the schema's order.
         VALUES = [PRESENT, ABSENT].freeze
+      end
+
+      # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
+      # or how two extractions compare by it. Part of the digest.
+      class ExtractionProducer < Record
+        # The extractor's name, such as its package's. Required.
+        field :name_, "name", :string, required: true
+
+        # The extractor's version, as it declares it. Required.
+        field :version, "version", :string, required: true
       end
     end
   end

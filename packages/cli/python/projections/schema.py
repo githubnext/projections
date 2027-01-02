@@ -217,14 +217,6 @@ Extraction = TypedDict(
     {
         # The extractor protocol's version.
         "protocolVersion": int,
-        # The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
-        # to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
-        # reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out.
-        # Part of the digest.
-        "epoch": int,
-        # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides
-        # whether or how two extractions compare by it. Part of the digest.
-        "producer": "ExtractionProducer",
         # The domain schema the extraction follows, such as `graph/v0`.
         "schema": Literal["graph/v0", "dag/v0", "treemap/v0", "metrics/v0", "api/v0", "database/v0", "architecture/v0"],
         # Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over
@@ -268,20 +260,14 @@ Extraction = TypedDict(
         # match these claims before the item's other `previousIds`, so a claim the projection configures wins over one
         # the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
         "correspondence": Mapping[str, list[str]],
-    },
-    total=False,
-)
-
-# What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or
-# how two extractions compare by it. Part of the digest.
-# Required: name, version.
-ExtractionProducer = TypedDict(
-    "ExtractionProducer",
-    {
-        # The extractor's name, such as its package's.
-        "name": str,
-        # The extractor's version, as it declares it.
-        "version": str,
+        # The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
+        # to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
+        # reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out.
+        # Part of the digest.
+        "epoch": int,
+        # What the extractor says it is: its name and version, as it declares them. Informational: nothing decides
+        # whether or how two extractions compare by it. Part of the digest.
+        "producer": "ExtractionProducer",
     },
     total=False,
 )
@@ -477,6 +463,20 @@ Presentation = TypedDict(
 # predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not
 # reported, which is unknown, never present; v1 will require it. Part of the digest when written.
 Presence = Literal["present", "absent"]
+
+# What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or
+# how two extractions compare by it. Part of the digest.
+# Required: name, version.
+ExtractionProducer = TypedDict(
+    "ExtractionProducer",
+    {
+        # The extractor's name, such as its package's.
+        "name": str,
+        # The extractor's version, as it declares it.
+        "version": str,
+    },
+    total=False,
+)
 
 # Required: signature.
 ApiExportData = TypedDict(

@@ -119,10 +119,10 @@ animated mode.
 
 To avoid reloads, the after pane stays mounted across mode switches (becoming
 the animated frame and back), and once opened the before pane is kept (hidden,
-inert, at its last size and still updated) while animated or diff shows; hosts
-that measure frames skip it (`keptPaneSelector`). New pairs reuse the frames
-with a new `init`. A frame stays transparent behind its loading status until its
-first `rendered` message (`PaneState.status` `ready`): no unthemed flash.
+inert, at its size, sent nothing to draw until shown) while animated or diff
+shows; hosts that measure frames skip it (`keptPaneSelector`). New pairs reuse
+the frames with a new `init`. A frame stays transparent behind its status until
+its first `rendered` (`PaneState.status` `ready`): no unthemed flash.
 
 **Legend.** Renderers can emit a `legend` (`legend {title?, items}`) instead of
 drawing one inside each pane. The controller surfaces it as `legend` (from the

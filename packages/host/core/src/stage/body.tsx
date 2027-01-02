@@ -166,6 +166,8 @@ export function StageBody({
   const singleProgress = () => (mode === 'diff' ? stage.diffProgress : stage.progressPayload)
   // A pane of side by side or swipe, or the one frame (`main`) of animated and diff; the kept before pane is one of side
   // by side or swipe, in the shape it last showed in.
+  // The kept before pane draws nothing while hidden; shown again, it catches up (`RendererFrame.setHeld`).
+  const held: Record<Side, boolean> = {before: Boolean(keptPane), after: false}
   const pane = (side: Side, shape: PaneShape = {mode, stacked}) => {
     const paired = twoPaneMode(shape.mode)
     const key = paired ? side : 'main'
@@ -195,6 +197,7 @@ export function StageBody({
         onAnchor={stage.onAnchor[side]}
         onState={stage.onPaneState[key]}
         frameRef={stage.onFrame[side]}
+        held={held[side]}
         {...(bleed > 0 ? {bleed: paneBleed(shape.mode, shape.stacked, key, bleed)} : {})}
         {...(mode === 'swipe' ? {onViewport: stage.onViewport[side]} : {})}
         status={status}

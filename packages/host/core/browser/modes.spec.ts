@@ -299,6 +299,42 @@ async function watchBeforePane(page: Page) {
     }).observe(frame)
   })
 }
+declare global {
+  /** What a frame's renderer was sent and did (`countFrameWork`). */
+  var frameWork: {inits: number; layouts: number} | undefined
+}
+
+/**
+ * Counts, in every frame, the documents (`init`) its renderer is sent and the graph layouts it runs (the kit asks
+ * `projectionsLayouts` before each), so a spec can tell that a hidden frame does no work.
+ */
+async function countFrameWork(page: Page) {
+  await page.addInitScript(() => {
+    const work = {inits: 0, layouts: 0}
+    globalThis.frameWork = work
+    addEventListener('message', (event: MessageEvent<unknown>) => {
+      const {data} = event
+      if (typeof data === 'object' && data !== null && 'type' in data && data.type === 'init') work.inits++
+    })
+    Object.assign(globalThis, {
+      projectionsLayouts: {
+        get: () => {
+          work.layouts++
+          return Promise.resolve(undefined)
+        },
+        set: () => undefined,
+      },
+    })
+  })
+}
+/** What the before pane's frame has done so far (`countFrameWork`). */
+async function beforeFrameWork(page: Page): Promise<{inits: number; layouts: number}> {
+  const element = await page.locator('[data-side="before"] iframe.ph-frame').elementHandle()
+  const frame = await element.contentFrame()
+  if (!frame) throw new Error('The before pane has no frame')
+  return frame.evaluate(() => ({inits: globalThis.frameWork?.inits ?? 0, layouts: globalThis.frameWork?.layouts ?? 0}))
+}
+
 async function beforePaneWatch(page: Page) {
   const body = page.locator('body')
   return {
@@ -307,7 +343,10 @@ async function beforePaneWatch(page: Page) {
   }
 }
 
-test('returning to side by side or swipe shows the same before pane at once, brought up to date while hidden', async ({page}) => {
+test('returning to side by side or swipe shows the same before pane, which does no work while hidden and catches up once shown', async ({
+  page,
+}) => {
+  await countFrameWork(page)
   await open(page, 'mode=diff&before=v1&after=v3')
   const section = page.locator('section[data-side="before"]')
   const frame = section.locator('iframe.ph-frame')
@@ -334,13 +373,17 @@ test('returning to side by side or swipe shows the same before pane at once, bro
     await page.keyboard.press('Tab')
     expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-pane-kept]')))).toBe(false)
   }
-  // While hidden, another pair, a theme change and a selection reach it.
+  // While hidden, another pair, a theme change and a selection: the shown frame draws them, the hidden one is sent
+  // nothing, so it lays nothing out.
+  const hidden = await beforeFrameWork(page)
   await (await pairSelect(page, 'Compare from')).selectOption('v2')
   await page.emulateMedia({colorScheme: 'dark'})
   await expect(view(page)).toHaveAttribute('data-color-mode', 'dark')
   const main = page.locator('iframe.ph-frame').filter({visible: true}).contentFrame()
   await entity(main, 'payments').click()
   await expect(page.getByLabel('Host selection', {exact: true})).toHaveText('payments')
+  await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
+  expect(await beforeFrameWork(page)).toEqual(hidden)
 
   await chooseMode(page, 'Side by side')
   await expect(view(page)).toHaveAttribute('data-comparison-mode', 'side-by-side')
@@ -350,6 +393,10 @@ test('returning to side by side or swipe shows the same before pane at once, bro
   await expect(entity(pane(page, 'before'), 'payments')).toHaveClass(/selected/u)
   await expect(pane(page, 'before').locator('[data-entity-id="legacy"]')).toHaveCount(0)
   await expect(pane(page, 'before').locator('html')).toHaveAttribute('data-color-mode', 'dark')
+  // Shown again, it caught up with one document: the latest pair, in the theme as it is now.
+  const shown = await beforeFrameWork(page)
+  expect(shown.inits).toBe(hidden.inits + 1)
+  expect(shown.layouts).toBeGreaterThan(hidden.layouts)
   // Never loading, and never laid out at another size.
   const watched = await beforePaneWatch(page)
   expect(watched.loading).toBe(0)

@@ -51,7 +51,10 @@ fn two_epochs_are_refused_naming_the_side_to_extract_again() {
     let (one, two) = (extraction(json!({})).unwrap(), extraction(json!({"epoch": 2})).unwrap());
     assert!(check(&two, &extraction(json!({"epoch": 2})).unwrap()).is_ok());
     let failure = check(&one, &two).unwrap_err();
-    assert_eq!((failure[0].code.as_str(), failure[0].path.as_str()), ("epoch-mismatch", "/after/epoch"));
+    assert_eq!(
+        (failure[0].code.as_str(), failure[0].path.as_str()),
+        ("epoch-mismatch", "/after/epoch")
+    );
     assert!(failure[0].message.contains("(1 and 2)") && failure[0].message.contains("extract the before side again"));
     assert!(check(&two, &one).unwrap_err()[0].message.contains("extract the after side again"));
 }

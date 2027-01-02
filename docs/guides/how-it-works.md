@@ -26,7 +26,7 @@ Everything else only reads the artifacts your CI published, as data: the pull
 request comment, the viewers, hosted views and any other service. None of them
 checks out your repository or runs an extractor. See [security](security.md) for
 how each layer enforces this, and
-[the decision record](../../.decisions/0001-extraction-on-owners-compute.md) for
+[the decision record](../../.decisions/0201-extraction-on-owners-compute.md) for
 why.
 
 ## How Projections works

@@ -27,12 +27,14 @@
 mod failure;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use options::{Options, options, selects};
 pub use pipeline::{Layouts, Pipeline, STAGE_FILES, STAGE_LINES, STAGE_TREE, Stage, defaults, files, lines, tree};
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, basename, extraction, fail, parent, relative_path};
+use projections_extractor_sdk::{Context, basename, extraction, fail, numbers, parent, relative_path};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -261,6 +263,8 @@ impl<'c> Layout<'c> {
             if let Some(lines) = file.lines {
                 data["lines"] = json!(lines);
             }
+            // A path is text: never read as a number. What a stage of a team's own adds is in the form it gave it.
+            let mut data = numbers::parse(&data.to_string())?;
             for (field, value) in &file.data {
                 data[field] = value.clone();
             }
@@ -305,7 +309,9 @@ fn add_directory(directory: &str, directories: &mut BTreeSet<String>, entities: 
     let p = parent(directory);
     add_directory(p, directories, entities, relationships);
     directories.insert(directory.to_owned());
-    entities.push(json!({"id":directory_id(directory),"kind":DIRECTORY,"label":basename(directory),"data":{"path":directory}}));
+    // A path is text: never read as a number.
+    let data = numbers::parse(&json!({"path": directory}).to_string()).unwrap_or_else(|_| json!({"path": directory}));
+    entities.push(json!({"id":directory_id(directory),"kind":DIRECTORY,"label":basename(directory),"data":data}));
     relationships.push(
         json!({"id":format!("{CONTAINS}:{}", directory_id(directory)),"from":directory_id(p),
         "to":directory_id(directory),"kind":CONTAINS}),

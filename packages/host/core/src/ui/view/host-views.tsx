@@ -61,6 +61,7 @@ export function HostViews({
             annotations={marks}
             onAnnotationActivate={p.activateAnnotation}
             summary={summary ? p.summary : undefined}
+            locale={p.locale}
           />
         )}
       </div>

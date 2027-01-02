@@ -1,5 +1,5 @@
 //! The built-in extractor a definition names: as a string that is its ID, or, when a Starlark script composes it
-//! (experimental, decision 0100), as `{"builtin": "<id>", "script": "<path>"}`. Every lookup by the definition reads it
+//! (experimental, decision 0210), as `{"builtin": "<id>", "script": "<path>"}`. Every lookup by the definition reads it
 //! here, so a scripted definition's tools, network, relevance and configuration are its built-in's.
 
 use serde_json::Value;

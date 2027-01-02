@@ -12,7 +12,7 @@ import java.util.Set;
 /**
  * The built-in's failures, as it reports them: a summary in its own words of what went wrong and what to do, and the
  * error itself as the first error's message, which stays in the run's log
- * (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+ * (.decisions/0216-shared-summaries-hold-authored-words.md).
  */
 final class Failures {
     /** The summary of a source that maps entities but doesn't parse. */

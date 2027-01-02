@@ -7,7 +7,7 @@ is part of the [extractor request and execution](extractors.md) contract.
 Anything can reach a process's stdout: a `console.log()` or `print()` in a
 module the extractor imports, a library's banner, a child process that inherits
 the stream. So the runner names a file for the extractor's one document in the
-request ([decision 0070](../../.decisions/0070-extractor-result-file.md)):
+request:
 
 ```json
 "result": {"file": "/tmp/projections-extraction-4242-1/extraction.json", "maxBytes": 67108864}

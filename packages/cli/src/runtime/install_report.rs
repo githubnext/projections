@@ -1,6 +1,7 @@
 //! What a command says about the commits whose own Node packages couldn't be installed, and about a package manager
 //! that isn't on `PATH`, so each is said once rather than per extraction.
 
+use crate::notice::{self, Notice};
 use serde_json::Value;
 use std::path::Path;
 
@@ -59,7 +60,7 @@ impl InstallFailure {
 /// What a command says once about `failures`: for each package manager that isn't on `PATH`, which and how to get it,
 /// with the commits it couldn't install; for each other failure, why (error first) and its log, with the commits
 /// that failed the same way.
-pub fn install_notices(failures: &[InstallFailure]) -> Vec<String> {
+pub fn install_notices(failures: &[InstallFailure]) -> Vec<Notice> {
     let mut groups: Vec<(&InstallFailure, Vec<&str>)> = Vec::new();
     for failure in failures {
         let same = |other: &&InstallFailure| {
@@ -74,25 +75,10 @@ pub fn install_notices(failures: &[InstallFailure]) -> Vec<String> {
     groups
         .into_iter()
         .map(|(failure, commits)| {
-            let named: Vec<String> = commits.iter().map(|commit| super::code(&super::short(commit))).collect();
-            let which = match named.len() {
-                1 => format!("commit {}", named[0]),
-                _ => format!("commits {}", named.join(", ")),
-            };
+            let named: Vec<String> = commits.iter().map(|commit| super::short(commit)).collect();
             match &failure.unavailable {
-                Some(unavailable) => format!(
-                    "{unavailable}. Without it, {which} couldn't install {} own Node packages, so {} the working tree's (approximate).",
-                    if commits.len() == 1 { "its" } else { "their" },
-                    if commits.len() == 1 { "it borrowed" } else { "they borrowed" },
-                ),
+                Some(unavailable) => notice::package_manager_missing(unavailable, named),
                 None => {
-                    let mut text = format!(
-                        "Installing the own Node packages of {which} failed, so the working tree's were borrowed (approximate). {}:",
-                        failure.failure
-                    );
-                    for line in &failure.said {
-                        text.push_str(&format!("\n  {line}"));
-                    }
                     let logs: Vec<String> = failures
                         .iter()
                         .filter(|other| {
@@ -104,12 +90,7 @@ pub fn install_notices(failures: &[InstallFailure]) -> Vec<String> {
                         .collect::<std::collections::BTreeSet<_>>()
                         .into_iter()
                         .collect();
-                    match logs.len() {
-                        0 => {}
-                        1 => text.push_str(&format!("\n  Its log: {}", logs[0])),
-                        _ => text.push_str(&format!("\n  Their logs: {}", logs.join(", "))),
-                    }
-                    text
+                    notice::own_packages_not_installed(named, &failure.failure, failure.said.clone(), logs)
                 }
             }
         })

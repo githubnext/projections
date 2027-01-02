@@ -228,7 +228,8 @@
 .pk .pk-value-sign {
   /*
    * Its glyph, in its box's odd image at the box's start (icons.css's bare variant), inks to 3px short of the box's
-   * end: -1px sets what it marks 2px from its ink, as a summary bar's count is from its mark (decision 0044).
+   * end: -1px sets what it marks 2px from its ink, as a summary bar's count is from its mark
+   * (packages/renderers/README.md#change-marks).
    */
   margin-inline-end: -1px;
   /*

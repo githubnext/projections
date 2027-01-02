@@ -472,13 +472,12 @@ pub fn validate(args: Validate) -> Result<()> {
                 .as_ref()
                 .map(|path| artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES))
                 .transpose()?;
-            let (validated, reproduced) = artifact::checked_comparison(&value, rules.as_deref())?;
+            let checked = artifact::checked_comparison(&value, rules.as_deref())?;
             let mut result = json!({"valid": true, "format": "projections.comparison"});
-            if !reproduced {
+            if !checked.reproduced {
                 result["reproduced"] = json!(false);
-                if validated["notices"].as_array().is_some_and(|notices| !notices.is_empty()) {
-                    result["notices"] = validated["notices"].clone();
-                }
+                // The notices as this CLI says them, its words included, whichever forms the document was saved with.
+                crate::notice::set_on(&mut result, &checked.notices);
             }
             result
         }
@@ -499,7 +498,7 @@ pub fn validate(args: Validate) -> Result<()> {
         return Ok(());
     }
     if args.json {
-        return output(&result, None, VALIDATION_BYTES);
+        return output(&result, None, validation_budget(&result));
     }
     let mut text = format!("Valid {}", result["format"].as_str().unwrap_or_default());
     if let Some(count) = result["scenarios"].as_u64() {
@@ -510,7 +509,7 @@ pub fn validate(args: Validate) -> Result<()> {
         if artifact::custom_comparator(&value["before"]["provenance"]["definition"]).is_some() {
             text.push_str(". Its custom comparator wasn't reproduced: pass --comparator FILE to check that it gives this comparison");
         } else {
-            for notice in result["notices"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            for notice in crate::notice::english_of(&result) {
                 text.push_str(&format!(". {}", notice.trim_end_matches('.')));
             }
         }
@@ -519,9 +518,22 @@ pub fn validate(args: Validate) -> Result<()> {
     Ok(())
 }
 
-/// The most bytes `validate --json` prints: its own fields, and the notices of a comparison it didn't reproduce, each
-/// character of which JSON may escape into as many as [`JSON_ESCAPE_BYTES`].
-const VALIDATION_BYTES: usize = 1024 + artifact::MAX_NOTICES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES;
+/// The most bytes `validate --json` prints beyond the document it read (whose notices' words it may print as saved): its
+/// own fields, and the notices of a comparison it didn't reproduce, each said three times over (in `notices`, as its entry's `message`, and in its words' arguments, which say no more than
+/// it does), every character of which JSON may escape into as many as [`JSON_ESCAPE_BYTES`], with its words' IDs and
+/// argument names besides ([`artifact::WORDS_STRUCTURE_BYTES`]).
+const VALIDATION_BYTES: usize =
+    1024 + artifact::MAX_NOTICES * (NOTICE_COPIES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES + artifact::WORDS_STRUCTURE_BYTES);
+/// The most bytes `validate --json` prints for `result`: [`VALIDATION_BYTES`], and the words a saved document's notices
+/// carry as their own producer said them, at any length, as long as JSON writes them (which may be longer than the
+/// document had them: a number saved as `1e9` prints as `1000000000.0`).
+fn validation_budget(result: &Value) -> usize {
+    let entries = result["noticeEntries"].as_array().into_iter().flatten();
+    let words = entries.map(|entry| serde_json::to_vec(&entry["words"]).map_or(0, |bytes| bytes.len()));
+    VALIDATION_BYTES + words.sum::<usize>()
+}
+/// How many times `validate --json` says a notice's text: in `notices`, in its entry's `message`, and in its words.
+const NOTICE_COPIES: usize = 3;
 /// The most bytes JSON writes for one character: a control character's `\u0000` escape.
 const JSON_ESCAPE_BYTES: usize = 6;
 
@@ -558,3 +570,6 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
     reported(report["ok"] == true, String::new)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

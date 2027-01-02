@@ -104,7 +104,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if !starts_java(definition, cx.files()?) {
         return nothing(cx, definition);
     }
-    // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+    // Interim, until the Java extractors publish to Maven Central (docs/builtins/README.md#interim-bundling).
     database_extraction(run_machine_program(cx, &PROGRAM)?)
 }
 
@@ -227,7 +227,7 @@ fn read(definition: &Value) -> Result<Read> {
         return Err(fail(
             INVALID_SOURCES,
             Some(Diagnostic::new(format!(
-                "The anchor {} isn't within the project; name it relative to the project",
+                "The anchor {} isn't within the repository; name it relative to the project",
                 json!(named)
             ))),
         ));

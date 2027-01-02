@@ -189,10 +189,13 @@ public final class RepositoryPaths {
         return List.of(path.split(ToolPath.windows() ? "[/\\\\]" : "/", -1));
     }
 
-    /** Whether {@code path} holds a NUL or starts at a root or (on Windows) a drive. */
+    /**
+     * Whether {@code path} holds a NUL or starts at a root, or on Windows holds a {@code :} in any segment: a drive
+     * ({@code src/D:cache}), or an alternate data stream.
+     */
     private static boolean leavesAtOnce(String path) {
         boolean rooted = !path.isEmpty() && (path.charAt(0) == '/' || (ToolPath.windows() && path.charAt(0) == '\\'));
-        boolean drive = ToolPath.windows() && path.length() > 1 && path.charAt(1) == ':';
+        boolean drive = ToolPath.windows() && path.indexOf(':') >= 0;
         return path.indexOf('\0') >= 0 || rooted || drive;
     }
 

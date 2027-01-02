@@ -64,12 +64,7 @@ impl Runner {
             strategy: None,
             fidelity: "exact",
             tree: None,
-            limitations: [
-                "Run from a copy of the definition's own files, to verify that it reads the revision through repository.root.".to_owned(),
-            ]
-            .into_iter()
-            .chain(lent.limitations())
-            .collect(),
+            limitations: [crate::limitation::own_files()].into_iter().chain(lent.limitations()).collect(),
             check: None,
             prepared: Vec::new(),
             build_outputs: Vec::new(),
@@ -122,7 +117,7 @@ pub(super) fn extractor_code(definition: &Value) -> Vec<String> {
 /// Whether `path` (repository-relative), a workspace package's source, is the extractor's own code (`code`): inside
 /// one of its paths, or a package holding one.
 pub(super) fn is_own(code: &[String], path: &str) -> bool {
-    super::scope::within(code, path)
+    super::scope::holds(code, path)
         || (!path.is_empty() && code.iter().any(|inner| inner == path || inner.starts_with(&format!("{path}/"))))
 }
 

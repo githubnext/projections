@@ -38,7 +38,8 @@ const engineOnlyCases = new Set(['treemap-leaf-needs-weight', 'label-parts-must-
 
 /**
  * Whether the Engine rejected a missing input for holding a NUL: extraction/v0's `\S` pattern lets one through, and v0
- * can't narrow (.decisions/0012-additive-schemas.md), so only the Engine rejects it, and v0's description says so.
+ * can't narrow (.decisions/0212-schemas-evolve-additively.md), so only the Engine rejects it, and v0's description says
+ * so.
  */
 const missingInputsDescription = extractionSchema.schema.properties.missingInputs.description
 const statesNul = /\bNUL\b/u.test(missingInputsDescription)

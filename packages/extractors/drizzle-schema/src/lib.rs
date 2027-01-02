@@ -4,7 +4,7 @@
 //! (`packages/extractors/drizzle-typescript`), bundled with the parts of Drizzle Kit it reads histories with into one
 //! program, which Projections ships and runs with the machine's Node.js
 //! (`projections_extractor_typescript_support::node_program`). It reads files alone and needs no `--trust`. Interim,
-//! until the library publishes to npm (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): this
+//! until the library publishes to npm (`docs/builtins/README.md#interim-bundling`): this
 //! crate describes it, and holds what must run before or without Node: the extraction of a revision with nothing to
 //! read, and which files are a config or a migration folder, which `projections explore` reads too.
 

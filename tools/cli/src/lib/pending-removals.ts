@@ -1,4 +1,4 @@
-// A major release replaces the schema versions before it (decision 0093), so it can't ship while the removal ledger for
+// A major release replaces the schema versions before it (docs/maintainers/schema-publishing.md#replacing-a-field), so it can't ship while the removal ledger for
 // that major (packages/schemas/removed-in-v<major>.json) still lists fields those schemas have yet to drop.
 import {arrayOf, isString, parseJson, shape} from './guards.ts'
 import {jsonLines} from './json-lines.ts'

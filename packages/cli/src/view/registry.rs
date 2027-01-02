@@ -28,11 +28,11 @@ pub struct Record {
     pub hold_extractor: bool,
     /// It refuses every network access (`--offline`, [`crate::network::offline`]).
     pub offline: bool,
-    /// Its page resolves a built-in theme's name in `?theme=` (decision 0079); a viewer an earlier version started takes
+    /// Its page resolves a built-in theme's name in `?theme=` (docs/concepts/themes.md); a viewer an earlier version started takes
     /// only a seed's JSON there.
     pub theme_names: bool,
-    /// Its `screenshot` tool takes the color mode as `colorMode` (decision 0079); a viewer an earlier version started
-    /// names it `theme`.
+    /// Its `screenshot` tool takes the color mode as `colorMode` (docs/concepts/themes.md); a viewer an earlier version
+    /// started names it `theme`.
     pub screenshot_color_mode: bool,
 }
 

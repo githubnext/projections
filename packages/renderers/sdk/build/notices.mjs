@@ -1,6 +1,9 @@
 import {existsSync, readFileSync, readdirSync, statSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {noticeSections} from './grouped-notices.mjs'
+
+export {groupNotices, licenseTerms, noticeSections} from './grouped-notices.mjs'
 
 /*
  * Third-party license notices for browser bundles, derived from the modules a
@@ -185,20 +188,6 @@ export function bundledFontFiles(css) {
 export function bundleNotices(title, moduleIds) {
   const packages = bundledPackages(moduleIds)
   return `${title}\n\n${packages.length ? packages.map(packageNotice).join('\n') : 'This bundle includes no third-party packages.\n'}`
-}
-
-/**
- * Sections of a notices file, keyed by their `===== name version (license) =====` heading.
- *
- * @param {string} text
- */
-export function noticeSections(text) {
-  const sections = new Map()
-  const headings = [...text.matchAll(/^===== .+ =====$/gmu)]
-  for (const [index, heading] of headings.entries()) {
-    sections.set(heading[0], text.slice(heading.index, headings[index + 1]?.index ?? text.length).trimEnd())
-  }
-  return sections
 }
 
 /**

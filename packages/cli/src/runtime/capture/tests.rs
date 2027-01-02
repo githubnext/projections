@@ -98,11 +98,20 @@ fn a_revision_with_too_many_files_names_the_file_limit_not_the_byte_setting() {
 
 #[test]
 fn a_scoped_copy_s_note_names_its_first_paths_and_counts_the_rest() {
-    use super::too_large::copied_paths;
+    use crate::limitation::{Exceeded, too_large_to_copy};
+    use crate::runtime::constants::NOTED_PATHS;
     let few: Vec<String> = ["a", "b"].map(str::to_owned).into();
-    assert_eq!(copied_paths(&few), "a, b");
+    let note = too_large_to_copy(Exceeded::Bytes(256 * 1024 * 1024), &few, NOTED_PATHS);
+    assert_eq!(
+        note.english(),
+        "The revision is too large to copy whole (256 MiB), so only the projection's scope and its own files were copied: a, b."
+    );
     let many: Vec<String> = (0..25).map(|index| format!("f{index}")).collect();
-    let note = copied_paths(&many);
-    assert!(note.starts_with("f0, f1, "), "{note}");
-    assert!(note.ends_with("f19 and 5 more"), "{note}");
+    let note = too_large_to_copy(Exceeded::Files(50_000), &many, NOTED_PATHS);
+    let note = note.english();
+    assert!(note.contains("(50000 files)"), "{note}");
+    assert!(
+        note.ends_with(": f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19 and 5 more."),
+        "{note}"
+    );
 }

@@ -126,6 +126,14 @@ too, as `npm run check:boundaries` allows.
 `no-self-import`, `no-useless-path-segments`, `no-mutable-exports` and `first`
 take no options.
 
+### Workspace order
+
+Workspaces depend strictly downward: schemas, Engine, renderer SDK, kit,
+built-in renderers, hosts, Inspector, then the VS Code extension and CLI. A
+workspace imports only first-party packages it declares, and never reaches into
+another workspace's shipped `src/` by path. `npm run check:boundaries` enforces
+it.
+
 Left out:
 
 - `no-unresolved`, `named`, `namespace`, `default`, `export` and the other rules
@@ -216,9 +224,8 @@ Left out:
   drawn.
 - `logical/inline-styles` (`tools/scripts/logical-rule.mjs`), on all TypeScript
   and JavaScript outside tests: an inline style uses CSS logical properties, as
-  stylesheets do ([0094](../../.decisions/0094-css-logical-properties.md)):
-  `marginInlineStart`, not `marginLeft`; `insetBlockStart`, not `top`;
-  `paddingBlock` and `paddingInline`, not `padding: '4px 8px'`;
+  stylesheets do: `marginInlineStart`, not `marginLeft`; `insetBlockStart`, not
+  `top`; `paddingBlock` and `paddingInline`, not `padding: '4px 8px'`;
   `textAlign: 'start'`; `vb` and `vi`, not `vh` and `vw`. Box sizes and
   `overflowX`/`overflowY` may stay. A style is an object TypeScript reads as
   `CSSProperties` (or a keyframe or `CSSStyleDeclaration`), wherever it's
@@ -263,7 +270,7 @@ Left out:
   `tools check --fast` gate): the CLI starts the GitHub CLI and Git fetches only
   through its network gate (`packages/cli/src/network.rs`), so every network
   access it starts is named, said as it happens and refused under `--offline`
-  ([no surprise network use](../../.decisions/0040-no-surprise-network-use.md)).
+  ([network use is never a surprise](../../.decisions/0214-network-never-a-surprise.md)).
   It flags the string literals `"gh"` and `"fetch"` in the CLI's Rust sources
   outside the gate and its tests. The process runner also refuses `gh`, and a
   Git command that reaches a remote, without the gate's permit, so a call site
@@ -399,3 +406,25 @@ tag because the lockfile pins its commit, and the findings in the generated
 `release.yml`, which can't be edited by hand, ignored at their exact locations.
 Regenerating `release.yml` moves them, so the job fails until they're reviewed
 and the locations updated.
+
+One rule is the repository's own: a job that holds credentials restores no
+cache. A cache is shared by the repository's runs, pull requests' included, so a
+job with credentials that restored one would run what another run saved.
+`npm run check:workflow-caches` (`tools/scripts/check-workflow-caches.mjs`, a
+`tools check --fast` gate) finds each job that runs in an environment, whose
+token can write or that reads a secret (in its own expressions or its workflow's
+`env`, the whole `secrets` context included). Its permissions are its own, else
+its workflow's, else those of the job that calls its reusable workflow; a job
+that nothing sets permissions for gets the repository's default, which may
+write. In each such job, no step restores or saves a cache (`actions/cache`,
+`Swatinem/rust-cache` or any action whose repository's name has `cache` in it),
+and every setup action sets its caching off explicitly, even where off is its
+default, so that a later version, or a `packageManager` field in `package.json`,
+can't turn it on: `package-manager-cache: false` for `actions/setup-node`, for
+example. The script's `setups` table holds each setup action's switch, as read
+from its `action.yml` at the locked version, and a setup action missing from it
+fails until it's added. The check follows a job into the local composite actions
+it runs and the reusable workflows it calls, and reports each problem at its
+line there. A job that needs both a cache and a credential becomes two jobs:
+`ci.yml`'s `dollarlint` restores its caches with a read-only token and hands its
+SARIF to `dollarlint-sarif`, which uploads it.

@@ -182,12 +182,12 @@ own that depends on the SDK, and their programs:
 - `cmd/<id>/main.exs`: each built-in's program, its library's default
   composition, which the CLI runs with the machine's Elixir until the libraries
   publish to hex.pm
-  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+  ([interim bundling](../../../docs/builtins/README.md#interim-bundling)).
 
 ## Why it is built this way
 
 Every extractor SDK follows
-[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
 it depends on its language alone, generates its types with `tools/sdkgen`, and
 follows its language's idioms. What that means here:
 
@@ -219,7 +219,7 @@ Elixir's idioms:
   ([the proposal](../../../docs/design/proposals/extractor-sdks.md#consumption-in-our-own-builds)),
   so a team adds the SDK and fetches nothing else, and our builds need nothing
   from Hex, which the committed registry doesn't serve
-  ([0013](../../../.decisions/0013-committed-registry.md)).
+  ([package sources](../../../CONTRIBUTING.md#package-sources)).
 - **Elixir 1.16.** It is the oldest Elixir that still receives security patches
   (1.16 to 1.19 do, and 1.20 bug fixes). It runs on OTP 24 to 26; the SDK writes
   a float's shortest form, which OTP 25 added, so OTP 25 is the floor. CI tests
@@ -243,8 +243,8 @@ Elixir's idioms:
 - **Reads only from the runner's copy with no links in it.** Erlang opens a file
   by its path, with no `openat` or `O_NOFOLLOW`, so it can't refuse a link at
   the open itself, as reads of the analyzed checkout must
-  ([0073](../../../.decisions/0073-reads-open-relative-to-each-directory.md)). A
-  check of each component before the open would leave the window 0073 closes. So
+  ([0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)). A
+  check of each component before the open would leave the window 0218 closes. So
   the SDK reads a commit given as Git objects through `git cat-file`, and a
   revision on disk only from the copy the runner makes when the definition names
   every operating system in `extractor.linkFree`; without one it refuses, as the

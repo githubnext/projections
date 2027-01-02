@@ -1,6 +1,6 @@
 package extractor
 
-// A failure's summary (.decisions/0034-failure-summaries-are-the-sdks-words.md): what Run reports of an error extract
+// A failure's summary (.decisions/0216-shared-summaries-hold-authored-words.md): what Run reports of an error extract
 // returns.
 
 import (
@@ -54,7 +54,7 @@ func typeOf(err error) string {
 	return ""
 }
 
-// failedOf is the failure err reports, only in the SDK's words (.decisions/0034-failure-summaries-are-the-sdks-words.md):
+// failedOf is the failure err reports, only in the SDK's words (.decisions/0216-shared-summaries-hold-authored-words.md):
 // the [Failed] it wraps; else, for an error holding a program that failed, how it ended; else that the extractor failed,
 // with err's type ([typeOf]). Never a message: one could repeat what a program was given or wrote, or a secret, and the
 // summary is shared beyond the run's log, which keeps the whole error. Report a reason you want shared with [Fail].
@@ -71,7 +71,7 @@ func failedWith(err error, summaries Summaries) *Failed {
 }
 
 // summarized is [failedWith] and, when its summary is all in the SDK's own words, those words as the SDKs' messages,
-// in order (.decisions/0119-producer-words-are-a-catalog-beside-it.md): none for a [Failed] err wraps, which is the
+// in order (.decisions/0222-words-chosen-at-the-edge.md): none for a [Failed] err wraps, which is the
 // extractor's own, or with [SummariesMessages].
 func summarized(err error, summaries Summaries) (failed *Failed, words []message) {
 	defer func() {

@@ -92,8 +92,14 @@ const messageResultTooLarge = "The extraction is {bytes} bytes, more than the {m
 // messageAnchorInvalid is said when a subject anchor is empty or not a path.
 const messageAnchorInvalid = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"
 
-// messageAnchorOutsideProject is said when a subject anchor leaves the project.
-const messageAnchorOutsideProject = "The anchor {anchor} isn't within the project; name it relative to the project"
+// messageAnchorOutsideProject is said when a subject anchor leaves the repository.
+const messageAnchorOutsideProject = "The anchor {anchor} isn't within the repository; name it relative to the project"
+
+// messagePathOutsideRepository is said when a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`.
+const messagePathOutsideRepository = "Path must stay within the repository: {path}"
+
+// messagePathBackslash is said when a path the definition declares (an input, a subject anchor or a scope) holds a `\`, which no declared path may, on any system.
+const messagePathBackslash = "Use / to separate the folders of a declared path, not \\: {path}"
 
 // messageAnchorOutsideScope is said when a subject anchor is outside the definition's declared scope.
 const messageAnchorOutsideScope = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"

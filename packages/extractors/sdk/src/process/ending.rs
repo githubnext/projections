@@ -1,6 +1,8 @@
 //! How a tool the runner ran ended, in the words every SDK uses for it.
 
-use crate::words::{TOOL_ENDED, TOOL_EXITED, TOOL_STOPPED, english};
+#[cfg(unix)]
+use crate::words::TOOL_STOPPED;
+use crate::words::{TOOL_ENDED, TOOL_EXITED, english};
 use projections_engine::messages::Message;
 
 /// How `tool`, which ended as `status` says, ended, as the SDKs' message: `npm exited with exit code 1`, else

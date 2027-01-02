@@ -21,7 +21,7 @@ has the full checklist. In short:
   `pub fn schemas() -> Stage`. A stage with settings takes its typed part of the
   options, which it keeps from then on (`extensions(options.extensions)`), and
   `defaults(options: &Options)` is built from the factories alone
-  ([decision 0019](../../.decisions/0019-extractors-are-stage-pipelines.md);
+  ([decision 0209](../../.decisions/0209-built-ins-from-public-parts.md);
   `openapi` and `kubernetes` are the models).
 - The definition's `inputs` are read once, by the library's options module
   (`options.rs`, `options.ts` or `options.go`, or a directory `options/`; in C#

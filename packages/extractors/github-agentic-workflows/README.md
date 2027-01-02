@@ -214,6 +214,39 @@ The [`agentic-workflows` README](../agentic-workflows/README.md) describes the
 workflow model, the stages and the complete example its extension conformance
 test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#github-agentic-workflows)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the workflows and their
+groups, sets values of its own, removes a workflow or group with every
+relationship to it, adds entities and relationships, and reports warnings. What
+the workflows say stays as they say it. The definition names the built-in and
+the script, and runs with `--trust`:
+
+```python
+load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for workflow in context.entities(kind = "workflow"):
+        if workflow["data"].get("group") == "docs-bot":
+            context.value(workflow["id"], "owner", "docs")
+```
+
+```json
+{
+  "id": "agentic-workflows",
+  "extractor": { "builtin": "github-agentic-workflows", "script": ".github/projections/agentic-workflows/extract.star" },
+  "inputs": { "groups": "prefix" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Fixtures
 
 [`tests/fixtures`](tests/fixtures/README.md): real workflows from gh-aw and

@@ -193,10 +193,11 @@ workflow's names match another's. Each input is in the
 - **Renderers the base didn't vouch for.** A custom renderer is repository code,
   so the page draws with one only when the base branch's push run packaged it
   with `trust: true`, as the comment's images do; never the pull request's own.
-  A page that would be over GitHub's limit with the custom renderer is written
-  with the built-in renderer instead, and says so, naming the renderer and its
-  size against the limit. The `custom-renderers: false` input always draws with
-  the built-in renderers.
+  A page that would be over GitHub's limit with the custom renderer, and under
+  it without, is written with the built-in renderer instead, and says so, naming
+  the renderer and its size against the limit. A page over the limit either way
+  keeps its custom renderer, and compare warns that GitHub won't take it. The
+  `custom-renderers: false` input always draws with the built-in renderers.
 - **Large pages.** GitHub takes an artifact of up to 1 MiB (1,048,576 bytes; it
   took 16 MiB until December 30, 2026), and shows a page only once it has all of
   it. A typical page is 2 to 3 MB, most of it the renderer, the viewer and the

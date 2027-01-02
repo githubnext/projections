@@ -1,4 +1,4 @@
-//! Producers' message catalogs and structured messages as JSON (decision 0119): a catalog file read into the typed
+//! Producers' message catalogs and structured messages as JSON (decision 0222): a catalog file read into the typed
 //! [`Catalog`], and a [`Message`] written as documents carry it (`{"id": …, "args": {…}}`) or its arguments read back.
 
 use crate::messages::{Arg, Catalog, Message};

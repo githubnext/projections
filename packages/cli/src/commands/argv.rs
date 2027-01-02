@@ -4,7 +4,8 @@ use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
 /// `--command`'s argv: a JSON array of strings, its program first. Anything else gets a fixed example back, never the
-/// text split into words: Projections doesn't read a shell command line (`.decisions/0033-no-shell-string-parsing.md`).
+/// text split into words: Projections doesn't read a shell command line
+/// (`.decisions/0217-shell-strings-are-never-parsed.md`).
 pub(super) fn command_argv(text: &str) -> Result<Value> {
     if let Ok(argv) = serde_json::from_str::<Vec<String>>(text)
         && !argv.is_empty()

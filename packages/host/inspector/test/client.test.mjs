@@ -203,6 +203,18 @@ test('saved comparisons become a preselected pair of extractions', () => {
   assert.deepEqual([before, after], ['before', 'after'])
 })
 
+test("a saved comparison's notices are its entries' English, else an older comparison's notices", () => {
+  const side = commit => ({format: 'projections.extraction', provenance: {revision: {kind: 'commit', ref: 'HEAD', commit, dirty: false}}})
+  const saved = rest => ({format: 'projections.comparison', before: side('a'.repeat(40)), after: side('b'.repeat(40)), ...rest})
+  const entry = {
+    message: 'The head changes the comparator file for api.',
+    words: [{id: 'cli.comparator-file-changed', args: {projection: 'api'}}],
+  }
+  assert.deepEqual(artifactChoices(saved({notices: ['Older.'], noticeEntries: [entry]})).notices, [entry.message])
+  assert.deepEqual(artifactChoices(saved({notices: ['Older.']})).notices, ['Older.'])
+  assert.equal(artifactChoices(saved({})).notices, undefined)
+})
+
 test('a hand-made comparison names each side by the file it was supplied in', () => {
   const supplied = path => ({
     format: 'projections.extraction',
@@ -216,6 +228,36 @@ test('a hand-made comparison names each side by the file it was supplied in', ()
     format: 'projections.comparison',
     before: supplied('/tmp/a/raw-a.json'),
     after: supplied('raw-b.json'),
+  })
+  assert.deepEqual(
+    choices.map(choice => choice.label),
+    ['Before · raw-a.json', 'After · raw-b.json'],
+  )
+})
+
+test("a side's supplied file is read from its limitation's words, not its English", () => {
+  const supplied = (file, english) => ({
+    format: 'projections.extraction',
+    provenance: {
+      revision: {kind: 'working-tree', ref: 'working-tree', commit: 'a'.repeat(40), dirty: true},
+      reproducibility: 'unknown',
+      limitations: [english],
+      // Any of the entry's messages may say it, not only its first.
+      limitationEntries: [
+        {
+          message: english,
+          words: [
+            {id: 'cli.other', args: {}},
+            {id: 'cli.supplied-output', args: {file}},
+          ],
+        },
+      ],
+    },
+  })
+  const {choices} = artifactChoices({
+    format: 'projections.comparison',
+    before: supplied('raw-a.json', 'Fourni comme sortie d’extracteur'),
+    after: supplied('raw-b.json', 'Supplied as extractor output in other.json; no extractor ran.'),
   })
   assert.deepEqual(
     choices.map(choice => choice.label),
@@ -428,6 +470,32 @@ test('choices are named for people: the ref, the commit subject and age, never a
   // The working tree's entry shares HEAD's commit but not its subject; HEAD is named by its own.
   const withWorkingTree = [{ref: 'working-tree', kind: 'working-tree', commit, title: 'Working tree'}, ...revisions]
   assert.equal(choiceLabel('HEAD', document('commit'), withWorkingTree, now), 'HEAD · "Set up the workspaces" · 9 days ago')
+})
+
+test("a choice carries its revision's parts as data, which word its label", async () => {
+  const {choiceLabel, choiceRevision} = await import('../dist/ui/index.js')
+  const commit = `e6e30acc${'a'.repeat(32)}`
+  const document = kind => ({provenance: {revision: {kind, ref: 'x', commit, dirty: kind === 'working-tree'}}})
+  const revisions = [{commit, title: 'Set up the workspaces', date: '2026-11-01T12:00:00Z'}]
+  assert.deepEqual(choiceRevision('main', document('commit'), revisions), {
+    kind: 'commit',
+    name: 'main',
+    commit,
+    subject: 'Set up the workspaces',
+    date: '2026-11-01T12:00:00Z',
+  })
+  assert.deepEqual(choiceRevision(commit, document('commit')), {kind: 'commit', name: 'e6e30acc', commit})
+  assert.deepEqual(choiceRevision('working-tree', document('working-tree'), revisions), {
+    kind: 'working-tree',
+    name: 'working-tree',
+    uncommitted: true,
+  })
+  const {revisionLabelText} = await import('@githubnext/projections-host')
+  const now = Date.parse('2026-11-10T12:00:00Z')
+  assert.equal(
+    revisionLabelText(choiceRevision('main', document('commit'), revisions), undefined, now),
+    choiceLabel('main', document('commit'), revisions, now),
+  )
 })
 
 test('a finished extraction job carries its verification to the row it presents, and a new one replaces it', async () => {

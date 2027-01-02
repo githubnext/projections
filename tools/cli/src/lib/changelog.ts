@@ -5,6 +5,7 @@ import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import type {Change} from './git.ts'
 import {creditProblem, entryCreditProblem, unresolvedCreditProblems} from './changelog-entry.ts'
+import {notFragments} from './fragment-path.ts'
 import {maskedText} from './masked-text.ts'
 import type {Problem} from './problems.ts'
 import {readText} from './repo.ts'
@@ -98,8 +99,6 @@ function alphabetical(left: string, right: string): number {
 }
 
 /** The files in changelog.d/ that aren't fragments: the format, and whom credit leaves out with its schema. */
-const notFragments = new Set(['README.md', 'credit.json', 'credit.schema.json'])
-
 /** The fragment files in changelog.d/, in assembly order. */
 export function fragmentFiles(root: string): string[] {
   const directory = join(root, fragmentDirectory)

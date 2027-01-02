@@ -11,10 +11,10 @@ description: "The built-in extractor for Drizzle ORM migration snapshots (databa
 bundled with the parts of Drizzle Kit it reads histories with, as one program
 that runs with the machine's Node.js 20.19 or newer (22.12 or newer on
 Node.js 22)
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
-This crate describes the built-in and holds what runs without Node: the
-extraction of a revision with nothing to read, and the rules for which files are
-a config or a migrations folder, which `projections explore` uses. The
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)). This
+crate describes the built-in and holds what runs without Node: the extraction of
+a revision with nothing to read, and the rules for which files are a config or a
+migrations folder, which `projections explore` uses. The
 [user guide](../../../docs/builtins/extractors/drizzle-schema.md) lists
 supported snapshots and explains how to select a migrations folder.
 

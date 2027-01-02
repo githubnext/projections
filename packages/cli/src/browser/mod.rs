@@ -58,6 +58,9 @@ pub fn as_root() -> bool {
 /// The environment variable that turns the browser's sandbox off when set to `1` (or `true`).
 pub const NO_SANDBOX_VARIABLE: &str = "PROJECTIONS_BROWSER_NO_SANDBOX";
 
+/// The locale the browser draws in unless asked for another (`LaunchOptions::locale`).
+pub const ENGLISH: &str = "en-US";
+
 /// Printed once, on standard error, when a browser is started without its sandbox.
 pub const NO_SANDBOX_WARNING: &str = "projections: warning: the browser's sandbox is off (--browser-no-sandbox or PROJECTIONS_BROWSER_NO_SANDBOX): custom renderers from the repository run without the browser's process isolation";
 
@@ -153,6 +156,8 @@ pub struct LaunchOptions<'a> {
     /// Device pixels per CSS pixel in every frame, including out-of-process ones (sandboxed renderer frames).
     pub scale: f64,
     pub sandbox: Sandbox,
+    /// The BCP 47 locale the browser draws in (`--lang`, `--accept-lang`); none for English, `en-US`.
+    pub locale: Option<&'a str>,
     /// How long the browser may take to start and answer its DevTools connection: the caller's own budget. A cold
     /// start (the first since boot, its files not yet cached or scanned) takes several times a warm one, and far longer
     /// on a loaded machine; a browser that exits fails at once whatever this allows.

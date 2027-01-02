@@ -1,4 +1,4 @@
-// The extractor SDKs stay consistent: every name docs/contracts/extractors.md#sdk-consistency gives an SDK is one its
+// The extractor SDKs stay consistent: every name docs/contracts/extractor-sdks.md#sdk-consistency gives an SDK is one its
 // sources declare, every cell names something or says why it is a deliberate gap (`— why`), and every SDK column is an
 // SDK `.sdks/` declares, whose packages are its sources. A new SDK adds a column to the contract and a file to .sdks/.
 import assert from 'node:assert/strict'
@@ -129,9 +129,9 @@ const sdks = Object.fromEntries(
 
 /** The consistency table: its header's SDK columns and each concept's cells. */
 function table() {
-  const text = read('docs/contracts/extractors.md')
+  const text = read('docs/contracts/extractor-sdks.md')
   const section = text.split(/^## SDK consistency$/mu)[1]?.split(/^## /mu)[0]
-  assert.ok(section, 'docs/contracts/extractors.md has an "SDK consistency" section')
+  assert.ok(section, 'docs/contracts/extractor-sdks.md has an "SDK consistency" section')
   const rows = section
     .split('\n')
     .filter(line => line.startsWith('|'))
@@ -171,7 +171,7 @@ test('every SDK declares each name the consistency table gives it, or says why i
         for (const part of name.replace(/\(\)$/u, '').split(/::|\.|#/u)) {
           assert.ok(
             sdks[sdk].declares(part).some(pattern => pattern.test(text[sdk])),
-            `${concept}: the ${sdk} SDK declares no ${part} (${name}), which docs/contracts/extractors.md#sdk-consistency names`,
+            `${concept}: the ${sdk} SDK declares no ${part} (${name}), which docs/contracts/extractor-sdks.md#sdk-consistency names`,
           )
         }
       }

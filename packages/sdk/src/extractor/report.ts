@@ -177,7 +177,7 @@ function exitNow(): never {
 function reportUncaught(error: unknown): void {
   const {summary, words} = failureSaid(error)
   if (shared.stdout === undefined) {
-    // Its words, when it is all in the SDK's own (decision 0119), beside its summary.
+    // Its words, when it is all in the SDK's own (decision 0222), beside its summary.
     const failure = {summary, ...(words ? {words} : {})}
     const written = {protocolVersion: PROTOCOL_VERSION, failure, ...(reported.length ? {warnings: reported} : {})}
     publishReport(reportJson(written))

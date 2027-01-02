@@ -1,4 +1,4 @@
-//! The generated messages' words (decision 0119): each message's ID in the rules comparator's catalog,
+//! The generated messages' words (decision 0222): each message's ID in the rules comparator's catalog,
 //! `messages/en.json`, and its English, formatted from that catalog.
 
 use projections_engine::message_catalog;

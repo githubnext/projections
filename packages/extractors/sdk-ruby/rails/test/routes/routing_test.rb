@@ -174,7 +174,7 @@ class RoutingTest < Minitest::Test
       failure = ->(routes, **repository) { run_composition(root, {"routes" => routes}, repository: {"project" => "web", **repository}) }
       written, _, failed = failure.call("../../#{File.basename(outside)}/config/routes.rb")
       assert failed
-      assert_equal "The anchor \"../../#{File.basename(outside)}/config/routes.rb\" isn't within the project; name it relative " \
+      assert_equal "The anchor \"../../#{File.basename(outside)}/config/routes.rb\" isn't within the repository; name it relative " \
                    "to the project\n", written
       written, _, failed = failure.call("../shared/config/routes.rb", "scope" => ["web"])
       assert failed

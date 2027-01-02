@@ -62,7 +62,7 @@ fn answer(input: &str) -> Result<Value> {
     let given: Value = serde_json::from_str(input)?;
     let case = &given["case"];
     match given["family"].as_str().unwrap_or_default() {
-        "protocol" | "scope-globs" => protocol(case),
+        "protocol" | "scope-globs" | "declared-paths" => protocol(case),
         "round-trip" => round_trip(case),
         "failures" => failures(case),
         "result" => result::answer(case, CASE),
@@ -125,11 +125,13 @@ fn extract(cx: &Context, case: &Value) -> Result<Value> {
     let mut checked = vec![];
     for check in case["checks"].as_array().map(Vec::as_slice).unwrap_or_default() {
         let argument = check[1].as_str().unwrap_or_default();
-        checked.push(Value::Bool(match check[0].as_str().unwrap_or_default() {
-            "subjectExists" => cx.subject_exists(argument)?,
-            "subjectMatches" => cx.subject_matches(argument, cx.files()?)?,
+        checked.push(match check[0].as_str().unwrap_or_default() {
+            "subjectExists" => Value::Bool(cx.subject_exists(argument)?),
+            "subjectMatches" => Value::Bool(cx.subject_matches(argument, cx.files()?)?),
+            "readText" => Value::String(cx.read_source(argument)?),
+            "readDeclared" => Value::String(cx.read_source(&cx.declared_path(argument)?)?),
             other => bail!("no check {other}"),
-        }));
+        });
     }
     for warning in case["warnings"].as_array().map(Vec::as_slice).unwrap_or_default() {
         cx.warn(diagnostic(warning)?);

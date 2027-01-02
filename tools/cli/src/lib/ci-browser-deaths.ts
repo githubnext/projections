@@ -3,7 +3,8 @@
 // whatever killed it: the kernel's OOM killer, a crash in WebKit, or WebKit terminating it itself (over a memory limit,
 // unresponsive). Only the runner knows which, so a failed Linux browser job reads the kernel's log and WebKit's own
 // release log (journald) and says what each reports, with the runner's memory at its lowest, before the runner goes. A
-// macOS job samples its memory too (macMemory, largestProcesses), though it reads neither log.
+// macOS job samples its memory too (macMemory, largestProcesses) and reads the processes its kernel killed for memory
+// (memorystatus, in `log show`), though not WebKit's log.
 import {browserDeathLinesShown, bytesPerKibibyte} from '../constants.ts'
 import {arrayOf, isNumber, isString, parseJson, shape} from './guards.ts'
 
@@ -55,9 +56,11 @@ export function largestProcesses(ps: string, count: number): MemorySample['large
 
 /**
  * Kernel lines that say a process died or was killed: the OOM killer's verdict and its `oom-kill:` summary, a
- * segmentation fault, a trap (JavaScriptCore's `RELEASE_ASSERT` stops in `int3` or `ud2`) and a protection fault.
+ * segmentation fault, a trap (JavaScriptCore's `RELEASE_ASSERT` stops in `int3` or `ud2`) and a protection fault, and on
+ * macOS memorystatus (jetsam) killing a process under memory pressure, which ends it with SIGKILL.
  */
-const kernelDeath = /invoked oom-killer|Out of memory: Killed process|oom-kill:|oom_reaper|segfault at|traps: |general protection fault/u
+const kernelDeath =
+  /invoked oom-killer|Out of memory: Killed process|oom-kill:|oom_reaper|segfault at|traps: |general protection fault|memorystatus: killing_\w+/u
 
 /**
  * WebKit's release log lines that say one of its processes ended, and why: `processDidTerminate…: reason=Crash`, a

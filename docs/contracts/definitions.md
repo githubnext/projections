@@ -472,8 +472,10 @@ projection's views alone (in MessageFormat 2):
 
 The CLI reads the catalogs with the definition, without following a symlink, and
 checks them against it: a pointer to text the definition doesn't have, a noun
-without `other`, text where a noun is expected (or a noun where text is), a file
-not named after a locale tag `Intl.Locale` takes, a file named by a deprecated
+without `other`, text where a noun is expected (or a noun where text is), a
+reworded message that isn't MessageFormat 2 (as the renderer SDK reads one, so a
+literal `{`, `}`, `|` or `\` is written `\{`, `\}`, `\|` or `\\`), a file not
+named after a locale tag `Intl.Locale` takes, a file named by a deprecated
 language code (`iw.json`, reported with the tag to use instead, `he.json`), two
 files of one locale and a symlinked file or `messages` directory (or, where Git
 lists a symlink as a special entry, as on Windows, that entry) each make the

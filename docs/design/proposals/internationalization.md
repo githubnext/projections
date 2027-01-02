@@ -346,9 +346,11 @@ contract and the protocol schema describe `messages`; an `init` with and without
 > [invalid definition](../../contracts/definitions.md#catalogs-a-definition-in-other-languages),
 > and records them as data in each extraction's `provenance.definitionCatalogs`,
 > outside the definition digest; hosts pass the after extraction's to the view.
-> Their schema is `definition-catalog/v0.json`. Not yet checked: whether a
-> reworded message's MF2 parses, which the completeness check
-> ([slice 6](#6-a-completeness-check-per-language)) adds.
+> Their schema is `definition-catalog/v0.json`. A reworded message that isn't
+> MF2 (by `messageformat`'s `parseMessage` and `validate`, whose verdicts the
+> CLI shares through `packages/schemas/fixtures/message-syntax.json`) makes the
+> definition invalid too; a saved extraction's recorded catalogs aren't held to
+> it, so those an older CLI recorded still read.
 
 A definition's text is worded by catalog files beside it,
 `.github/projections/<id>/messages/<locale>.json`, keyed by field path. A path
@@ -570,7 +572,10 @@ variant or trait, which need the IDs and nouns messages use.
 definition's catalogs in a languages step: for each locale, how many of the
 definition's texts (its title, description, nouns and field phrases) it words,
 and, in `--json`, which it leaves to English. The step never fails for a gap: a
-catalog with errors already makes the definition invalid. Custom renderers'
+catalog with errors, a reworded message that isn't MF2 among them, already makes
+the definition invalid. Not yet checked: whether a reworded message's ID is one
+its owner has, and whether its arguments are its English's, which need the
+kit's, the renderer's and the host's English in the CLI. Custom renderers'
 catalogs aren't checked yet.
 
 ## Functions

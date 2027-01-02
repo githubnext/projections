@@ -1,0 +1,361 @@
+{
+  "version": 0,
+  "description": "Whether a message is MessageFormat 2 as the renderer SDK reads it (`messageArguments`: `messageformat`'s `parseMessage` and `validate`), and else the library's name for its first error. The CLI (`artifact::catalog::syntax::check_message`, packages/cli/src/artifact/catalog/syntax.rs) refuses a definition catalog's reworded message by the same verdicts, so a message the edge would fall back from never reaches it.",
+  "cases": [
+    {
+      "id": "simple",
+      "source": "Added",
+      "error": null
+    },
+    {
+      "id": "empty",
+      "source": "",
+      "error": null
+    },
+    {
+      "id": "argument",
+      "source": "{$count} unchanged {$noun :kit:noun count=$count}",
+      "error": null
+    },
+    {
+      "id": "escapes",
+      "source": "a \\{ b \\} c \\| d \\\\ e",
+      "error": null
+    },
+    {
+      "id": "pipe-in-text",
+      "source": "a | b",
+      "error": null
+    },
+    {
+      "id": "leading-space-simple",
+      "source": "  Added",
+      "error": null
+    },
+    {
+      "id": "quoted-pattern",
+      "source": "{{Added}}",
+      "error": null
+    },
+    {
+      "id": "quoted-pattern-spaces",
+      "source": "  {{Added}}  ",
+      "error": null
+    },
+    {
+      "id": "fold",
+      "source": ".input {$count :integer}\n.local $things = {$noun :kit:noun count=$count}\n.match $count\none {{{$count} unchanged {$things}}}\n*   {{{$count} unchanged {$things}}}",
+      "error": null
+    },
+    {
+      "id": "two-selectors",
+      "source": ".input {$count :integer}\n.local $gender = {$noun :kit:gender}\n.match $count $gender\none feminine {{a}}\none * {{b}}\n* feminine {{c}}\n* * {{d}}",
+      "error": null
+    },
+    {
+      "id": "exact-key",
+      "source": ".input {$n :integer}\n.match $n\n0 {{none}}\n1 {{one}}\n* {{many}}",
+      "error": null
+    },
+    {
+      "id": "quoted-key",
+      "source": ".input {$s :string}\n.match $s\n|a b| {{x}}\n* {{y}}",
+      "error": null
+    },
+    {
+      "id": "local-of-annotated",
+      "source": ".input {$n :integer}\n.local $m = {$n}\n.match $m\n* {{x}}",
+      "error": null
+    },
+    {
+      "id": "markup",
+      "source": "Run {#code}projections check{/code}",
+      "error": null
+    },
+    {
+      "id": "markup-standalone",
+      "source": "An {#icon name=star /} here",
+      "error": null
+    },
+    {
+      "id": "markup-options",
+      "source": "{#link href=|https://example.com| @title=|Home|}home{/link}",
+      "error": null
+    },
+    {
+      "id": "literal-expression",
+      "source": "{|literal|}",
+      "error": null
+    },
+    {
+      "id": "literal-function",
+      "source": "{1 :number minimumFractionDigits=2}",
+      "error": null
+    },
+    {
+      "id": "function-only",
+      "source": "{:kit:now}",
+      "error": null
+    },
+    {
+      "id": "attributes",
+      "source": "{$x @translate=no @a}",
+      "error": null
+    },
+    {
+      "id": "list-options",
+      "source": "{$parts :kit:list type=conjunction serial=false}",
+      "error": null
+    },
+    {
+      "id": "option-variable",
+      "source": "{$n :number maximumFractionDigits=$digits}",
+      "error": null
+    },
+    {
+      "id": "bidi-name",
+      "source": "{$‎count‏}",
+      "error": null
+    },
+    {
+      "id": "non-latin-name",
+      "source": "{$количество}",
+      "error": null
+    },
+    {
+      "id": "plus-name",
+      "source": "{$+x}",
+      "error": null
+    },
+    {
+      "id": "namespace",
+      "source": "{$x :ns:fn ns:opt=1}",
+      "error": null
+    },
+    {
+      "id": "trailing-space-after-arg",
+      "source": "{$x }",
+      "error": null
+    },
+    {
+      "id": "ideographic-space",
+      "source": "{　$x　}",
+      "error": null
+    },
+    {
+      "id": "unmatched-close",
+      "source": "Added }",
+      "error": "parse-error"
+    },
+    {
+      "id": "unclosed-expression",
+      "source": "Added {$x",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "empty-expression",
+      "source": "a {} b",
+      "error": "empty-token"
+    },
+    {
+      "id": "space-only-expression",
+      "source": "a { } b",
+      "error": "empty-token"
+    },
+    {
+      "id": "bad-escape",
+      "source": "a \\n b",
+      "error": "bad-escape"
+    },
+    {
+      "id": "trailing-backslash",
+      "source": "a \\",
+      "error": "bad-escape"
+    },
+    {
+      "id": "dot-start",
+      "source": ".hello",
+      "error": "parse-error"
+    },
+    {
+      "id": "unknown-keyword",
+      "source": ".inputs {$x}\n{{x}}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "extra-content",
+      "source": "{{a}} b",
+      "error": "extra-content"
+    },
+    {
+      "id": "unclosed-quoted-pattern",
+      "source": "{{a",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "input-literal",
+      "source": ".input {|x| :string}\n{{a}}",
+      "error": "bad-input-expression"
+    },
+    {
+      "id": "input-no-brace",
+      "source": ".input $x\n{{a}}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "local-no-space",
+      "source": ".local$x = {1}\n{{a}}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "local-no-equals",
+      "source": ".local $x {1}\n{{a}}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "declarations-no-body",
+      "source": ".input {$x :string}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "simple-after-declaration",
+      "source": ".input {$x :string} hello",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "match-no-selector",
+      "source": ".match {{a}}",
+      "error": "empty-token"
+    },
+    {
+      "id": "match-empty",
+      "source": ".match \n* {{a}}",
+      "error": "empty-token"
+    },
+    {
+      "id": "match-key-no-space",
+      "source": ".input {$x :string}\n.match $x\na* {{a}}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "unclosed-quoted-literal",
+      "source": "{|abc}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "bad-escape-in-literal",
+      "source": "{|a\\nb|}",
+      "error": "bad-escape"
+    },
+    {
+      "id": "digit-name",
+      "source": "{$1x}",
+      "error": "empty-token"
+    },
+    {
+      "id": "dash-name",
+      "source": "{$-x}",
+      "error": "empty-token"
+    },
+    {
+      "id": "no-space-before-function",
+      "source": "{$x:fn}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "no-space-before-option",
+      "source": "{$x :fn@a}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "option-no-value",
+      "source": "{$x :fn opt=}",
+      "error": "empty-token"
+    },
+    {
+      "id": "option-no-equals",
+      "source": "{$x :fn opt}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "duplicate-option",
+      "source": "{$x :fn a=1 a=2}",
+      "error": "duplicate-option-name"
+    },
+    {
+      "id": "duplicate-attribute",
+      "source": "{$x @a @a}",
+      "error": "duplicate-attribute"
+    },
+    {
+      "id": "markup-with-argument",
+      "source": "{$x #b}",
+      "error": "parse-error"
+    },
+    {
+      "id": "markup-in-declaration",
+      "source": ".local $x = {#b}\n{{a}}",
+      "error": "parse-error"
+    },
+    {
+      "id": "close-self-closing",
+      "source": "{/b/}",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "key-mismatch",
+      "source": ".input {$x :string}\n.match $x\na b {{c}}\n* {{d}}",
+      "error": "key-mismatch"
+    },
+    {
+      "id": "missing-fallback",
+      "source": ".input {$x :string}\n.match $x\na {{c}}",
+      "error": "missing-fallback"
+    },
+    {
+      "id": "no-variants",
+      "source": ".input {$x :string}\n.match $x",
+      "error": "missing-syntax"
+    },
+    {
+      "id": "missing-annotation",
+      "source": ".match $x\n* {{a}}",
+      "error": "missing-selector-annotation"
+    },
+    {
+      "id": "local-unannotated",
+      "source": ".local $y = {$x}\n.match $y\n* {{a}}",
+      "error": "missing-selector-annotation"
+    },
+    {
+      "id": "duplicate-input",
+      "source": ".input {$x :string}\n.input {$x :integer}\n{{a}}",
+      "error": "duplicate-declaration"
+    },
+    {
+      "id": "local-self-reference",
+      "source": ".local $x = {$x :string}\n{{a}}",
+      "error": "duplicate-declaration"
+    },
+    {
+      "id": "input-after-local-use",
+      "source": ".local $y = {$x :string}\n.input {$x :string}\n{{a}}",
+      "error": "duplicate-declaration"
+    },
+    {
+      "id": "input-after-option-use",
+      "source": ".input {$y :fn opt=$x}\n.input {$x :string}\n{{a}}",
+      "error": "duplicate-declaration"
+    },
+    {
+      "id": "duplicate-variant",
+      "source": ".input {$x :string}\n.match $x\na {{b}}\n|a| {{c}}\n* {{d}}",
+      "error": "duplicate-variant"
+    },
+    {
+      "id": "duplicate-catch-all",
+      "source": ".input {$x :string}\n.match $x\n* {{b}}\n* {{c}}",
+      "error": "duplicate-variant"
+    }
+  ]
+}

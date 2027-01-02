@@ -11,7 +11,6 @@ use std::{
     cmp::Ordering,
     collections::HashMap,
     path::{Path, PathBuf},
-    process::Command,
     sync::{Mutex, OnceLock},
 };
 
@@ -190,7 +189,7 @@ fn version(go: &Path, root: &Path) -> Option<String> {
     // What it runs by a bare name is never found in the checkout, a relative directory or where it runs.
     let searched = crate::runtime::probe_path(&environment, &[root, away.path()]);
     let reported = super::lookup::asked(
-        Command::new(go)
+        crate::runtime::launch(go, "ask Go its version")
             .args(["env", "GOVERSION"])
             .current_dir(away.path())
             .env_clear()

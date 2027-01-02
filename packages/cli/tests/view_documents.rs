@@ -1,6 +1,11 @@
 //! `projections view` with saved documents (`--document`): a saved comparison or extraction shown with no repository,
 //! its custom renderer from a projections folder, and the errors that say what's missing.
 
+#![allow(
+    clippy::disallowed_methods,
+    reason = "tests start their fixtures' programs directly; the CLI starts its own through runtime::launch"
+)]
+
 mod support;
 
 use std::{fs, path::Path, process::Command, time::Duration};

@@ -112,9 +112,114 @@ test('a module an OS guard declares out of line is guarded whole, from the file 
   ])
   assert.deepEqual(guardedModules('src/view.rs', '#[cfg(windows)]\npub(crate) mod pipes;\n'), ['src/view/pipes.rs', 'src/view/pipes/**'])
   assert.deepEqual(guardedModules('tests/native.rs', '#[cfg(unix)]\nmod helpers;\n'), ['tests/helpers.rs', 'tests/helpers/**'])
+  // Inside a guarded inline module, a module's file is in that module's directory.
+  for (const guarded of [
+    'pub mod platform {\n    #![cfg(windows)]\n    mod console;\n}\n',
+    '#[cfg(windows)]\npub mod platform {\n    mod console;\n}\n',
+  ]) {
+    assert.deepEqual(guardedModules('src/lib.rs', guarded), ['src/platform/console.rs', 'src/platform/console/**'], guarded)
+  }
   // A `#[path]` module and a whole-file guard's modules are shared with other crates: not followed.
   assert.deepEqual(guardedModules('tests/native.rs', '#[cfg(unix)]\n#[path = "../src/x.rs"]\nmod x;\n'), [])
   assert.deepEqual(guardedModules('tests/windows.rs', '#![cfg(windows)]\nmod support;\n'), [])
+})
+
+test("a guarded match arm's body is covered to its end, past the blocks its expression carries on from", () => {
+  const rust = [
+    'fn f() {', // 1
+    '    match pair {', // 2
+    '        #[cfg(windows)]', // 3
+    '        true => if flag {', // 4
+    '            a()', // 5
+    '        } else {', // 6
+    '            b()', // 7
+    '        }', // 8
+    '        #[cfg(windows)]', // 9
+    '        false => if unsafe { 3 }', // 10
+    '            * 1 > 0 { windows_only(); 1 } else { 0 },', // 11
+    '        _ => 0,', // 12
+    '    }', // 13
+    '}', // 14
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [
+    {from: 3, to: 8},
+    {from: 9, to: 11},
+  ])
+})
+
+test("an inner OS guard covers the block it's in, not the whole file", () => {
+  const rust = [
+    'fn before() {}', // 1
+    'mod unix_only {', // 2
+    '    #![cfg(unix)]', // 3
+    '    fn f() {}', // 4
+    '}', // 5
+    'mod outer {', // 6
+    '    mod inner {', // 7
+    '        #![cfg(windows)]', // 8
+    '    }', // 9
+    '}', // 10
+    'fn after() {}', // 11
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [
+    {from: 2, to: 5},
+    {from: 7, to: 9},
+  ])
+  assert.deepEqual(guardedLines('#![cfg(windows)]\nfn f() {}'), [{from: 1, to: 2}])
+  // An inner guard in a function's body covers its attributes and signature too.
+  const function_ = [
+    'fn before() {}', // 1
+    '#[inline]', // 2
+    'pub fn console_mode(', // 3
+    '    mode: u32,', // 4
+    ') -> u32 {', // 5
+    '    #![cfg(windows)]', // 6
+    '    mode', // 7
+    '}', // 8
+  ].join('\n')
+  assert.deepEqual(guardedLines(function_), [{from: 2, to: 8}])
+  // A `;` in a parameter's array type doesn't start the item over.
+  for (const parameter of ['value: [u8; 7],', 'value: [u8; { 7 }],']) {
+    const array = ['pub fn pack(', `    ${parameter}`, ') -> u8 {', '    #![cfg(windows)]', '    value[0]', '}'].join('\n')
+    assert.deepEqual(guardedLines(array), [{from: 1, to: 6}], parameter)
+  }
+})
+
+test('an OS guard in a comment or a string guards nothing', () => {
+  const after = 'fn production() {}'
+  for (const lines of [
+    ['/*', '#[cfg(windows)]', '*/', after],
+    ['/*', '#![cfg(windows)]', '*/', after],
+    ['/// #[cfg(windows)]', after],
+    ['const NOTE: &str = "', '#[cfg(windows)]', '";', after],
+    ['const NOTE: &str = r#"', '#[cfg(windows)]', '"#;', after],
+  ]) {
+    assert.deepEqual(guardedLines(lines.join('\n')), [], lines.join(' / '))
+  }
+})
+
+test("a guarded static's value is read to its semicolon, past the blocks and operators in it", () => {
+  const rust = [
+    '#[cfg(windows)]', // 1
+    'static SHELL: fn() -> u8 = if cfg!(target_env = "msvc") {', // 2
+    '    || 1 << 2', // 3
+    '} else {', // 4
+    '    || 2', // 5
+    '};', // 6
+    'fn after() {}', // 7
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [{from: 1, to: 6}])
+  // After a type that ends in `>`, ` =` still starts the value.
+  const generic = [
+    '#[cfg(windows)]',
+    'static SHELL: Option<fn() -> u8> = if cfg!(target_env = "msvc") {',
+    '    None',
+    '} else {',
+    '    None',
+    '};',
+    'fn after() {}',
+  ].join('\n')
+  assert.deepEqual(guardedLines(generic), [{from: 1, to: 6}])
 })
 
 test("a semicolon inside an item's signature doesn't end its guard", () => {
@@ -128,7 +233,9 @@ test("a semicolon inside an item's signature doesn't end its guard", () => {
 
 test('a guard reads on past a block an expression carries on, and stops at the end of what it guards', () => {
   // Measured against tree-sitter: the scanner ended these two early, at their first block.
-  assert.ok(plan('packages/cli/src/browser/session.rs', 144).platforms.length > 0, '`let … = if … { … } else { None };`')
+  const session = 'packages/cli/src/browser/session.rs'
+  const carried = (readText(root, session) ?? '').split('\n').findIndex(text => text.includes('let pipes = if')) + 1
+  assert.ok(carried > 0 && plan(session, carried).platforms.length > 0, '`let … = if … { … } else { None };`')
   const registry = 'packages/cli/src/view/registry.rs'
   const guarded = (readText(root, registry) ?? '').split('\n').findIndex(text => text.includes('if unsafe {')) + 1
   assert.ok(guarded > 0 && plan(registry, guarded).platforms.length > 0, '`if unsafe { … } != 0 { … }`')

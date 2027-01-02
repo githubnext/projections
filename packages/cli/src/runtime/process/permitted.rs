@@ -21,6 +21,7 @@ impl Runner {
     ) -> Result<ProcessOutput> {
         let bounds = Bounds {
             own: true,
+            purpose: "network command",
             ..Bounds::stdout(8 * 1024 * 1024)
         };
         self.run_bounded(argv, cwd, input, timeout_ms, environment, &bounds)

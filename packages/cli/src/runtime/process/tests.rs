@@ -57,6 +57,7 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         own: false,
         // This executable, as the runner launches a built-in: the only process it holds to a memory ceiling.
         builtin: true,
+        purpose: "test",
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
@@ -250,6 +251,7 @@ fn leave_a_holder_logged(timeout_ms: u64, environment: &[(&str, &str)]) -> (Stri
         workspace: None,
         own: false,
         builtin: true,
+        purpose: "test",
     };
     let start = Instant::now();
     let error = runner
@@ -325,4 +327,65 @@ fn a_prepare_step_s_log_keeps_what_is_written_after_it_whatever_it_left_behind_w
     std::fs::write(&log, "the step failed\n").unwrap();
     std::thread::sleep(Duration::from_secs(8));
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "the step failed\n");
+}
+
+/// The line the run's record holds for the start that ran in `directory`, if it holds one.
+#[cfg(unix)]
+fn recorded_in(directory: &std::path::Path) -> Option<String> {
+    let shown = format!(" in {}: ", directory.display());
+    super::started::listed().into_iter().find(|line| line.contains(&shown))
+}
+
+/// This process's `PATH`, alone.
+#[cfg(unix)]
+fn path_only() -> BTreeMap<String, String> {
+    std::env::var("PATH").map(|path| ("PATH".to_owned(), path)).into_iter().collect()
+}
+
+/// `script`, run by `/bin/sh`.
+#[cfg(unix)]
+fn shell(script: &str) -> Vec<String> {
+    vec!["/bin/sh".to_owned(), "-c".to_owned(), script.to_owned()]
+}
+
+// Every way the runner or a probe stops a program for its deadline records that it timed out and was stopped, and a
+// program that ends within it records how it ended.
+#[cfg(unix)]
+#[test]
+fn a_program_stopped_for_its_deadline_is_recorded_as_timed_out_however_it_was_run() {
+    type Run = fn(&std::path::Path, &str);
+    let runs: [(&str, Run); 3] = [
+        ("the runner's run_argv", |directory, script| {
+            let runner = Runner::new(directory.into(), false);
+            let _ = runner.run_argv(&shell(script), directory, None, 300, &path_only());
+        }),
+        ("the runner's run_logged", |directory, script| {
+            let runner = Runner::new(directory.into(), true);
+            let log = directory.join("step.log");
+            let _ = runner.run_logged(
+                &shell(script),
+                directory,
+                directory,
+                &path_only(),
+                Duration::from_millis(300),
+                &log,
+                MIB,
+            );
+        }),
+        ("a probe's wait_within", |directory, script| {
+            let mut launch = super::launch("/bin/sh", "probe");
+            launch.args(["-c", script]).current_dir(directory);
+            let (mut child, recorded) = launch.spawn().unwrap();
+            let _ = super::wait_within(&mut child, &recorded, Duration::from_millis(300), Duration::from_millis(5));
+        }),
+    ];
+    for (name, run) in runs {
+        for (script, outcome) in [("exec sleep 30", ": timed out and was stopped"), ("exit 3", ": exited with 3")] {
+            let directory = tempfile::tempdir().unwrap();
+            let directory = directory.path().canonicalize().unwrap();
+            run(&directory, script);
+            let line = recorded_in(&directory).unwrap_or_else(|| panic!("{name}: no start recorded"));
+            assert!(line.ends_with(outcome), "{name}, {script}: {line}");
+        }
+    }
 }

@@ -11,7 +11,7 @@ defmodule Projections.Ecto.Options do
       empty list (`false`, or `[]`) applies none.
 
   Each path is normalized (`Projections.Elixir.Paths.normalize/1`: `./lib/` is `lib`, and
-  `web/../lib` is `lib`), and one that leaves the project is an invalid input.
+  `web/../lib` is `lib`), and one that leaves the project, or holds a `\\`, is an invalid input.
   """
 
   alias Projections.Elixir.Paths
@@ -78,6 +78,9 @@ defmodule Projections.Ecto.Options do
       case Paths.normalize(path) do
         {:ok, normalized} ->
           normalized
+
+        {:error, :backslash} ->
+          invalid.(Paths.backslash_refused(path))
 
         {:error, :outside_project} ->
           invalid.("#{label} must stay inside the project, and `#{path}` leaves it")

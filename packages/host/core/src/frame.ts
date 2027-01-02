@@ -14,6 +14,7 @@ import {
   type ScrollPosition,
 } from '@githubnext/projections-renderer-sdk/protocol'
 import {HeightRequests, MessageGate} from './frame/admission.js'
+import {FrameHold} from './frame/hold.js'
 import {ProgressFlow} from './frame/progress-flow.js'
 import {initMessage, marksFor, replay, selectMessage} from './frame/replay.js'
 import {fillStyle, frameChannel, frameElement, frameUrl, observeFrameSize, observeViewport, viewportOf} from './frame/element.js'
@@ -65,6 +66,9 @@ const noop = () => undefined
  *   acknowledges painting the previous one.
  * - A renderer that does not become ready, navigates its frame or floods the
  *   host is stopped and reported; the host's own views remain available.
+ * - A held frame (`setHeld`), kept but not shown, is sent nothing to draw:
+ *   what changes meanwhile is recorded, and once shown it catches up with
+ *   only that, so a hidden renderer lays nothing out.
  * - A frame whose document loads but whose renderer doesn't answer (an
  *   embedding browser that blocks the frame's URL) can open the renderer's
  *   document itself once, as a Blob document in the same sandboxed frame
@@ -102,6 +106,22 @@ export class RendererFrame {
   private readonly url: URL
   private readonly opened: OpenedDocument
   private readonly builtinDocuments: RendererDocuments | undefined
+  private readonly hold = new FrameHold({
+    state: () => ({
+      init: this.init,
+      generation: this.gate.generation,
+      capabilities: this.capabilities,
+      options: this.options,
+      filtering: this.filtering,
+      selection: this.selection,
+      selectionPath: this.selectionPath,
+      hovered: this.hovered,
+      marks: this.marks,
+      progress: this.progress,
+    }),
+    send: message => this.send(message),
+    sendProgress: progress => this.flow.send(progress),
+  })
 
   constructor(options: RendererFrameOptions) {
     this.view = options.window ?? options.container.ownerDocument.defaultView ?? globalThis.window
@@ -113,6 +133,7 @@ export class RendererFrame {
     this.options = options.options ?? {}
     this.fill = options.fill ?? false
     this.builtinDocuments = options.builtinDocuments
+    this.hold.set(Boolean(options.held))
     this.heights = new HeightRequests(this.view)
     this.channel = frameChannel(options.channel, this.view)
     this.flow = new ProgressFlow(this.view, options.acknowledgementTimeoutMs ?? progressAcknowledgementMs, progress =>
@@ -254,6 +275,20 @@ export class RendererFrame {
     this.send({type: 'environment', ...environmentOf(this.init)})
   }
 
+  /**
+   * Holds the frame (kept but not shown: the before pane while one frame shows) or shows it again. A held frame is sent
+   * nothing to draw, so its renderer lays nothing out for what it doesn't show; shown again, it is sent what changed
+   * meanwhile, and only that (`frameHold`).
+   */
+  setHeld(held: boolean): void {
+    this.hold.set(held)
+  }
+
+  /** Whether the frame is held (`setHeld`). */
+  get held(): boolean {
+    return this.hold.held
+  }
+
   /** Changes the frame's accessible name without reloading it. */
   setTitle(title: string): void {
     this.iframe.setAttribute('aria-label', title)
@@ -269,6 +304,7 @@ export class RendererFrame {
   }
 
   private teardown(): void {
+    this.hold.stop()
     this.opened.revoke()
     this.view.removeEventListener('message', this.received)
     this.flow.dispose()
@@ -290,9 +326,11 @@ export class RendererFrame {
 
   private post(message: HostMessage): void {
     if (this.status !== 'ready') return
-    // The frame has an opaque origin, so no target origin can name it. The
+    // Unless held (`setHeld`). The frame has an opaque origin, so no target origin can name it. The
     // frame is torn down as soon as it navigates, so only this document receives.
-    this.iframe.contentWindow?.postMessage({projections: rendererProtocolVersion, channel: this.channel, ...message}, '*')
+    this.hold.pass(message, () =>
+      this.iframe.contentWindow?.postMessage({projections: rendererProtocolVersion, channel: this.channel, ...message}, '*'),
+    )
   }
 
   private readonly received = (event: MessageEvent) => {

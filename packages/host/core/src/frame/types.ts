@@ -100,6 +100,11 @@ export interface RendererFrameOptions {
    */
   fill?: boolean
   /**
+   * Start held: kept but not shown, so the renderer is sent nothing to draw until `setHeld(false)` (see
+   * `RendererFrame.setHeld`). Default false.
+   */
+  held?: boolean
+  /**
    * Opens the renderer's document as a Blob URL, for when the frame's document loads but its renderer doesn't answer
    * (an embedding browser that refuses to load the URL into a sandboxed frame): the frame then loads that document
    * instead, once. By default the page's (`setRendererDocuments`); `null` never does.

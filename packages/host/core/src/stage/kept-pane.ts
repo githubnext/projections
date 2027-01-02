@@ -58,9 +58,11 @@ export function useKeptPane({
 }
 
 /**
- * The before pane while one frame shows (`StageBody` keeps it so side by side and swipe show again at once): out of the
- * flow, at the size it last had, so its renderer keeps its layout and shows again without one, and above the stage,
- * where it can't add to the page's scrollable area; never painted or hit. Its height is its own unless the stage fills.
+ * The before pane while one frame shows (`StageBody` keeps it so side by side and swipe show again without reloading):
+ * out of the flow, at the size it last had, so its renderer keeps its layout and shows again without one, and above the
+ * stage, where it can't add to the page's scrollable area; never painted or hit. Its height is its own unless the stage
+ * fills. It is held meanwhile (`RendererFrame.setHeld`): sent nothing to draw, it catches up once shown, with only
+ * what changed while it was hidden.
  */
 export function keptPaneStyle(size: {width: number; height: number} | undefined, fill: boolean): CSSProperties {
   return {

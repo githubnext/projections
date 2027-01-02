@@ -154,6 +154,11 @@ export interface RendererPaneProps {
   frameRef?: (frame: RendererFrame | null) => void
   /** How far, CSS px, the frame extends past the pane's start and end edges (see `ProjectionStageProps.bleed`). */
   bleed?: {start: number; end: number}
+  /**
+   * The pane is kept but not shown (the before pane while one frame shows): its renderer is sent nothing to draw until
+   * it shows again, then only what changed meanwhile (`RendererFrame.setHeld`). Default false.
+   */
+  held?: boolean
 }
 
 const noDocuments = "This host doesn't supply renderer documents"
@@ -205,11 +210,12 @@ export function RendererPane(props: RendererPaneProps) {
   const selectedPath = props.selectedPath
   const annotations = props.annotations
   const fill = props.fill ?? false
-  const latest = useRef({init, progress, selectedId, hoveredId, options, selectedPath, annotations, fill})
+  const held = props.held ?? false
+  const latest = useRef({init, progress, selectedId, hoveredId, options, selectedPath, annotations, fill, held})
   // The committed render's props, for the frame's events and messages.
   useLayoutEffect(() => {
     callbacks.current = props
-    latest.current = {init, progress, selectedId, hoveredId, options, selectedPath, annotations, fill}
+    latest.current = {init, progress, selectedId, hoveredId, options, selectedPath, annotations, fill, held}
   })
   // A pane can move between roles (the animated frame becomes the after pane), so a new `onState` gets the current state,
   // and the role it leaves keeps no paint acknowledgement: one it held from before would count as painting what the
@@ -297,6 +303,7 @@ export function RendererPane(props: RendererPaneProps) {
       ...(latest.current.options ? {options: latest.current.options} : {}),
       onEvent,
       fill: latest.current.fill,
+      held: latest.current.held,
       // The latest supply, so a catalog that loads after the frame still answers its requests.
       builtinDocuments: name => callbacks.current.documents?.(name) ?? Promise.reject(new Error(noDocuments)),
     })
@@ -356,6 +363,10 @@ export function RendererPane(props: RendererPaneProps) {
   useEffect(() => {
     if (action) frame.current?.action(action.id)
   }, [action])
+  // After the effects above, so a change committed with the pane's release reaches its frame once, in the catch-up.
+  useEffect(() => {
+    frame.current?.setHeld(held)
+  }, [held])
 
   // The status slot always precedes the frame. While the frame loads, its status covers the frame's whole area,
   // centered in it, so revealing the frame doesn't move anything.

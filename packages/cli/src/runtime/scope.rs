@@ -41,7 +41,8 @@ pub enum Entry {
     Path(String),
     /// A path `execution.scope` declares: a glob when it reads as one ([`is_glob`]), else the file or directory it
     /// names. As a glob, it holds what it matches, and a path of its very text too, where the revision holds one; a
-    /// class names a glob character itself, so `notes/[[]ab].md` holds only the file `notes/[ab].md`.
+    /// class names a glob character itself, so `notes/[[]ab].md` matches only the file `notes/[ab].md` (and, as any
+    /// glob, holds a path spelled `notes/[[]ab].md` too, where the revision holds one).
     Declared(String),
 }
 
@@ -395,6 +396,9 @@ mod tests {
         assert!(valid("notes/[[]ab].md"));
         assert_eq!(expand(&escaped, &files), strings(&["notes/[ab].md"]));
         assert!(within(&escaped, "notes/[ab].md") && !within(&escaped, "notes/a.md"));
+        // Like any glob, it holds a path of its own spelling too, where the revision holds one.
+        let spelled = strings(&["notes/[ab].md", "notes/[[]ab].md", "notes/a.md"]);
+        assert_eq!(expand(&escaped, &spelled), strings(&["notes/[[]ab].md", "notes/[ab].md"]));
     }
 
     #[test]

@@ -200,10 +200,10 @@ each for that state (`internal-stripped`, not `strip`). Its value never equals a
 
 | Member | Signature | Description |
 |---|---|---|
-| `Guarantee::__construct()` | `public function __construct(public string $extractor, public string $name, callable ...$checks)` | The guarantee `name` of the extractor `extractor` (`new Guarantee('typescript-public-api', 'internal-stripped')`), with `checks`, each of which must hold once a stage that gives it has run, or none. |
-| `Guarantee::$checks` | `public array $checks` |  |
-| `Guarantee::$extractor` | `public string $extractor` | The guarantee `name` of the extractor `extractor` (`new Guarantee('typescript-public-api', 'internal-stripped')`), with `checks`, each of which must hold once a stage that gives it has run, or none. |
-| `Guarantee::$name` | `public string $name` | The guarantee `name` of the extractor `extractor` (`new Guarantee('typescript-public-api', 'internal-stripped')`), with `checks`, each of which must hold once a stage that gives it has run, or none. |
+| `Guarantee::__construct()` | `public function __construct(string $extractor, string $name, callable ...$checks)` | The guarantee `name` of the extractor `extractor` (`new Guarantee('typescript-public-api', 'internal-stripped')`), with `checks`, each of which must hold once a stage that gives it has run, or none. |
+| `Guarantee::$checks` | `public array $checks` | Its checks, each of which must hold once a stage that gives it has run. |
+| `Guarantee::$extractor` | `public string $extractor` | Its extractor's name (`typescript-public-api`). |
+| `Guarantee::$name` | `public string $name` | Its own name (`internal-stripped`). |
 | `Guarantee::$value` | `public string $value` | Its value: its extractor, `/guarantee/` and its name (`typescript-public-api/guarantee/internal-stripped`). |
 | `Guarantee::checked()` | `public function checked(callable $check): self` | This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the context, and the run fails, naming the stage, when it doesn't. Give one where it's cheap and meaningful. Checked again, each check must hold. |
 | `Guarantee::holds()` | `public function holds(mixed $context): bool` | Whether each of its checks holds of `context`; one without a check always holds. |
@@ -320,10 +320,10 @@ an earlier stage `gives`, rather than relying on the order or names of the stage
 
 | Member | Signature | Description |
 |---|---|---|
-| `Stage::__construct()` | `public function __construct(public string $name, callable $run, array $gives = [], array $needs = [])` |  |
-| `Stage::$gives` | `public array $gives` |  |
-| `Stage::$name` | `public string $name` |  |
-| `Stage::$needs` | `public array $needs` |  |
+| `Stage::__construct()` | `public function __construct(public string $name, callable $run, array $gives = [], array $needs = [])` | A stage named `name` that runs `run`, giving the stages after it `gives` and needing a stage before it to give `needs`. |
+| `Stage::$gives` | `public array $gives` | The guarantees it gives the stages after it, whose checks run once it has run. |
+| `Stage::$name` | `public string $name` | A stage named `name` that runs `run`, giving the stages after it `gives` and needing a stage before it to give `needs`. |
+| `Stage::$needs` | `public array $needs` | The guarantees it needs a stage before it to give; only their values count. |
 | `Stage::$run` | `public \Closure $run` | What it does over the shared context; what it throws fails the run, naming the stage. |
 | `Stage::checkGiven()` | `public function checkGiven(mixed $context): void` | Runs the checks of each guarantee it gives, once it has run over `context`: what `Pipeline::run` does after each stage, and what a library that runs its stages itself calls after each. |
 | `Stage::givesValue()` | `public function givesValue(string $value): bool` | Whether it gives the guarantee whose value is `value`. |

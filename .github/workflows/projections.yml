@@ -45,5 +45,4 @@ jobs:
         uses: $/.github/actions/action-dependencies
       - uses: ./
         with:
-          trust: true
           cli-path: packages/cli/dist/projections

@@ -75,11 +75,13 @@ guards.
   `cargo build --release -p projections-cli`) instead.
 - `src/collect.mjs`: Reads the `pull_request` or `push` event and runs
   `show --all <commit> --json --in-place` on the checked-out commit
-  (`GITHUB_SHA`, or a push's commit). `--trust` is passed only when
-  `trust: true`. It splits the batch into `projections/<id>.json` (and, for a
-  projection with structural rules, `verifications/<id>.json`) plus
-  `projections.artifact.json`, at the paths the artifact contract
-  (`artifact-contract.generated.mjs`, generated from
+  (`GITHUB_SHA`, or a push's commit). On `pull_request_target`, `workflow_run`
+  and `issue_comment`, whose jobs have the base repository's token and secrets,
+  it projects nothing and says to run on `pull_request` instead. The deprecated
+  `trust` input is ignored, with a warning when it's set. It splits the batch
+  into `projections/<id>.json` (and, for a projection with structural rules,
+  `verifications/<id>.json`) plus `projections.artifact.json`, at the paths the
+  artifact contract (`artifact-contract.generated.mjs`, generated from
   `packages/schemas/src/artifact.ts`) gives each role, and refuses to write two
   documents at one path, or at paths that differ only in case. Before anything
   is uploaded, it checks the artifact against the Action's own limits, which are

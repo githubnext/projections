@@ -25,7 +25,7 @@ async function treeOf(client, commit) {
  * Whether a saved extraction from the pull request below's run is what a push run of the base commit would have
  * extracted, as its own provenance shows: a built-in extractor whose determinism is `pure` (it reads only the
  * revision's files, through the extractor SDK, and runs no tool or repository code: the catalog downgrades any built-in
- * that needs trust to `environmental`), that examined exactly the base commit's `tree`, with no build outputs, prepare
+ * that runs one to `environmental`), that examined exactly the base commit's `tree`, with no build outputs, prepare
  * steps or granted environment variables. Those are what a job's earlier steps, and the event that ran it (its ref,
  * commit, payload, secrets and caches), can make differ between a pull_request run and a push run of the same files;
  * an extractor never sees the event's variables, the token or secrets unless its definition grants them.

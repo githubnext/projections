@@ -1,6 +1,7 @@
 // The base's custom renderers in a pull request's comparison (compare/action.yml): which may draw, staged by
 // resolve.mjs from the base artifact, and which draws each projection, with what the comment says about it. Only the
-// base branch's push run supplies a renderer, and only when it granted trust (docs/design/renderers-from-source.md).
+// base branch's push run supplies a renderer (docs/design/renderers-from-source.md), and not one from before Projections
+// 0.17 that ran without trust: true.
 import {mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import {artifactContract} from '../artifact-contract.generated.mjs'
@@ -57,6 +58,7 @@ function rendererState(manifest, entry, enabled) {
   if (entry.status !== 'built') return {problem: entry.diagnostics?.[0]?.message ?? "it wasn't built"}
   if (!enabled) return {off: true}
   if (manifest.subject?.kind !== 'push') return {problem: "the base was projected by a pull request's run, not the base branch's push run"}
+  // An Action from before 0.17 records `trust: false` for a run without trust: true; since then it's always true.
   if (manifest.trust !== true) return {untrusted: true}
   if (!entry.document) return {problem: "it was built against shared runtimes, which this comparison doesn't compose yet"}
   return {draw: true}
@@ -65,8 +67,9 @@ function rendererState(manifest, entry, enabled) {
 /**
  * Whether each custom renderer the base artifact lists may draw the comparison, by its repository path: `draw` when it
  * may, else why not (`off`, `untrusted` or a `problem`), with its `title` and the digest of its sources (`inputs`).
- * Only the base branch's push run supplies a renderer, and only when that run granted trust (`trust: true`): it's code
- * a maintainer merged, and nothing from the pull request's run ever draws (docs/design/renderers-from-source.md).
+ * Only the base branch's push run supplies a renderer: it's code a maintainer merged, and nothing from the pull
+ * request's run ever draws (docs/design/renderers-from-source.md). A run from before Projections 0.17 without
+ * `trust: true` (its manifest's `trust` is false) supplies none.
  * `enabled` is the custom-renderers input.
  */
 export function rendererStates(manifest, enabled) {
@@ -122,7 +125,7 @@ export function rendererChoice({base, head, states = {}, heads = {}, revision, e
     Boolean(headPath) &&
     (headPath !== basePath || Boolean(heads[headPath]?.inputs && state?.inputs && heads[headPath].inputs !== state.inputs))
   const change = changed
-    ? `This pull request changes the renderer ${headPath}; its changes draw once it's merged (projections compare --trust shows them locally).`
+    ? `This pull request changes the renderer ${headPath}; its changes draw once it's merged (projections compare shows them locally).`
     : undefined
   const withChange = choice => (change ? {...choice, notes: [...choice.notes, change], change} : choice)
   const named = state?.title ?? basePath
@@ -133,7 +136,7 @@ export function rendererChoice({base, head, states = {}, heads = {}, revision, e
   if (state.untrusted) {
     return withChange({
       notes: [
-        `The base branch's run didn't grant trust (trust: true), so the built-in renderer draws in place of the repository's renderer ${named}.`,
+        `The base branch's push run predates Projections 0.17 and didn't set trust: true, so the built-in renderer draws in place of the repository's renderer ${named}.`,
       ],
     })
   }

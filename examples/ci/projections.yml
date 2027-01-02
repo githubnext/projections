@@ -7,8 +7,10 @@ on:
   pull_request:
   push:
     branches: [main]
-# For a pull request comment showing what each pull request changes, add the pull request workflow beside this one
-# (docs/setup/pull-request-comments.md); this job keeps contents: read.
+# Projections runs the repository's projections' code as a test runner runs tests, so this job runs a pull request's
+# code as its tests would: on pull_request (never pull_request_target), with read-only permissions, no secrets and
+# persist-credentials: false. For a pull request comment showing what each pull request changes, add the pull request
+# workflow beside this one (docs/setup/pull-request-comments.md); this job keeps contents: read.
 permissions:
   contents: read
 jobs:
@@ -23,5 +25,3 @@ jobs:
       - uses: githubnext/projections@v0
         with:
           retention-days: 30
-          # trust: true would run extractors that execute repository code, including
-          # a pull request's own code. See the guide before enabling it.

@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   realpathSync,
   symlinkSync,
   truncateSync,
@@ -20,6 +21,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {Ajv2020} from 'ajv/dist/2020.js'
 import {cliArguments} from '../src/cli-arguments.mjs'
+import {baseRepositoryEvents, legacyTrust, ranProjectionsCode, refusedEvent, trustInputSet} from '../src/events.mjs'
 import {fakeGitHub} from './fake-github.mjs'
 import {
   artifactManifest,
@@ -281,17 +283,76 @@ test('events: a pull request projects the checked-out merge commit, a push its c
   // The commit the job checked out (GITHUB_SHA, GitHub's merge commit), and nothing else.
   const projected = eventSubject('pull_request', event, 'refs/pull/7/merge', {sha: repeatedSha('e')})
   assert.deepEqual(projected, {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')})
-  assert.deepEqual(cliArguments(projected, {trust: false, output: 'o'}), [
-    'show',
-    '--all',
-    repeatedSha('e'),
-    '--json',
-    '--output',
-    'o',
-    '--in-place',
-  ])
+  assert.deepEqual(cliArguments(projected, {output: 'o'}), ['show', '--all', repeatedSha('e'), '--json', '--output', 'o', '--in-place'])
   assert.throws(() => eventSubject('pull_request', event, 'refs/pull/7/merge'), /GITHUB_SHA/u)
-  assert.deepEqual(cliArguments({kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}, {trust: true, output: 'o'}), [
+  assert.deepEqual(cliArguments(projected, {output: 'o', sarif: 's'}).slice(-3), ['--in-place', '--sarif', 's'])
+  assert.deepEqual(eventSubject('push', {after: repeatedSha('d')}, 'refs/heads/main'), {
+    kind: 'push',
+    ref: 'refs/heads/main',
+    revision: repeatedSha('d'),
+  })
+  assert.throws(() => eventSubject('push', {after: '0'.repeat(40)}, 'refs/heads/main'), /deleted/u)
+  assert.throws(() => eventSubject('merge_group', {}), /runs on pull_request and push events, not merge_group/u)
+  assert.throws(
+    () => eventSubject('pull_request', {pull_request: {number: 7, base: {sha: 'main'}, head: {sha: repeatedSha('b')}}}),
+    /base or head/u,
+  )
+})
+
+test('on pull_request_target, workflow_run and issue_comment nothing is projected, whatever commit the job checked out', () => {
+  const pull = {number: 7, base: {sha: repeatedSha('a')}, head: {sha: repeatedSha('b')}}
+  for (const name of ['pull_request_target', 'workflow_run', 'issue_comment']) {
+    assert.ok(baseRepositoryEvents.has(name))
+    // The base's own commit (GITHUB_SHA on pull_request_target) or the pull request's head: refused alike.
+    for (const sha of [repeatedSha('a'), repeatedSha('b')]) {
+      const event = {pull_request: pull, workflow_run: {head_sha: sha}, issue: {number: 7, pull_request: {}}}
+      assert.throws(
+        () => eventSubject(name, event, 'refs/heads/main', {sha}),
+        new RegExp(
+          `^Error: Projections doesn't run on ${name}: that job has the base repository's token and secrets.*Run Projections on pull_request instead`,
+          'u',
+        ),
+      )
+    }
+  }
+  assert.equal(refusedEvent('pull_request'), undefined)
+  assert.equal(refusedEvent('push'), undefined)
+  assert.doesNotMatch(refusedEvent('schedule'), /secrets/u)
+  // The deprecated trust input warns only when a workflow sets it.
+  assert.deepEqual(['true', 'yes', 'false', '', undefined].map(trustInputSet), [true, true, false, false, false])
+})
+
+test('with trust: true, a CLI from before 0.17 gets --trust; without it, 0.17 and later, a development build or an unreadable version get none', () => {
+  // Both sides of the line, with trust: true.
+  for (const version of ['projections 0.16.4', 'projections 0.9.0', 'projections 0.16.9-rc.1']) {
+    const {trust, note} = legacyTrust(version, true)
+    assert.equal(trust, true, version)
+    assert.match(note, /predates 0\.17\.0, .*with trust: true the Action passes --trust to it/u)
+    // Without trust: true (false or unset), an old CLI gets no flag, and the version isn't looked at.
+    assert.deepEqual(legacyTrust(version, false), {trust: false}, version)
+  }
+  for (const version of ['projections 0.17.0', 'projections 0.17.0-rc.2', 'projections 0.18.3+build.5', 'projections 1.0.0\n']) {
+    assert.deepEqual(legacyTrust(version, true), {trust: false}, version)
+    assert.deepEqual(legacyTrust(version, false), {trust: false}, version)
+  }
+  // Built from a checkout (build-from-source, this repository's own CI): current, whatever its version says.
+  assert.equal(legacyTrust('projections 0.15.1-dev.615b45a', true).trust, false)
+  assert.match(legacyTrust('projections 0.15.1-dev.615b45a', true).note, /development build/u)
+  // Unreadable: treated as current, and the log says why.
+  for (const version of ['', undefined, 'unknown', 'projections v0.16.0', 'projections 0.16']) {
+    assert.deepEqual(legacyTrust(version, false), {trust: false})
+    const {trust, note} = legacyTrust(version, true)
+    assert.equal(trust, false, String(version))
+    assert.match(note, /Can't read the CLI's version .*passes no --trust/u)
+  }
+  // The manifest's trust: whether the run ran projections' code. Only an old CLI run without --trust didn't.
+  assert.equal(ranProjectionsCode('projections 0.16.2', false), false)
+  assert.equal(ranProjectionsCode('projections 0.16.2', true), true)
+  for (const version of ['projections 0.17.0', 'projections 0.17.0-rc.1', 'projections 0.15.1-dev.615b45a', 'unknown', undefined]) {
+    assert.equal(ranProjectionsCode(version, false), true, String(version))
+  }
+  const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('d')}
+  assert.deepEqual(cliArguments(subject, {output: 'o', trust: true}), [
     'show',
     '--all',
     repeatedSha('d'),
@@ -301,19 +362,120 @@ test('events: a pull request projects the checked-out merge commit, a push its c
     '--trust',
     '--in-place',
   ])
-  assert.deepEqual(cliArguments(projected, {trust: false, output: 'o', sarif: 's'}).slice(-3), ['--in-place', '--sarif', 's'])
-  assert.deepEqual(eventSubject('push', {after: repeatedSha('d')}, 'refs/heads/main'), {
-    kind: 'push',
-    ref: 'refs/heads/main',
-    revision: repeatedSha('d'),
-  })
-  assert.throws(() => eventSubject('push', {after: '0'.repeat(40)}, 'refs/heads/main'), /deleted/u)
-  assert.throws(() => eventSubject('pull_request_target', {}), /secrets/u)
-  assert.throws(
-    () => eventSubject('pull_request', {pull_request: {number: 7, base: {sha: 'main'}, head: {sha: repeatedSha('b')}}}),
-    /base or head/u,
-  )
+  assert.doesNotMatch(cliArguments(subject, {output: 'o'}).join(' '), /--trust/u)
 })
+
+test(
+  'with trust: true, the collect script passes --trust only to a CLI from before 0.17, by the version the install read or its own probe',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
+  () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
+    const batch = path.join(directory, 'stand-in-batch.json')
+    writeFileSync(batch, JSON.stringify({format: 'projections.batch', version: 0, operation: 'show', failed: 0, results: []}))
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({after: repeatedSha('d')}))
+    /** Runs collect.mjs with a stand-in CLI whose --version prints `probed`, returning its output and each call's arguments. */
+    const run = (probed, installVersion, trust = 'true') => {
+      // `unset` leaves INPUT_TRUST out, as a workflow that doesn't name the input.
+      const calls = path.join(directory, 'calls.txt')
+      writeFileSync(calls, '')
+      const standIn = path.join(directory, 'projections')
+      writeFileSync(
+        standIn,
+        `#!/bin/sh\necho "$*" >> '${calls}'\nif [ "$1" = --version ]; then echo '${probed}'; exit 0; fi\n` +
+          `while [ $# -gt 0 ]; do if [ "$1" = --output ]; then cp '${batch}' "$2"; fi; shift; done\n`,
+      )
+      chmodSync(standIn, 0o755)
+      const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/collect.mjs', import.meta.url))], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_TEMP: directory,
+          PROJECTIONS_CLI: standIn,
+          ...(installVersion === undefined ? {} : {PROJECTIONS_CLI_VERSION: installVersion}),
+          ...(trust === 'unset' ? {} : {INPUT_TRUST: trust}),
+          INPUT_WORKING_DIRECTORY: directory,
+          GITHUB_EVENT_NAME: 'push',
+          GITHUB_EVENT_PATH: eventPath,
+          GITHUB_REF: 'refs/heads/main',
+          GITHUB_REPOSITORY: 'octo-org/delivery',
+        },
+      })
+      assert.equal(result.status, 0, result.stderr + result.stdout)
+      const manifest = JSON.parse(readFileSync(path.join(directory, 'projections-artifact', artifactManifest), 'utf8'))
+      return {stdout: result.stdout, calls: readFileSync(calls, 'utf8').trim().split('\n'), trust: manifest.trust}
+    }
+    // The install step read the version (as it does for a version: or cli-path pin): no second probe.
+    const pinned = run('projections 9.9.9', 'projections 0.16.2')
+    assert.equal(pinned.calls.length, 1, pinned.calls.join('\n'))
+    assert.match(pinned.calls[0], /^-C \S+ show --all \S+ --json --output \S+ --trust --in-place$/u)
+    assert.match(pinned.stdout, /The CLI, projections 0\.16\.2, predates 0\.17\.0/u)
+    // It ran projections' code, as it did with trust: true before the input was deprecated.
+    assert.equal(pinned.trust, true)
+    // Probed once, when the install step gave none.
+    const probed = run('projections 0.16.2')
+    assert.deepEqual(probed.calls.length, 2, probed.calls.join('\n'))
+    assert.equal(probed.calls[0], '--version')
+    assert.match(probed.calls[1], / --trust --in-place$/u)
+    // An old CLI without trust: true, false or unset: no flag.
+    for (const trust of ['false', 'unset']) {
+      const untrusted = run('projections 0.16.2', 'projections 0.16.2', trust)
+      assert.equal(untrusted.calls.length, 1, untrusted.calls.join('\n'))
+      assert.doesNotMatch(untrusted.calls[0], /--trust/u)
+      assert.doesNotMatch(untrusted.stdout, /predates/u)
+      // It didn't run projections' code, so the manifest says so, and no consumer draws a renderer from this run.
+      assert.equal(untrusted.trust, false, String(trust))
+    }
+    const current = run('projections 0.17.0', 'projections 0.17.0')
+    assert.doesNotMatch(current.calls.join('\n'), /--trust/u)
+    assert.doesNotMatch(current.stdout, /^projections .*--trust/mu)
+    // A current CLI runs projections' code, with trust: true, false or unset.
+    assert.equal(current.trust, true)
+    for (const trust of ['false', 'unset']) assert.equal(run('projections 0.17.0', 'projections 0.17.0', trust).trust, true)
+    assert.equal(run('x', 'projections 0.15.1-dev.615b45a', 'false').trust, true)
+    const unreadable = run('something else', 'something else')
+    assert.doesNotMatch(unreadable.calls.join('\n'), /--trust/u)
+    assert.match(unreadable.stdout, /Can't read the CLI's version from "something else", .*passes no --trust/u)
+    assert.equal(unreadable.trust, true)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'the collect script refuses pull_request_target before running the CLI, whatever event a test stands in',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
+  () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
+    const ran = path.join(directory, 'ran')
+    const standIn = path.join(directory, 'projections')
+    writeFileSync(standIn, `#!/bin/sh\ntouch '${ran}'\n`)
+    chmodSync(standIn, 0o755)
+    const eventPath = path.join(directory, 'event.json')
+    const sha = repeatedSha('a')
+    writeFileSync(eventPath, JSON.stringify({pull_request: {number: 7, base: {sha}, head: {sha: repeatedSha('b')}}}))
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/collect.mjs', import.meta.url))], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        RUNNER_TEMP: directory,
+        PROJECTIONS_CLI: standIn,
+        INPUT_WORKING_DIRECTORY: directory,
+        GITHUB_EVENT_NAME: 'pull_request_target',
+        GITHUB_EVENT_PATH: eventPath,
+        GITHUB_SHA: sha,
+        GITHUB_REF: 'refs/heads/main',
+        PROJECTIONS_TEST_EVENT_PATH: eventPath,
+        PROJECTIONS_TEST_EVENT_NAME: 'pull_request',
+        PROJECTIONS_TEST_REF: 'refs/pull/7/merge',
+        PROJECTIONS_TEST_SHA: sha,
+      },
+    })
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /Projections doesn't run on pull_request_target: .*Run Projections on pull_request instead/u)
+    assert.equal(existsSync(ran), false, 'the CLI ran')
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
 
 test('a batch splits into one verified document per projection, error items keep bounded diagnostics, and the summary summarizes them', () => {
   const subject = {kind: 'pull-request', number: 7, base: repeatedSha('a'), head: repeatedSha('b'), revision: repeatedSha('e')}
@@ -352,11 +514,12 @@ test('a batch splits into one verified document per projection, error items keep
     run: {id: 10, attempt: 2},
     cli: 'projections 0.0.0',
     action: 'githubnext/projections@v0',
-    trust: false,
   }
   const {manifest, files} = splitBatch(batch, options)
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
   assert.deepEqual(manifest.subject, subject)
+  // The run ran the repository's projections' code, as every run since 0.17 does.
+  assert.equal(manifest.trust, true)
   assert.deepEqual([...files.keys()].toSorted(), [artifactManifest, 'projections/services.json'])
   assert.equal(manifest.projections[0].sha256, sha256(files.get('projections/services.json')))
   assert.equal(manifest.projections[1].status, 'error')
@@ -432,7 +595,6 @@ const splitOptions = {
   repository: {id: 1, owner: 'o', name: 'r'},
   run: {id: 1, attempt: 1},
   cli: 'projections 0.0.0',
-  trust: false,
 }
 
 test('shared custom comparators are stored once and counted against both destination limits', () => {
@@ -652,7 +814,7 @@ test('the summary lists each extraction, escapes repository text and fits the li
   assert.doesNotMatch(text, /Configured by[^\n]*workflow/u)
   assert.match(text, /<strong>Flags \*now\* \[link\]\(https:\/\/x\.invalid\)<\/strong> \(<code>flags<\/code>\): failed<\/summary>/u)
   assert.match(text, /- \x60RUNNER_ERROR\x60: @\u2060octocat broke x+/u)
-  assert.match(text, /extractors that run repository code were trusted/u)
+  assert.doesNotMatch(text, /trusted/u)
   assert.doesNotMatch(text, /@octocat/u)
   // Details that don't fit are left out, never cut mid-way.
   const short = summaryMarkdown(manifest, documents, {limit: 1400})
@@ -693,7 +855,7 @@ function repository() {
   git(repo, 'config', 'user.name', 'Test')
   writeFileSync(path.join(repo, 'README.md'), '# Delivery\n')
   define(repo, 'files', {id: 'files', title: 'Files', extractor: 'repository-map', renderer: 'file-packing'})
-  // A command extractor runs repository code, so without --trust it is a per-projection failure.
+  // A command extractor whose script isn't there: a per-projection failure.
   define(repo, 'flags', {id: 'flags', title: 'Feature flags', extractor: {command: ['python3', 'flags.py']}, renderer: 'graph'})
   git(repo, 'add', '-A')
   git(repo, 'commit', '-qm', 'base')
@@ -747,7 +909,9 @@ function collect(directory, repo, eventName, event, ref = 'refs/pull/7/merge', e
 
 test('the collect script shows every projection of a pushed commit', () => {
   const {directory, repo, head} = repository()
-  const {outputs} = collect(directory, repo, 'push', {after: head}, 'refs/heads/feature')
+  const {outputs, stdout} = collect(directory, repo, 'push', {after: head}, 'refs/heads/feature')
+  // trust: false, its default, says nothing.
+  assert.doesNotMatch(stdout, /Deprecated input trust/u)
   const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
   assert.equal(validateManifest(manifest), true)
   assert.deepEqual(manifest.subject, {kind: 'push', ref: 'refs/heads/feature', revision: head})
@@ -778,7 +942,7 @@ test('the CLI reuses every extraction of the artifact the collect script writes,
   const {outputs} = collect(directory, repo, 'push', {after: commit}, 'refs/heads/feature')
   const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-  // The repository's own `files` (no rules) and `flags` (not trusted) are there too.
+  // The repository's own `files` (no rules) and `flags` (failed) are there too.
   const ruled = manifest.projections.filter(entry => ids.includes(entry.id))
   assert.deepEqual(
     ruled.map(entry => [entry.id, entry.status, entry.verification?.path]).toSorted(),
@@ -800,7 +964,7 @@ test('the CLI reuses every extraction of the artifact the collect script writes,
       env: {...process.env, PROJECTIONS_CACHE_DIR: path.join(directory, 'empty-cache')},
     },
   )
-  // `flags` fails again, untrusted; every extraction the artifact holds is reused, not extracted again.
+  // `flags` fails again; every extraction the artifact holds is reused, not extracted again.
   assert.ok(existsSync(result), reuse.stderr)
   const reused = JSON.parse(readFileSync(result, 'utf8')).results.filter(item => item.status === 'extracted')
   assert.deepEqual(reused.map(item => item.id).toSorted(), ['files', ...ids].toSorted())
@@ -894,11 +1058,12 @@ test('the collect script projects only the merge commit a pull request job check
     'pull_request',
     {pull_request: {number: 7, base: {sha: base}, head: {sha: head}}},
     undefined,
-    {
-      GITHUB_SHA: merge,
-      INPUT_TRUST: 'true',
-    },
+    // The deprecated trust input: ignored, and said once in the log.
+    {GITHUB_SHA: merge, INPUT_TRUST: 'true'},
   )
+  assert.equal(stdout.match(/::warning title=Deprecated input trust::/gu)?.length, 1, stdout)
+  assert.match(stdout, /Projections runs your projections' code as a test runner runs tests; \x60trust\x60 is no longer needed/u)
+  assert.doesNotMatch(stdout, /^projections .*--trust/mu)
   const manifest = JSON.parse(readFileSync(outputs.manifest, 'utf8'))
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
   assert.deepEqual(manifest.subject, {kind: 'pull-request', number: 7, base, head, revision: merge})
@@ -958,7 +1123,7 @@ test('no Git command runs and no other run is looked up: collect projects GITHUB
 const fs = require('node:fs')
 const args = process.argv.slice(2)
 fs.appendFileSync(${JSON.stringify(log)}, 'projections ' + JSON.stringify(args) + '\\n')
-if (args[0] === '--version') console.log('projections 0.0.0')
+if (args[0] === '--version') console.log('projections 0.17.0')
 else fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({format: 'projections.batch', version: 0, operation: 'show', failed: 0,
   results: [{id: 'files', status: 'extracted', extraction: {format: 'projections.extraction'}}]}))
 `,
@@ -992,7 +1157,8 @@ else fs.writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({format
   }
 
   const {outputs} = collect(directory, checkout, 'pull_request', event, undefined, environment)
-  const [run, version] = commands()
+  // Its version first, once, to tell whether it predates 0.17; then the one run.
+  const [version, run] = commands()
   assert.equal(commands().length, 2, commands().join('\n'))
   assert.deepEqual(JSON.parse(run.slice('projections '.length)), [
     '-C',
@@ -2038,6 +2204,53 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
   assert.equal(gitBlobSha(bytes), git(directory, 'hash-object', 'file'))
 })
 
+test(
+  'with trust: true, the snapshot script passes --trust only to a CLI from before 0.17',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
+  () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
+    const manifestPath = path.join(directory, 'artifact', artifactManifest)
+    mkdirSync(path.dirname(manifestPath), {recursive: true})
+    writeFileSync(manifestPath, JSON.stringify({projections: [{id: 'files', status: 'extracted', path: 'projections/files.json'}]}))
+    // Draws nothing: each drawing fails, which the step reports as a warning, after logging the command.
+    const standIn = path.join(directory, 'projections')
+    writeFileSync(standIn, '#!/bin/sh\necho "projections: no browser" >&2\nexit 1\n')
+    chmodSync(standIn, 0o755)
+    const drawn = (version, trust = 'true') => {
+      // `unset` leaves INPUT_TRUST out, as a workflow that doesn't name the input.
+      const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/snapshot.mjs', import.meta.url))], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          RUNNER_TEMP: directory,
+          PROJECTIONS_CLI: standIn,
+          PROJECTIONS_CLI_VERSION: version,
+          ...(trust === 'unset' ? {} : {INPUT_TRUST: trust}),
+          PROJECTIONS_MANIFEST: manifestPath,
+          INPUT_SNAPSHOTS: 'files',
+          INPUT_WORKING_DIRECTORY: directory,
+        },
+      })
+      assert.equal(result.status, 0, result.stderr + result.stdout)
+      return result.stdout.split('\n').filter(line => line.startsWith('projections -C '))
+    }
+    const old = drawn('projections 0.16.2')
+    assert.ok(old.length > 0)
+    for (const line of old) assert.match(line, / show --from .* --trust$/u)
+    for (const [version, trust] of [
+      ['projections 0.17.0', 'true'],
+      ['unknown', 'true'],
+      ['projections 0.16.2', 'false'],
+      ['projections 0.16.2', 'unset'],
+    ]) {
+      const lines = drawn(version, trust)
+      assert.ok(lines.length > 0)
+      for (const line of lines) assert.doesNotMatch(line, /--trust/u)
+    }
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
 test('the summary links the snapshots artifact, naming the projections it has snapshots of', () => {
   const manifest = {
     repository: {owner: 'octo-org', name: 'delivery'},
@@ -2084,7 +2297,6 @@ test('the snapshot script renders the projected commit with the real CLI', t => 
         PROJECTIONS_CLI: cli,
         PROJECTIONS_MANIFEST: outputs.manifest,
         INPUT_SNAPSHOTS: 'files, flags',
-        INPUT_TRUST: 'false',
         INPUT_WORKING_DIRECTORY: repo,
         GITHUB_OUTPUT: results,
         ...(process.env.PROJECTIONS_BROWSER ? {PROJECTIONS_BROWSER: process.env.PROJECTIONS_BROWSER} : {}),
@@ -2123,10 +2335,10 @@ test('the snapshot script renders the projected commit with the real CLI', t => 
   assert.deepEqual(readdirSync(pull.outputs.directory).toSorted(), ['projections', artifactManifest])
 
   const push = collect(directory, repo, 'push', {after: head}, 'refs/heads/feature')
-  // Snapshots render saved documents, so no extractor runs; trust lets a custom renderer, repository code, draw them.
+  // Snapshots render saved documents, so no extractor runs, and the deprecated trust input passes nothing to the CLI.
   assert.doesNotMatch(first.result.stdout, /--trust/u)
   const pushed = run(push.outputs, {INPUT_SNAPSHOTS: 'files', INPUT_TRUST: 'true'})
-  assert.match(pushed.result.stdout, /^projections .* show --from .* --trust$/mu)
+  assert.doesNotMatch(pushed.result.stdout, /--trust/u)
   assert.deepEqual(
     pushed.index.snapshots.map(file => file.path),
     ['files.light.png', 'files.dark.png'],
@@ -2608,7 +2820,7 @@ test('the projection step writes each verification with its extraction, annotate
     ],
   }
   const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')}
-  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
+  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0'}
   const {manifest, files} = splitBatch(batch, options)
   assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
   assert.ok(files.has('verifications/services.json'))
@@ -2794,7 +3006,7 @@ test('SARIF uploads only when asked, never from a fork, and then replaces the an
     ],
   }
   const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')}
-  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
+  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0'}
   const {manifest} = splitBatch(batch, options)
   const verifications = new Map([['services', verification]])
   // A violation is annotated where the CLI located it; the rest stay on the rules file.
@@ -2818,7 +3030,7 @@ test('annotations and the summary say to record a moved exception, not remove it
     results: [{id: 'services', status: 'extracted', extraction: {format: 'projections.extraction'}, verification}],
   }
   const subject = {kind: 'push', ref: 'refs/heads/main', revision: repeatedSha('c')}
-  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0', trust: false}
+  const options = {subject, repository: {id: 1, owner: 'o', name: 'r'}, run: {id: 1, attempt: 1}, cli: 'projections 0.0.0'}
   const {manifest} = splitBatch(batch, options)
   const verifications = new Map([['services', verification]])
   const annotations = verificationAnnotations(manifest, verifications)

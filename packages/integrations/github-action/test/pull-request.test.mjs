@@ -2199,7 +2199,6 @@ function collect(directory, repo, eventName, event, env) {
       HOME: process.env.HOME,
       RUNNER_TEMP: temporary,
       PROJECTIONS_CLI: cli,
-      INPUT_TRUST: 'true',
       INPUT_WORKING_DIRECTORY: repo,
       GITHUB_EVENT_NAME: eventName,
       GITHUB_EVENT_PATH: eventPath,
@@ -3850,7 +3849,7 @@ classify:
   rmSync(directory, {recursive: true, force: true})
 })
 
-test("only the base branch's push run supplies a custom renderer, and only when it granted trust", () => {
+test("only the base branch's push run supplies a custom renderer, and not a run from before 0.17 without trust", () => {
   const built = {
     path: 'renderers/flags',
     status: 'built',
@@ -3981,7 +3980,7 @@ test("the base's renderer draws a projection, says so, and says when the pull re
     revision,
   })
   assert.equal(untrusted.directory, undefined)
-  assert.match(untrusted.notes[0], /didn't grant trust \(trust: true\)/u)
+  assert.match(untrusted.notes[0], /predates Projections 0\.17 and didn't set trust: true/u)
   // A pull request that changes the renderer says so whether or not the base's renderer may draw.
   const heads = {'renderers/flags': {inputs: 'd'.repeat(64)}}
   for (const state of [{untrusted: true}, {off: true}, {problem: 'it failed'}, undefined]) {

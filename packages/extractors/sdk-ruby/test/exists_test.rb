@@ -169,6 +169,17 @@ class ExistsTest < Minitest::Test
     assert_equal({"presence" => "present"}, subject(scoped))
   end
 
+  def test_a_dot_dot_never_drops_a_drive_on_windows
+    nested = request
+    if Gem.win_platform?
+      assert_raises(ArgumentError) { nested.subject_exists?("C:/../config/routes.rb") }
+      assert_raises(ArgumentError) { nested.subject_matches?("C:/../config/*.rb") }
+    else
+      # Elsewhere a `:` is a character of a name.
+      assert nested.subject_exists?("C:/../config/routes.rb")
+    end
+  end
+
   def test_a_glob_anchor_is_checked_as_written_before_its_dot_steps_resolve
     nested = request
     assert nested.subject_matches?("x/../config/*.rb")

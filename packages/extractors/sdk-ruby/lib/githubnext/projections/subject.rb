@@ -51,13 +51,22 @@ module GitHubNext
 
       # The anchor `name`, as `anchor` gave it, as a repository-relative path, read by its text: `.` steps drop and each
       # `..` climbs one folder, out of the project if it must; one that climbs above the repository, is rooted once its
-      # leading `./` is dropped (`.//a`), or holds a NUL (even in a step a `..` drops), is an error.
+      # leading `./` is dropped (`.//a`), or holds a NUL, is an error. So, on Windows, is one whose `..` drops a step with a
+      # `:` (`C:/../a`): a drive or a stream, which resolving it would hide.
       def anchor_path(anchor, name)
-        path = Paths.lexical("#{@project}/#{name}")
-        leaves = name.start_with?("/") || name.include?("\0") || path == ".." || path.start_with?("../")
-        raise ArgumentError, outside_project(anchor) if leaves
+        raise ArgumentError, outside_project(anchor) if name.start_with?("/") || name.include?("\0")
 
-        path
+        "#{@project}/#{name}".split("/").each_with_object([]) do |step, steps|
+          next if ["", "."].include?(step)
+
+          if step != ".."
+            steps << step
+          elsif steps.empty? || (Gem.win_platform? && steps.last.include?(":"))
+            raise ArgumentError, outside_project(anchor)
+          else
+            steps.pop
+          end
+        end.join("/")
       end
 
       # Fails when the anchor `name`, as `anchor` gave it, is outside a declared scope: the revision's files there aren't

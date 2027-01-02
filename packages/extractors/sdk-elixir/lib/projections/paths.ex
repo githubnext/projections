@@ -34,6 +34,62 @@ defmodule Projections.Paths do
     }
 
   @doc false
+  # Raises `ArgumentError`, with the shared words saying to use `/`, when `declared`, a path as a definition declares it
+  # (an input, a subject anchor or a glob anchor), holds a `\`. A declared path has `/` as its only separator on every
+  # system, so a `\` is refused rather than read as a separator on Windows and a file-name character elsewhere. Only
+  # declared paths are held to it: a file the revision lists may hold a `\` in its name where the system allows one
+  # (.decisions/0218-declared-paths-stay-in-the-repository.md).
+  @spec declared!(String.t()) :: :ok
+  def declared!(declared) do
+    if String.contains?(declared, "\\"),
+      do: raise(ArgumentError, Projections.Words.say(:path_backslash, path: declared))
+
+    :ok
+  end
+
+  @doc false
+  # Projections.Request.declared_path/2 for a request whose project is `project`.
+  @spec declared_path(String.t(), String.t()) :: String.t()
+  def declared_path(project, declared) do
+    unless is_binary(declared),
+      do: raise(ArgumentError, "A path is a string, not #{inspect(declared)}")
+
+    declared!(declared)
+    join(project, declared)
+    lexical(declared)
+  end
+
+  @doc false
+  # `path`, a `/`-separated path or glob in the project, with its `.` and empty steps dropped and each `..` resolved
+  # against the step before it, by their text alone; the `..` steps that climb out of the project stay at its start.
+  @spec lexical(String.t()) :: String.t()
+  def lexical(path) do
+    path
+    |> String.split("/")
+    |> Enum.reduce([], fn
+      step, steps when step in ["", "."] -> steps
+      "..", [last | steps] when last != ".." -> steps
+      step, steps -> [step | steps]
+    end)
+    |> Enum.reverse()
+    |> Enum.join("/")
+  end
+
+  @doc false
+  # Whether `pattern`, a `/`-separated glob, has a `.` or `..` step, which a glob anchor resolves by its text.
+  @spec dot_steps?(String.t()) :: boolean()
+  def dot_steps?(pattern), do: pattern |> String.split("/") |> Enum.any?(&(&1 in [".", ".."]))
+
+  @doc false
+  # `pattern`, a glob, as a glob anchor names it: without a trailing `/`, and with its `.` and `..` steps resolved by
+  # their text (`lexical/1`), as a declared path's are, so it matches what it names. A rooted one stays as it is.
+  @spec glob_pattern(String.t()) :: String.t()
+  def glob_pattern(pattern) do
+    trimmed = String.trim_trailing(pattern, "/")
+    if dot_steps?(trimmed) and not leaves_at_once?(trimmed), do: lexical(trimmed), else: trimmed
+  end
+
+  @doc false
   # The segments of the repository-relative `relative`, without `.` and empty ones, refusing one that leaves it.
   @spec segments(String.t()) :: [String.t()]
   def segments(relative) do

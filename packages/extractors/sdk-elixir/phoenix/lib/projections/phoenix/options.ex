@@ -7,7 +7,8 @@ defmodule Projections.Phoenix.Options do
     * `router`: `inputs.router`, the router files to read, at least one, the part
       `Projections.Phoenix.files/1` takes; `nil` finds every application's. Each is a path in the
       project: the files stage checks each as the subject by its normalized path
-      (`Projections.Elixir.Paths.normalize/1`), and one that leaves the project is an invalid input.
+      (`Projections.Elixir.Paths.normalize/1`), and one that leaves the project, or holds a `\\`, is
+      an invalid input.
   """
 
   alias Projections.Elixir.Paths
@@ -55,8 +56,16 @@ defmodule Projections.Phoenix.Options do
     if router == [], do: invalid_router("inputs.router must name at least one router file")
 
     Enum.each(router, fn path ->
-      if Paths.normalize(path) == {:error, :outside_project},
-        do: invalid_router("inputs.router must stay inside the project, and `#{path}` leaves it")
+      case Paths.normalize(path) do
+        {:ok, _normalized} ->
+          :ok
+
+        {:error, :backslash} ->
+          invalid_router(Paths.backslash_refused(path))
+
+        {:error, :outside_project} ->
+          invalid_router("inputs.router must stay inside the project, and `#{path}` leaves it")
+      end
     end)
   end
 

@@ -35,6 +35,14 @@ class RoutesFactoriesTest < Minitest::Test
     end
   end
 
+  def test_a_declared_path_with_a_backslash_is_refused
+    [{"routes" => "config\\routes.rb"}, {"inflections" => "config\\initializers\\inflections.rb"}].each do |inputs|
+      written, _, failed = run_composition(STOREFRONT, inputs) { |options| Routes.defaults(options) }
+      assert failed, inputs.inspect
+      assert_includes written, "Use / to separate the folders of a declared path, not \\: #{inputs.values.first}", inputs.inspect
+    end
+  end
+
   def test_a_pipeline_made_by_hand_reads_the_routes_as_the_definition_does
     [
       {},

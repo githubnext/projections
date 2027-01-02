@@ -194,6 +194,7 @@ module GitHubNext
         # without it (before it was added) has an empty schema, and the snapshot is a missing input that makes the
         # subject absent.
         def snapshot(request, path)
+          declared_snapshot(request, path)
           extraction = begin
             if subject_path?(request, path)
               exported(Json.parse(request.read_text(path).delete_prefix("\uFEFF")))
@@ -211,12 +212,23 @@ module GitHubNext
           extraction
         end
 
+        # Fails, as an invalid `inputs.snapshot` does, when `path` holds a `\`: a declared path separates its folders with
+        # `/` alone. One out of the repository is refused as the subject's anchor is.
+        def declared_snapshot(request, path)
+          request.declared_path(path)
+        rescue ExtractorInputError
+          nil
+        rescue ArgumentError => error
+          Projections.fail("inputs.snapshot isn't a file's path: set it to the pre-exported schema's", error.message)
+        end
+
         # Whether the subject's anchor `path`, a path an input names, exists at the revision `request` examines: read
         # lexically, as the Rust SDK's `Context::subject_exists` reads it (`db/./schema.rb` is `db/schema.rb`, and a
-        # `..` may leave the project but never the repository), and recorded as the input names it.
+        # `..` may leave the project but never the repository), and recorded as the input names it. One that holds a `\`
+        # raises `ArgumentError` saying to use `/`, as every declared path does.
         def subject_path?(request, path)
           begin
-            request.repository_path(path)
+            request.declared_path(path)
           rescue ExtractorInputError
             # Not an anchor at all: the SDK says why, in the words every SDK says it in.
             request.subject_exists?(path)

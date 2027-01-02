@@ -15,12 +15,15 @@ module GitHubNext
       end
 
       # `anchor` without a leading `./` or a trailing `/`; "" for the project itself, which only a path anchor may name.
+      # One that holds a `\` is refused, as every declared path is (`Paths.declared`), and so is one that starts at a
+      # root; its `..` steps may leave the project, never the repository (`anchor_path`).
       def anchor_name(anchor, glob: false)
         invalid = Messages.say(:anchor_invalid, anchor: Messages.quoted(anchor))
-        raise TypeError, invalid unless anchor.is_a?(String) && !anchor.strip.empty?
-        if anchor.start_with?("/") || anchor.split("/").include?("..")
-          raise ArgumentError, Messages.say(:anchor_outside_project, anchor: Messages.quoted(anchor))
-        end
+        raise TypeError, invalid unless anchor.is_a?(String)
+
+        Paths.declared(anchor)
+        raise TypeError, invalid if anchor.strip.empty?
+        raise ArgumentError, outside_project(anchor) if anchor.start_with?("/")
 
         name = anchor.dup
         name = name.delete_prefix("./") while name.start_with?("./")
@@ -31,22 +34,46 @@ module GitHubNext
         ""
       end
 
-      # Fails when the anchor `name` is outside a declared scope: the revision's files there aren't listed, so its
-      # absence would say nothing.
-      def require_in_scope(name, glob: false)
-        outside = outside_scope(name, glob:)
+      # The glob anchor `pattern` as the extraction names it (`anchor_name`), with its `.` and `..` steps resolved by
+      # their text (`Paths.glob_pattern`): an error when it climbs above the repository, or resolves to nothing. It is
+      # checked as written first, so a step a `..` drops (`bad\0/../*.rb`) can't hide a `\` or a NUL.
+      def glob_anchor(pattern)
+        name = anchor_name(pattern, glob: true)
+        raise TypeError, Messages.say(:anchor_invalid, anchor: Messages.quoted(pattern)) if pattern.include?("\0")
+        return name unless Paths.dot_steps?(pattern)
+
+        resolved = Paths.glob_pattern(pattern)
+        anchor_path(pattern, resolved)
+        raise TypeError, Messages.say(:anchor_invalid, anchor: Messages.quoted(pattern)) if resolved.empty?
+
+        resolved
+      end
+
+      # The anchor `name`, as `anchor` gave it, as a repository-relative path, read by its text: `.` steps drop and each
+      # `..` climbs one folder, out of the project if it must; one that climbs above the repository is an error.
+      def anchor_path(anchor, name)
+        path = Paths.lexical("#{@project}/#{name}")
+        raise ArgumentError, outside_project(anchor) if path == ".." || path.start_with?("../")
+
+        path
+      end
+
+      # Fails when the anchor `name`, as `anchor` gave it, is outside a declared scope: the revision's files there aren't
+      # listed, so its absence would say nothing.
+      def require_in_scope(anchor, name, glob: false)
+        outside = outside_scope(anchor, name, glob:)
         raise ArgumentError, outside if outside
       end
 
-      # Why the anchor `name` is outside a declared scope, or nil when it isn't. It is in the scope when `scope` or
-      # `declaredScope` holds it, the latter matched as the runner matches its globs, so an anchor a glob declares is
-      # absent at a revision that lacks it. A pattern with a wildcard is matched within the listed scope instead: the
-      # scope can't tell a pattern whose files the revision lacks from one outside it.
-      def outside_scope(name, glob: false)
+      # Why the anchor `name`, as `anchor` gave it, is outside a declared scope, or nil when it isn't. It is in the scope
+      # when `scope` or `declaredScope` holds it, the latter matched as the runner matches its globs, so an anchor a glob
+      # declares is absent at a revision that lacks it. A pattern with a wildcard is matched within the listed scope
+      # instead: the scope can't tell a pattern whose files the revision lacks from one outside it.
+      def outside_scope(anchor, name, glob: false)
         scope = @repository["scope"]
         return nil if name.empty? || scope.nil? || (glob && name.match?(/[*?]/))
 
-        path = @project.empty? ? name : "#{@project}/#{name}"
+        path = anchor_path(anchor, name)
         return nil if scope.any? { |entry| path == entry || path.start_with?("#{entry}/") }
 
         declared = @repository["declaredScope"]
@@ -106,6 +133,11 @@ module GitHubNext
       end
 
       private
+
+      # The shared words for an anchor that leaves the repository or starts at a root.
+      def outside_project(anchor)
+        Messages.say(:anchor_outside_project, anchor: Messages.quoted(anchor))
+      end
 
       # A `missingInputs` that isn't a list of strings is left as given, for the runner to report.
       def add_missing(document)

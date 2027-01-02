@@ -42,6 +42,44 @@ module GitHubNext
         ExtractorInputError.new("Path must stay within the repository: #{relative}", relative)
       end
 
+      # Raises `ArgumentError`, with the shared words saying to use `/`, when `declared`, a path as a definition declares
+      # it (an input, a subject anchor or a glob anchor), holds a `\`. A declared path has `/` as its only separator on
+      # every system, so a `\` is refused rather than read as a separator on Windows and a file-name character elsewhere.
+      # Only declared paths are held to it: a file the revision lists may hold a `\` in its name where the system allows
+      # one (.decisions/0218-declared-paths-stay-in-the-repository.md).
+      def declared(declared)
+        raise ArgumentError, Messages.say(:path_backslash, path: declared) if declared.include?("\\")
+      end
+
+      # `path`, a `/`-separated path or glob in the project, with its `.` and empty steps dropped and each `..` resolved
+      # against the step before it, by their text alone; the `..` steps that climb out of the project stay at its start.
+      def lexical(path)
+        path.split("/").each_with_object([]) do |step, steps|
+          next if ["", "."].include?(step)
+
+          if step == ".." && !steps.empty? && steps.last != ".."
+            steps.pop
+          else
+            steps << step
+          end
+        end.join("/")
+      end
+
+      # Whether `pattern`, a `/`-separated glob, has a `.` or `..` step, which a glob anchor resolves by its text.
+      def dot_steps?(pattern)
+        pattern.split("/").any? { |step| [".", ".."].include?(step) }
+      end
+
+      # `pattern`, a glob, as a glob anchor names it: without a trailing `/`, and with its `.` and `..` steps resolved by
+      # their text (`lexical`), as a declared path's are, so it matches what it names. A rooted one stays as it is.
+      def glob_pattern(pattern)
+        # Its trailing `/`s, by a scan rather than a pattern, which would retry each run of them from every position.
+        ending = pattern.length
+        ending -= 1 while ending.positive? && pattern[ending - 1] == "/"
+        trimmed = pattern[0, ending]
+        dot_steps?(trimmed) && !leaves_at_once?(trimmed) ? lexical(trimmed) : trimmed
+      end
+
       # The segments of the repository-relative `relative`, without `.` and empty ones, refusing one that leaves it.
       def segments(relative)
         segments = split(relative).reject { |segment| ["", "."].include?(segment) }

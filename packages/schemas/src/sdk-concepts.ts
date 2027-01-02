@@ -216,7 +216,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: declaredPathGap,
       elixir: declaredPathGap,
       php: declaredPathGap,
-      ruby: declaredPathGap,
+      ruby: ['Request#declared_path'],
     },
   },
   {

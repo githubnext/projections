@@ -84,6 +84,15 @@ class SubjectTest < Minitest::Test
     assert_equal "exports/./schema.json", extraction["metadata"]["snapshot"]
   end
 
+  def test_a_declared_path_with_a_backslash_is_refused
+    [{"schema" => "db\\schema.rb"}, {"snapshot" => "exports\\schema.json"}, {"inflections" => "config\\inflections.rb"}].each do |inputs|
+      error = assert_raises(Projections::Error, inputs.inspect) { finished({"db/schema.rb" => SCHEMA}, inputs) }
+      # The schema files are read in a stage, whose failure holds the built-in's.
+      said = error.is_a?(Projections::StageFailedError) ? error.cause.message : error.message
+      assert_includes said, "Use / to separate the folders of a declared path, not \\: #{inputs.values.first}"
+    end
+  end
+
   # A nested project's schema whose foreign key's default column follows an irregular plural (`cactus`, `cacti`).
   NESTED = {
     "web/db/schema.rb" => "ActiveRecord::Schema[7.1].define(version: 1) do\n  create_table \"cacti\"\n  " \

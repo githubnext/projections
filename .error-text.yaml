@@ -29,6 +29,7 @@ allow:
       The rules language's diagnostics say where in words (`Line N, column M: …`); they need line and column fields to be read from instead.
   - path: packages/cli/src/runtime/capture/materialize.rs
     match: 'assert!(error.to_string().contains('
+    count: 2
     kind: test
     reason: >-
       A test's assertion on the message a person reads.
@@ -109,11 +110,13 @@ allow:
       The .NET helper's own failure is told by its `error: ` prefix on stderr; the helper should report it as a failure report on stdout, as the SDKs do.
   - path: packages/extractors/dotnet-support/src/lib.rs
     match: 'stderr.contains("The framework ''Microsoft.NETCore'
+    count: 2
     kind: third-party
     reason: >-
       The dotnet host says a program's framework is missing only in its stderr; its exit status is that of any failure.
   - path: packages/extractors/dotnet-support/src/lib.rs
     match: 'You must install or update .NET'
+    count: 2
     kind: third-party
     reason: >-
       The dotnet host says a program's runtime is missing only in its stderr; its exit status is that of any failure.
@@ -192,6 +195,11 @@ allow:
     kind: display
     reason: >-
       Leaves out a cause's message that an error repeats at its end, so a summary says each once: it composes words and decides nothing.
+  - path: packages/extractors/sql-ddl/src/values.rs
+    match: 'other.to_string().to_ascii_uppercase().starts_with("NEXT VALUE FOR ")'
+    kind: not-a-message
+    reason: >-
+      Reads a SQL expression as the SQL sqlparser prints for it, to tell SQL Server's NEXT VALUE FOR: SQL, not a message.
   - path: packages/extractors/starlark/src/failure.rs
     match: 'Heap memory limit'
     kind: third-party
@@ -359,6 +367,7 @@ allow:
       Conformance checks an SDK's error against the start the case expects: the words are what the case tests.
   - path: tools/sdkgen/emit/go.mjs
     match: 'pipelineMessage.test(message.name)'
+    count: 2
     kind: not-a-message
     reason: >-
       A message's `name` in the SDK contract is its ID, not its words.

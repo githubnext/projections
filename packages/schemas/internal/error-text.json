@@ -20,7 +20,12 @@
           "match": {
             "type": "string",
             "minLength": 1,
-            "description": "Text of the line that reads words, which no longer matching fails the check."
+            "description": "Text at or beside the read of words, which no longer matching fails the check."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 2,
+            "description": "How many reads it allows, when more than one: another copy of the read fails, and so does one fewer."
           },
           "kind": {
             "enum": ["third-party", "display", "not-a-message", "marker", "version", "test", "wording-under-test", "follow-up"],

@@ -120,7 +120,13 @@ export const ErrorTextSchema = Closed({
   allow: Type.Array(
     Closed({
       path: RepositoryPath,
-      match: Type.String({minLength: 1, description: 'Text of the line that reads words, which no longer matching fails the check.'}),
+      match: Type.String({minLength: 1, description: 'Text at or beside the read of words, which no longer matching fails the check.'}),
+      count: Type.Optional(
+        Type.Integer({
+          minimum: 2,
+          description: 'How many reads it allows, when more than one: another copy of the read fails, and so does one fewer.',
+        }),
+      ),
       kind: Type.Enum(['third-party', 'display', 'not-a-message', 'marker', 'version', 'test', 'wording-under-test', 'follow-up'], {
         description:
           "Why it may: a tool's words with no machine form (`third-party`), what a person reads (`display`), not a message's words at all (`not-a-message`, `marker`, `version`, `test`, `wording-under-test`), or our own words still read until their producer gives a field (`follow-up`).",

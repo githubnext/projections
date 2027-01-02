@@ -27,6 +27,10 @@ test('a read split across lines, and a comparison of words in either order, are 
     'src/equal.ts': "if (error.message === 'Maximum call stack size exceeded') deep()\nif ('cancelled' !== result.stderr.trim()) go()\n",
     'src/equal.rs': 'if error.to_string() == "cancelled" {}\nif "done" != output.stdout {}\n',
     '.github/workflows/delete.yml': '        elif [[ "$output" != *"Could not find"* ]]; then\n',
+    'src/trimmed.ts': "const exists = result.stderr.trim().includes('already exists')\n",
+    'src/wrapped.ts': 'if (/cancelled/u.test(String(\n  error.message\n))) stop()\n',
+    'src/trimmed.rs': 'if "cancelled" == error.to_string().trim() {}\nlet gone = stderr.trim().to_lowercase().contains("not found");\n',
+    '.github/workflows/same.yml': '        if [[ "$stderr" == "already exists" ]]; then\n        if [ "cancelled" != "$output" ]; then\n',
   })
   assert.deepEqual(
     hits.map(hit => `${hit.path}:${hit.line}`),
@@ -40,6 +44,12 @@ test('a read split across lines, and a comparison of words in either order, are 
       'src/equal.rs:1',
       'src/equal.rs:2',
       '.github/workflows/delete.yml:1',
+      'src/trimmed.ts:1',
+      'src/wrapped.ts:1',
+      'src/trimmed.rs:1',
+      'src/trimmed.rs:2',
+      '.github/workflows/same.yml:1',
+      '.github/workflows/same.yml:2',
     ],
   )
 })
@@ -49,12 +59,25 @@ test('code after a test-only item in a Rust file is still checked, whatever brac
     'src/words.rs': '#[cfg(test)]\nmod tests;\n\nfn gone(stderr: &str) -> bool {\n    stderr.contains("HTTP 404")\n}\n',
     'src/between.rs':
       '#[cfg(test)]\n#[allow(dead_code)]\nfn helper() {\n    let _ = stderr.contains("x");\n}\n\nfn real() -> bool { stderr.contains("y") }\n',
+    'src/same-line.rs': '#[cfg(test)] mod tests;\nfn real() -> bool { stderr.contains("a") }\n',
+    'src/signature.rs':
+      '#[cfg(test)]\nfn helper(\n    error: &str,\n) -> bool {\n    error.contains("test only")\n}\nfn real() -> bool { stderr.contains("b") }\n',
+    'src/nested.rs': '#[cfg(test)]\nmod tests {\n    /* outer /* inner */ { */\n}\nfn real() -> bool { stderr.contains("c") }\n',
+    'src/mentioned.rs': '// Skips #[cfg(test)] items.\nfn real() -> bool { stderr.contains("d") }\n',
     'src/braces.rs':
       '#[cfg(test)]\nmod tests {\n    fn t() {\n        assert_eq!("{", r#"{"#); // {\n        let _ = \'{\';\n    }\n}\n\nfn real() -> bool { stderr.contains("z") }\n',
   })
   assert.deepEqual(
     hits.map(hit => `${hit.path}:${hit.line}`),
-    ['src/words.rs:5', 'src/between.rs:7', 'src/braces.rs:9'],
+    [
+      'src/words.rs:5',
+      'src/between.rs:7',
+      'src/same-line.rs:2',
+      'src/signature.rs:7',
+      'src/nested.rs:5',
+      'src/mentioned.rs:2',
+      'src/braces.rs:9',
+    ],
   )
 })
 
@@ -67,6 +90,7 @@ test("tests, a Rust file's test module and code that reads fields are left alone
     'src/codes.ts': "if (failure.reason === 'stale' || error === 'EPIPE') retry()\n",
     'src/kinds.ts': "if ('select' === message.type || message.type === 'select') pick()\n",
     'src/kinds.rs': 'if "ready" == message.code {}\n',
+    '.github/workflows/status.yml': '        if [ "$status" != "404" ]; then\n',
   })
   assert.deepEqual(hits, [])
 })
@@ -93,4 +117,13 @@ test('an entry allows only the read it is on or nearest to, so another read besi
   const failed = problems(hits, allowed)
   assert.equal(failed.length, 1, failed.join('\n'))
   assert.match(failed[0], /^src\/lib\.ts:1: .*includes\('cancelled'\)/u)
+})
+
+test('an entry allows as many reads as its count, so another copy of an allowed read fails', () => {
+  const read = "error.message.includes('already exists')"
+  const hits = found({'src/lib.ts': `const a = ${read}\nconst b = ${read}\n`})
+  const entry = {path: 'src/lib.ts', match: read, kind: 'third-party', reason: 'no code'}
+  assert.match(problems(hits, [entry]).join('\n'), /reads .* 2 times, but its entry allows 1/u)
+  assert.deepEqual(problems(hits, [{...entry, count: 2}]), [])
+  assert.match(problems(hits, [{...entry, count: 3}]).join('\n'), /2 times, but its entry allows 3/u)
 })

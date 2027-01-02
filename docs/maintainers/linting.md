@@ -299,10 +299,11 @@ Left out:
   fails for any read that `.error-text.yaml` doesn't allow with its kind and
   reason: a tool with no machine form, words only shown to a person, or our own
   words still read until their producer gives a field (`follow-up`). An entry
-  allows the one read it is on or nearest to, so a second read beside it fails,
-  and an entry that no longer matches fails too, so the list only shrinks. Read
-  a code, a typed error, a JSON field or an exit status instead; for a CLI you
-  didn't build, ask `projections --version --json` what it can do.
+  allows the one read it is on or nearest to (or its `count` of them), so
+  another read beside it or copy of it fails, and an entry that no longer
+  matches fails too, so the list only shrinks. Read a code, a typed error, a
+  JSON field or an exit status instead; for a CLI you didn't build, ask
+  `projections --version --json` what it can do.
 
 ## eslint-plugin-unicorn
 

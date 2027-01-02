@@ -30,9 +30,13 @@ const jsLiteral = String.raw`(?:'[^'\n]+'|"[^"\n]+"|\x60[^\x60$\n]+\x60)`
 const rustLiteral = String.raw`"[^"\n]*[^"\\\n]"`
 /** Not the operand of `typeof`, whose comparison is with a type's name. */
 const notTypeof = String.raw`(?<!typeof\s+[\w.?]*)`
-/** The trimming a comparison may apply to the words first. */
-const jsTrimmed = String.raw`(?:\s*(?:\?\.|\.)\s*trim(?:Start|End)?\(\))?`
-const rustTrimmed = String.raw`(?:\s*\.\s*trim(?:_start|_end)?\(\))?`
+/** What a read may do to the words first, trimming or folding their case, which leaves them words. */
+const jsTrimmed = String.raw`(?:\s*(?:\?\.|\.)\s*(?:trim(?:Start|End)?|to(?:Locale)?(?:Lower|Upper)Case)\(\))*`
+const rustTrimmed = String.raw`(?:\s*\.\s*(?:trim(?:_start|_end)?|to(?:_ascii)?_(?:lower|upper)case)\(\))*`
+/** A shell variable that holds a command's output or a message, quoted or not. */
+const shellOutput = String.raw`"?\$\{?(?:stderr|stdout|output|message|error|err)\}?"?`
+/** A shell string literal with words in it, and no glob (which the substring rule reads). */
+const shellLiteral = String.raw`"[^"$*\n]+"`
 /** The end of an operand: no field, index or call follows (`message.type` is a field of a message, not its words). */
 const operandEnds = String.raw`(?!\s*(?:\?\.|\.|\[|\())`
 
@@ -44,12 +48,12 @@ const shell = /(?:\.ya?ml|\.sh)$/u
 export const rules = [
   {
     files: scripts,
-    pattern: String.raw`\b${said}\s*(?:\?\.|\.)\s*${jsFinds}\s*\(`,
+    pattern: String.raw`\b${said}${jsTrimmed}\s*(?:\?\.|\.)\s*${jsFinds}\s*\(`,
     what: 'matches the words of a message or of what a process printed',
   },
   {
     files: scripts,
-    pattern: String.raw`\.(?:test|exec)\s*\(\s*(?:String\()?[\w.?]*\b${said}\b`,
+    pattern: String.raw`\.(?:test|exec)\s*\(\s*(?:String\s*\(\s*)?[\w.?]*\b${said}\b`,
     what: 'tests a regular expression against a message or what a process printed',
   },
   {
@@ -59,23 +63,28 @@ export const rules = [
   },
   {
     files: rust,
-    pattern: String.raw`\b${said}(?:\(\))?\s*\.\s*${rustFinds}\s*\(`,
+    pattern: String.raw`\b${said}(?:\(\))?${rustTrimmed}\s*\.\s*${rustFinds}\s*\(`,
     what: 'matches the words of a message or of what a process printed',
   },
   {
     files: rust,
-    pattern: String.raw`(?:\.to_string\(\)|format!\(\s*"\{[a-z_]*(?::#)?\}"\s*\))\s*\.\s*${rustFinds}\s*\(`,
+    pattern: String.raw`(?:\.to_string\(\)|format!\(\s*"\{[a-z_]*(?::#)?\}"\s*\))${rustTrimmed}\s*\.\s*${rustFinds}\s*\(`,
     what: "matches the words of an error's Display",
   },
   {
     files: rust,
-    pattern: String.raw`(?:\b${shown}|\.to_string\(\))${rustTrimmed}\s*[!=]=\s*"[^"]|${rustLiteral}\s*[!=]=\s*[\w.]*(?:\b${shown}\b${rustTrimmed}|\.to_string\(\))${operandEnds}`,
+    pattern: String.raw`(?:\b${shown}|\.to_string\(\))${rustTrimmed}\s*[!=]=\s*"[^"]|${rustLiteral}\s*[!=]=\s*[\w.]*(?:\b${shown}\b|\.to_string\(\))${rustTrimmed}${operandEnds}`,
     what: "compares a message, what a process printed or an error's Display with words",
   },
   {
     files: shell,
     pattern: String.raw`[!=]=\s*\*"[^"\n]*"\*`,
     what: "matches a command's output by a substring",
+  },
+  {
+    files: shell,
+    pattern: String.raw`${shellOutput}\s+(?:==?|!=)\s+${shellLiteral}|${shellLiteral}\s+(?:==?|!=)\s+${shellOutput}`,
+    what: "compares a command's output or a message with words",
   },
 ].map(rule => ({...rule, pattern: new RegExp(rule.pattern, 'gu')}))
 
@@ -158,8 +167,9 @@ function allowances(found, allowed) {
 }
 
 /**
- * The problems of `found` against `allowed` (`.error-text.yaml`'s entries, `{path, match, kind, reason}`): a read no
- * entry allows, and an entry that allows none.
+ * The problems of `found` against `allowed` (`.error-text.yaml`'s entries, `{path, match, count?, kind, reason}`): a
+ * read no entry allows, an entry that allows none, and one beside more or fewer reads than its `count` (1 unless it
+ * says), so another copy of an allowed read fails.
  */
 export function problems(found, allowed) {
   const allows = allowances(found, allowed)
@@ -171,7 +181,13 @@ export function problems(found, allowed) {
     )
   }
   for (const [entry, allowing] of allows) {
+    const count = entry.count ?? 1
     if (!allowing.size) result.push(`${allowlistFile}: ${entry.path} no longer reads ${JSON.stringify(entry.match)}; remove the entry`)
+    else if (allowing.size !== count) {
+      result.push(
+        `${allowlistFile}: ${entry.path} reads ${JSON.stringify(entry.match)} ${allowing.size} times, but its entry allows ${count}: a new read needs an entry of its own with why`,
+      )
+    }
   }
   return result
 }

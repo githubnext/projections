@@ -379,9 +379,9 @@ fn comparison_is_recomputed_and_rejects_supplied_claim_tampering() {
     refresh_digest(&mut reread);
     error_contains(
         compare_extractions(&before, &reread),
-        "different epochs of their extractor (1 and 2), which read code too differently to compare. Extract the before side again",
+        "epochs of the extractor read the sides (1 and 2), which read code too differently to compare: extract the before side again",
     );
-    error_contains(compare_extractions(&reread, &before), "Extract the after side again");
+    error_contains(compare_extractions(&reread, &before), "extract the after side again");
     let mut custom = after.clone();
     let mut custom_before = before.clone();
     for document in [&mut custom, &mut custom_before] {

@@ -40,7 +40,7 @@ const MAX_BASIS_PART_BYTES = 256
 /** What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write. */
 const DEFAULT_STDOUT = 67108864
 /** The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. */
-const MAX_STDOUT = 134217728
+const MAX_STDOUT = 0x8000000
 /** How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. */
 const MAX_STDERR = 65536
 /** The shared protocol messages, by name, each with `{placeholder}`s that `fill()` fills. */
@@ -971,9 +971,9 @@ function shown(thrown) {
   try {
     const text = inspect(thrown, {
       customInspect: false,
-      depth: Infinity,
-      maxArrayLength: Infinity,
-      maxStringLength: Infinity,
+      depth: 1e400,
+      maxArrayLength: 1e400,
+      maxStringLength: 1e400,
     })
     if (text) return messages(thrown).every(message => text.includes(message)) ? text : `${text}\n${said(thrown)}`
   } catch {}
@@ -4270,7 +4270,7 @@ function runTool(tool, args, run) {
       purpose,
       cause: ran.error,
     })
-  const overflowed = ran.error?.code === 'ENOBUFS' && ran.stdout.length > 134217728
+  const overflowed = ran.error?.code === 'ENOBUFS' && ran.stdout.length > 0x8000000
   if (overflowed || ran.stdout.length > limit)
     throw new ToolOutputTooLargeError(tool, limit, overflowed ? void 0 : ran.stdout.length, {
       purpose,

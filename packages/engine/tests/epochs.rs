@@ -1,7 +1,7 @@
 //! Epochs (decision 0237): what an extraction may state, and that two epochs of
 //! one extractor are never compared.
 
-use projections_engine::epochs::{MAX_EPOCH, check, reextract};
+use projections_engine::epochs::{MAX_EPOCH, check, explain, reextract};
 use projections_engine::{Extraction, Producer};
 use serde_json::{Value, json};
 
@@ -65,5 +65,6 @@ fn two_epochs_are_refused_naming_the_side_to_extract_again() {
         ("epoch-mismatch", "/after/epoch")
     );
     assert!(failure[0].message.contains("(1 and 2)") && failure[0].message.contains("extract the before side again"));
+    assert_eq!(explain(2, 2), None);
     assert!(check(&two, &one).unwrap_err()[0].message.contains("extract the after side again"));
 }

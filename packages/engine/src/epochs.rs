@@ -16,12 +16,8 @@ pub const MAX_EPOCH: u64 = (1 << 53) - 1;
 /// (`2`, `2.0` or `2e0`, as JSON Schema's `integer` allows).
 pub(crate) fn read(value: &Value, path: &str) -> Result<u64, Failure> {
     // Through its decimal form rather than `as u64`: wasm2js can't compile the JavaScript Engine's float-to-integer
-    // conversion. A whole number in range prints without a fraction or exponent.
-    let whole = |number: f64| {
-        (number.fract() == 0.0 && (1.0..=MAX_EPOCH as f64).contains(&number))
-            .then(|| number.to_string().parse().ok())
-            .flatten()
-    };
+    // conversion. Only a whole, nonnegative number's form (Rust never writes an exponent) parses as a `u64`.
+    let whole = |number: f64| number.to_string().parse().ok();
     value
         .as_u64()
         .or_else(|| value.as_f64().and_then(whole))
@@ -51,14 +47,18 @@ pub fn reextract(before: u64, after: u64) -> Option<&'static str> {
 /// extractor read them.
 pub fn check(before: &Extraction, after: &Extraction) -> Result<(), Failure> {
     let (old, new) = (before.epoch(), after.epoch());
-    let Some(side) = reextract(old, new) else {
-        return Ok(());
-    };
-    Err(fail(
-        "epoch-mismatch",
-        "/after/epoch",
-        &format!(
-            "Different epochs of the extractor read the sides ({old} and {new}), which can't be compared: extract the {side} side again with the other's extractor"
-        ),
-    ))
+    match explain(old, new) {
+        Some(explanation) => Err(fail("epoch-mismatch", "/after/epoch", &explanation)),
+        None => Ok(()),
+    }
+}
+
+/// Why extractions of epochs `before` and `after` can't be compared, and which
+/// side to extract again; `None` when the epochs agree.
+pub fn explain(before: u64, after: u64) -> Option<String> {
+    reextract(before, after).map(|side| {
+        format!(
+            "Different epochs of the extractor read the sides ({before} and {after}), which read code too differently to compare: extract the {side} side again with the other's extractor"
+        )
+    })
 }

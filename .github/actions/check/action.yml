@@ -178,9 +178,16 @@ runs:
       with:
         terraform_version: 1.14.7
         terraform_wrapper: false
-    # The release the upgrade test extracts with, downloaded once per pin and runner: release.json names its tag and checksums.
-    - if: contains(inputs.part, 'upgrade')
+    # The release the upgrade test extracts with, downloaded once per pin and runner: release.json names its tag and
+    # checksums. Saved by runs on main; a pull request restores main's and saves none, which would serve only its own runs
+    # and push main's caches out of the repository's cache limit.
+    - if: contains(inputs.part, 'upgrade') && github.event_name != 'pull_request'
       uses: actions/cache@v6.1.0
+      with:
+        path: ${{ runner.temp }}/projections-upgrade
+        key: projections-upgrade-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/scripts/upgrade/release.json', inputs.workspace)) }}
+    - if: contains(inputs.part, 'upgrade') && github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6.1.0
       with:
         path: ${{ runner.temp }}/projections-upgrade
         key: projections-upgrade-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/scripts/upgrade/release.json', inputs.workspace)) }}

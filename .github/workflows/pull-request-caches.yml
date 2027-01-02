@@ -5,7 +5,7 @@
 #   refs/pull/<number>/head, which serve only that pull request's runs.
 # - Pull requests' CodeQL dependency caches, open ones' too. CodeQL runs as the repository's default setup, which has no
 #   setting to restore main's dependency cache without saving one of its own, so each pull request's is deleted within
-#   the hour instead; its next CodeQL run downloads the dependencies again.
+#   a quarter of an hour instead; its next CodeQL run downloads the dependencies again.
 # - Main's superseded caches: every cache of a family (a key without its trailing hashes) but the newest and the one
 #   used last, which a new generation has replaced (tools/scripts/cache-families.mjs). A key of another shape is never
 #   deleted.
@@ -20,8 +20,10 @@
 # lists them itself.
 name: Pull request caches
 on:
+  # Every 15 minutes: each hour's pull request runs save close to 1 GB of CodeQL dependency caches, and a merge to main
+  # a new generation of its Rust caches, 2 GB and more.
   schedule:
-    - cron: '23 * * * *'
+    - cron: '8,23,38,53 * * * *'
   workflow_dispatch:
 permissions: {}
 concurrency:

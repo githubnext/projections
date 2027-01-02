@@ -34,6 +34,19 @@ test('each isolated extraction records only its own subject', () => {
   assert.equal(present.missingInputs, undefined)
 })
 
+test('an anchor only the declared scope holds counts only files within the scope', () => {
+  const root = mkdtempSync(join(tmpdir(), 'projections-fixture-'))
+  mkdirSync(join(root, 'notes'))
+  writeFileSync(join(root, 'notes', 'a.txt'), 'a')
+  const request = fixtureRequest(root)
+  const {repository} = request.toJSON()
+  Object.assign(repository, {scope: ['other'], declaredScope: ['notes/**']})
+  isolated(() => {
+    assert.equal(request.subjectExists('notes'), false)
+    return extraction()
+  })
+})
+
 test('a glob anchor is checked before its . and .. steps are dropped', () => {
   const root = mkdtempSync(join(tmpdir(), 'projections-fixture-'))
   writeFileSync(join(root, 'a.txt'), 'a')

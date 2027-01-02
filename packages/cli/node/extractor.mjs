@@ -2866,13 +2866,13 @@ var Revision = class {
     return this.#listedNames().has(path) || this.#listedDirectories().has(path)
   }
   /**
-   * Whether `path` (repository-relative) is one of the revision's own files or a folder holding some, among all of them
-   * whatever the scope: for an anchor only the declared scope's globs hold, which reading would refuse.
+   * Whether `path` (repository-relative) is one of the revision's own files within the scope, or a folder holding some:
+   * for an anchor only the declared scope's globs hold, which reading would refuse, as the Rust SDK checks it among the
+   * repository's files in the scope.
    */
   holds(path) {
     const inside = `${path}/`
-    const names = this.#listedNames()
-    return names.has(path) || [...names].some(name => name.startsWith(inside))
+    return [...this.#listedNames()].some(name => (name === path || name.startsWith(inside)) && this.#withinScope(name))
   }
   /** Whether `relative`, a path in the project `project`, is a folder of the revision: see `Request.isDir`. */
   isDir(project, relative) {

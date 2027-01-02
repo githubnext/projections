@@ -135,10 +135,11 @@ fn links_and_special_files_are_left_out_and_named() {
         copied.omitted,
         ["inner.txt", "linked/other.txt", "linked/secret.txt", "src/linked.txt", "src/pipe"]
     );
-    assert!(
-        copied.limitation().is_some_and(|limitation| limitation
-            .ends_with("left out these links or special files: inner.txt, linked/other.txt, linked/secret.txt, src/linked.txt, src/pipe."))
-    );
+    assert!(copied.limitation().is_some_and(|limitation| {
+        limitation
+            .english()
+            .ends_with("left out these links or special files: inner.txt, linked/other.txt, linked/secret.txt, src/linked.txt, src/pipe.")
+    }));
 }
 
 #[cfg(windows)]

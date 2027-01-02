@@ -115,7 +115,7 @@ func FailureReport(failed *Failed, request *Request) []byte {
 }
 
 // failureReport is [FailureReport], its failure's summary also said as words, the SDKs' messages
-// (.decisions/0119-producer-words-are-a-catalog-beside-it.md), when it has them.
+// (.decisions/0222-words-chosen-at-the-edge.md), when it has them.
 func failureReport(failed *Failed, words []message, request *Request) []byte {
 	type failure struct {
 		Summary string      `json:"summary"`

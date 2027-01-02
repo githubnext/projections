@@ -90,7 +90,7 @@ fn names<'a>(root: &Path, relative: &'a str) -> io::Result<(Vec<&'a str>, PathBu
             format!("Path must stay within the repository: {relative}"),
         )
     };
-    if relative.contains('\0') || relative.starts_with(SEPARATORS) || (cfg!(windows) && relative.as_bytes().get(1) == Some(&b':')) {
+    if relative.contains('\0') || crate::paths::rooted(relative) {
         return Err(invalid());
     }
     let names: Vec<&str> = relative.split(SEPARATORS).filter(|name| !name.is_empty() && *name != ".").collect();

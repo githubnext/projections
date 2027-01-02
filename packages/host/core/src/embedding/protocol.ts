@@ -6,9 +6,9 @@ import type {ThemeSeedMode} from '../theme-seed.js'
 import {embeddingProtocol, embeddingVersion} from './constants.js'
 
 /**
- * A `theme` message's `seed`: a theme seed (decision 0122), `light`, `dark` or both, each a seed mode's colors (any CSS
- * Color 4 color, which the artifact resolves) and font families, as written. Every field is optional here, as the
- * message is read; the artifact checks the whole seed (a `ThemeSeed` is one).
+ * A `theme` message's `seed`: a theme seed (docs/concepts/themes.md), `light`, `dark` or both, each a seed mode's
+ * colors (any CSS Color 4 color, which the artifact resolves) and font families, as written. Every field is optional
+ * here, as the message is read; the artifact checks the whole seed (a `ThemeSeed` is one).
  */
 export type EmbeddingSeed = Partial<Record<ColorMode, Readonly<Partial<ThemeSeedMode>>>>
 

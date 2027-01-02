@@ -10,11 +10,8 @@ export const NOT_RECORDS = ['README.md']
 /** Digits in a record's ID, which its file name starts with (`0027-no-merge-queue.md`). */
 export const ID_DIGITS = 4
 
-/** The kinds a record declares, each its entity's kind. */
-export const RECORD_KINDS = ['decision', 'invariant', 'principle']
-
-/** The entity kind of a record whose `kind` is missing or not one of `RECORD_KINDS`, so the rules can still see it. */
-export const UNKNOWN_RECORD_KIND = 'record'
+/** The entity kind of every record: each is a decision (.decisions/0200). */
+export const RECORD_KIND = 'decision'
 
 /** The prefix of the ID of a record that can have neither the ID it declares nor its file's name: then its path. */
 export const FILE_ID_PREFIX = 'file:'

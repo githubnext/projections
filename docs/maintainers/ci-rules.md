@@ -3,9 +3,13 @@
 The Projections workflow (`.github/workflows/ci.yml`) runs what
 [`.github/ci-rules.json`](../../.github/ci-rules.json) decides for a change.
 [What CI runs](../../CONTRIBUTING.md#what-ci-runs) says what runs for a draft, a
-pull request, a push to `main` and the nightly run, and
-[decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)
-why. Every rule carries a description, and the rules' schema is generated from
+pull request, a push to `main` and the nightly run. A pull request's CI runs
+only what its change reaches: on Linux, with the browser suites in Chromium, and
+on macOS, Windows and WebKit only for platform-dependent code, the
+`ci:platforms` label or a full run. A break only those platforms show is caught
+by the nightly run rather than before merging, which
+[0226](../../.decisions/0226-merge-on-own-checks.md) accepts. Every rule carries
+a description, and the rules' schema is generated from
 `tools/cli/src/lib/ci-rules.schema.ts` (`node tools/scripts/ci-schemas.mjs`).
 
 The planner (`tools/cli/src/lib/ci-plan.ts`, `ci-modes.ts`) evaluates in this

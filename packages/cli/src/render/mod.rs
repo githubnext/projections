@@ -80,10 +80,7 @@ pub fn extraction(document: &Value) -> String {
     let labels = Labels::new(extraction);
     let mut out = String::new();
     let _ = writeln!(out, "{}", heading(document));
-    match document["provenance"]["limitations"][0]
-        .as_str()
-        .filter(|limitation| limitation.starts_with("Supplied as extractor output"))
-    {
+    match crate::limitation::supplied_output_of(&document["provenance"]) {
         Some(limitation) => {
             let _ = writeln!(out, "{}", printable(limitation));
         }
@@ -196,8 +193,9 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
     // What produced the extractions, when it differs besides the code, qualifies every change: it leads, whether or not
     // the caller's notices hold it.
     let composed = Notices::of(document);
-    for notice in crate::artifact::ordered_notices(document, notices, usize::MAX) {
-        let _ = writeln!(out, "Note: {}", composed.printable(&notice));
+    let notices: Vec<crate::notice::Notice> = notices.iter().cloned().map(crate::notice::Notice::plain).collect();
+    for notice in crate::artifact::ordered_notices(document, &notices, usize::MAX) {
+        let _ = writeln!(out, "Note: {}", composed.printable(notice.english()));
     }
     // A change that adds or removes what the projection describes changes every item: said once, not counted.
     let presence = crate::artifact::presence_summary(document);
@@ -277,10 +275,7 @@ pub fn batch(document: &Value) -> String {
             out.push('\n');
         }
         let _ = writeln!(out, "== {} ==", printable(text(&result["id"])));
-        let notices: Vec<String> = result["notices"]
-            .as_array()
-            .map(|values| values.iter().map(|value| text(value).to_owned()).collect())
-            .unwrap_or_default();
+        let notices = crate::notice::english_of(result);
         if result["status"] == "error" {
             for diagnostic in result["diagnostics"].as_array().into_iter().flatten() {
                 let _ = writeln!(out, "Error: {}", printable_lines(text(&diagnostic["message"])));

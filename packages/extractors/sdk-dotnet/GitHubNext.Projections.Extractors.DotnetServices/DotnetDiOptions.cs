@@ -3,7 +3,7 @@ using GitHubNext.Projections.Extractor;
 namespace GitHubNext.Projections.Extractors.DotnetServices;
 
 /// <summary>
-/// What <c>dotnet-di</c> reads of the definition's inputs, read here alone (decision 0019): the helper reads the rest of
+/// What <c>dotnet-di</c> reads of the definition's inputs, read here alone (decision 0209): the helper reads the rest of
 /// them from the request it is given.
 /// </summary>
 public static class DotnetDiOptions

@@ -28,8 +28,8 @@ It needs Python 3.9 or newer, and uses the
 [Python extractor SDK](../../../cli/python/README.md), `projections`, at exactly
 its own version. Neither is on PyPI yet: until they are, the CLI bundles both to
 run the built-in
-([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
-and an extension installs both from the release of the Projections that runs it.
+([interim bundling](../../../../docs/builtins/README.md#interim-bundling)), and
+an extension installs both from the release of the Projections that runs it.
 Each release attaches their wheels, each with its `.sha256` and the release
 approval's attestation: download and verify them as
 [the SDK's guide](../../../cli/python/README.md#install-it-from-a-release) does,

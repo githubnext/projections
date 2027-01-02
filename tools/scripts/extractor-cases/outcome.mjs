@@ -5,13 +5,16 @@ import {existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import {tmpdir} from 'node:os'
 import {join, parse, relative} from 'node:path'
 
-/** How the CLI records a warning an extractor reported, among the saved extraction's limitations. */
+/** The CLI's message for a warning an extractor reported, among the saved extraction's limitation entries. */
+const WARNED_ID = 'cli.extractor-warned'
+
+/** How the CLI's English says such a warning, which an extraction saved before limitation entries is read by. */
 const WARNED = 'The extractor warned: '
 
 /** How the CLI starts the message of an extractor that exited with a failure, before what the extractor reported. */
 const EXITED = /^Extractor \S+ exited with [^:]+: -?\d+: /u
 
-/** What follows an extractor's summary in the CLI's message: its first error (`.decisions/0034`). */
+/** What follows an extractor's summary in the CLI's message: its first error (`.decisions/0216`). */
 const FIRST = ' First: '
 
 /** What ends the CLI's message of a failure: where the whole error is, a file under the user's cache outside CI. */
@@ -51,8 +54,18 @@ export function portable(value, places) {
   return rewrite(value)
 }
 
-/** The warnings an extraction document's limitations record, as the extractor reported them. */
+/** The warnings an extraction document's limitations record, as the extractor reported them: its entries' words, else its English. */
 export function warningsOf(document) {
+  const entries = document?.provenance?.limitationEntries
+  if (Array.isArray(entries)) {
+    return (
+      entries
+        // Any of an entry's messages may say it.
+        .flatMap(entry => (Array.isArray(entry?.words) ? entry.words : []))
+        .filter(word => word?.id === WARNED_ID && typeof word.args?.warning === 'string')
+        .map(word => word.args.warning)
+    )
+  }
   return (document?.provenance?.limitations ?? [])
     .filter(limitation => typeof limitation === 'string' && limitation.startsWith(WARNED))
     .map(limitation => limitation.slice(WARNED.length))

@@ -16,10 +16,19 @@ pub(crate) const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { 
 /// Windows and read anywhere.
 const EXPORTED_SEPARATORS: &[char] = &['/', '\\'];
 
-/// Whether `path` starts at a root or (on Windows) a drive, so it can't be
-/// relative to the repository.
-fn rooted(path: &str) -> bool {
-    path.starts_with(SEPARATORS) || (cfg!(windows) && path.as_bytes().get(1) == Some(&b':'))
+/// Whether `path` starts at a root, or on Windows holds a `:` in any segment (a
+/// drive, or an alternate data stream), so it can't be relative to the
+/// repository, as every SDK reads it. Windows reads a segment with a drive
+/// (`D:cache`) on that drive, whatever segments come before it, so joining one
+/// onto a directory replaces the directory.
+pub(crate) fn rooted(path: &str) -> bool {
+    leaves_at_once(path, cfg!(windows))
+}
+
+/// [`rooted`], as Windows reads `path` when `windows` is set and as other
+/// systems do when it isn't, so both are tested on every system.
+fn leaves_at_once(path: &str, windows: bool) -> bool {
+    path.starts_with('/') || (windows && (path.starts_with('\\') || path.contains(':')))
 }
 
 pub fn relative_path(relative: &str) -> Result<PathBuf> {
@@ -61,6 +70,52 @@ pub fn slashed(path: &Path) -> String {
 /// the repository ([`project_path`] or [`repository_path`]).
 pub fn exported_path(recorded: &str) -> String {
     recorded.replace(EXPORTED_SEPARATORS, "/")
+}
+
+/// Fails, with the shared words saying to use `/`, when `declared`, a path as a definition declares it (an input, a
+/// subject anchor or a scope), holds a `\`. A declared path has `/` as its only separator on every system, so a `\`
+/// is refused rather than read as a separator on Windows and a file-name character elsewhere. Only declared paths are
+/// held to it: a file the revision lists may hold a `\` in its name where the system allows one, and a path a tool
+/// recorded in a file it exported keeps either separator ([`exported_path`]).
+pub fn declared(declared: &str) -> Result<()> {
+    ensure!(
+        !declared.contains('\\'),
+        crate::say::say(crate::contract::messages::PATH_BACKSLASH, &[("path", declared)])
+    );
+    Ok(())
+}
+
+/// `pattern`, a glob, as [`glob`] matches it and a glob anchor names it: without a trailing `/`, and with its `.` and
+/// `..` steps resolved by their text ([`lexical`]), as a declared path's are, so it matches what it names. A rooted
+/// one stays as it is, matching nothing of the revision.
+pub(crate) fn glob_pattern(pattern: &str) -> String {
+    let trimmed = pattern.trim_end_matches('/');
+    if has_dot_steps(trimmed) && !rooted(trimmed) {
+        lexical(trimmed)
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+/// Whether `pattern` has a `.` or `..` step, which [`glob`] and a glob anchor resolve by its text ([`lexical`]).
+pub(crate) fn has_dot_steps(pattern: &str) -> bool {
+    pattern.split('/').any(|step| step == "." || step == "..")
+}
+
+/// `pattern`, a path or glob in the project, with its `.` steps dropped and each `..` resolved against the step before
+/// it, by their text alone; the `..` steps that climb out of the project stay at its start.
+pub(crate) fn lexical(pattern: &str) -> String {
+    let mut steps: Vec<&str> = Vec::new();
+    for step in pattern.split('/') {
+        match step {
+            "" | "." => {}
+            ".." if steps.last().is_some_and(|last| *last != "..") => {
+                steps.pop();
+            }
+            step => steps.push(step),
+        }
+    }
+    steps.join("/")
 }
 
 /// `relative`, a path in the project `project` (repository-relative, empty for
@@ -125,6 +180,8 @@ pub fn path(root: &Path, relative: &str, allow_final_symlink: bool, allow_missin
     let mut cursor = root.to_path_buf();
     for (i, segment) in components.iter().enumerate() {
         cursor.push(segment.as_os_str());
+        // A segment that replaced the root (a drive on Windows) is refused before anything outside it is looked at.
+        ensure!(cursor.starts_with(root), "Path must stay within the repository: {relative}");
         match fs::symlink_metadata(&cursor) {
             Ok(stat) => {
                 ensure!(
@@ -241,8 +298,9 @@ pub fn without_bom(text: &str) -> &str {
 
 // These globs intentionally match the original extractor grammar, not shell braces/classes.
 pub fn glob(pattern: &str) -> Result<Regex> {
+    let resolved = glob_pattern(pattern);
     let mut source = String::from("^");
-    let mut chars = pattern.chars().peekable();
+    let mut chars = resolved.chars().peekable();
     while let Some(c) = chars.next() {
         match c {
             '*' if chars.peek() == Some(&'*') => {
@@ -263,10 +321,25 @@ pub fn glob(pattern: &str) -> Result<Regex> {
     Ok(Regex::new(&source)?)
 }
 
+/// The globs `value`, a list of strings the definition declares as its input `label` (paths to read or leave out),
+/// each compiled by [`glob`]; none when it is absent. One that holds a `\` is an error saying to use `/`, as it is
+/// for every declared path ([`declared`]).
 pub fn globs(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
     match value {
         None => Ok(vec![]),
-        Some(v) => strings(v, label)?.iter().map(|s| glob(s)).collect(),
+        Some(v) => strings(v, label)?
+            .iter()
+            .map(|s| {
+                declared(s).map_err(|error| anyhow::anyhow!("{label}: {error}"))?;
+                // Rooted as a path the project holds is: at `/`, or on Windows at a drive (`C:/`, `C:`).
+                ensure!(
+                    !rooted(s),
+                    "{label}: {}",
+                    crate::say::say(crate::contract::messages::PATH_OUTSIDE_REPOSITORY, &[("path", s)])
+                );
+                glob(s)
+            })
+            .collect(),
     }
 }
 
@@ -378,6 +451,39 @@ mod separator_tests {
     use super::*;
 
     #[test]
+    fn declared_globs_refuse_a_backslash() {
+        let error = globs(
+            Some(&serde_json::json!(["schema/*.graphql", "schema\\*.graphql"])),
+            "inputs.exclude",
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "inputs.exclude: Use / to separate the folders of a declared path, not \\: schema\\*.graphql"
+        );
+        // An absolute one is refused before its steps are resolved, which would make it relative.
+        let error = globs(Some(&serde_json::json!(["/./schema/*.graphql"])), "inputs.paths").unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "inputs.paths: Path must stay within the repository: /./schema/*.graphql"
+        );
+        assert!(!glob("/./schema/*.graphql").unwrap().is_match("schema/a.graphql"));
+        // On Windows a drive roots it too, as it does a declared path ([`project_path`]).
+        assert_eq!(
+            globs(Some(&serde_json::json!(["C:/schema/*.graphql"])), "inputs.paths").is_err(),
+            cfg!(windows)
+        );
+    }
+
+    #[test]
+    fn a_glob_matches_what_its_dot_steps_name() {
+        // As a subject anchor resolves them, so a built-in selects the files its subject was found by.
+        assert!(glob("src/../*.graphql").unwrap().is_match("schema.graphql"));
+        assert!(glob("./api/./*.yaml").unwrap().is_match("api/a.yaml"));
+        assert!(!glob("../*.yaml").unwrap().is_match("a.yaml"));
+    }
+
+    #[test]
     fn backslashes_and_colons_separate_only_on_windows() {
         let scope = crate::source::scope_path("back\\slash/inner").unwrap();
         if cfg!(windows) {
@@ -399,5 +505,40 @@ mod separator_tests {
         assert!(relative_path("/absolute").is_err());
         assert!(repository_path("../outside").is_err());
         assert_eq!(repository_path(".").unwrap(), "");
+    }
+
+    #[test]
+    fn on_windows_a_colon_in_any_segment_leaves_the_repository() {
+        for path in [
+            "D:cache",
+            "a/D:cache",
+            "a/b/D:cache/x",
+            "a\\D:cache",
+            "a/file.txt:stream",
+            "\\\\server\\share",
+        ] {
+            assert!(leaves_at_once(path, true), "{path}");
+        }
+        for path in ["a/D:cache", "a\\D:cache", "c:inside"] {
+            assert!(!leaves_at_once(path, false), "{path}");
+        }
+        assert!(leaves_at_once("/a", false));
+        assert!(!leaves_at_once("a/b", true));
+        // Every check a join relies on refuses one on Windows, where the segment could replace the root.
+        for path in ["a/D:cache/x", "a\\D:cache", "a/../D:cache"] {
+            assert_eq!(project_path("src", path).is_err(), cfg!(windows), "{path}");
+            assert_eq!(repository_path(path.trim_start_matches("a/../")).is_err(), cfg!(windows), "{path}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_drive_segment_never_replaces_the_root() {
+        let root = tempfile::tempdir().unwrap();
+        for relative in ["a/D:cache", "a\\D:cache\\x", "a/C:"] {
+            assert!(path(root.path(), relative, false, true).is_err(), "{relative}");
+            assert!(relative_path(relative).is_err(), "{relative}");
+            assert!(crate::open_beneath(root.path(), relative).is_err(), "{relative}");
+        }
     }
 }

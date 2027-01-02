@@ -45,7 +45,8 @@ export function artifactChoices(document: InspectorDocument): {
 
 /**
  * A saved comparison's notices without its attribution notices, which were worded for the pair as it was saved: the view
- * words them for whichever pair it shows (`viewNotices`), and none for one extraction.
+ * words them for whichever pair it shows (`viewNotices`), and none for one extraction. Its entries' English, else, in a
+ * comparison saved before it had entries, its `notices`.
  */
 function savedNotices(document: Extract<InspectorDocument, {format: 'projections.comparison'}>): {notices?: string[]} {
   const saved = {
@@ -55,7 +56,8 @@ function savedNotices(document: Extract<InspectorDocument, {format: 'projections
     comparison: document.comparison,
     ...(document.attribution ? {attribution: document.attribution} : {}),
   }
-  const notices = (document.notices ?? []).filter(notice => !isAttributionNotice(saved, notice))
+  const said = document.noticeEntries?.map(entry => entry.message) ?? document.notices ?? []
+  const notices = said.filter(notice => !isAttributionNotice(saved, notice))
   return notices.length > 0 ? {notices} : {}
 }
 

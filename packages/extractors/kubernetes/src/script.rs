@@ -1,4 +1,4 @@
-//! The `kubernetes-resources` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `kubernetes-resources` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/kubernetes`, and the context its stages get over the [`Cluster`]. With the `scripts` feature.
 //!
 //! The module exports `kubernetes`: the stage names (`kubernetes.WORKLOADS` is [`STAGE_WORKLOADS`], and so on), a

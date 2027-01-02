@@ -245,6 +245,8 @@ export const secondsPerHour = 60 * secondsPerMinute
 export const secondsPerDay = 24 * secondsPerHour
 export const secondsPerMonth = 30 * secondsPerDay
 export const secondsPerYear = 365 * secondsPerDay
+/** How many hex digits of a commit a revision label shows beside a named ref (`main · 57b6e797`). */
+export const shortCommitLength = 8
 
 // running.ts
 

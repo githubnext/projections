@@ -13,6 +13,7 @@ defmodule Projections.Conformance.Driver do
   @families %{
     "protocol" => :protocol,
     "scope-globs" => :protocol,
+    "declared-paths" => :protocol,
     "round-trip" => :round_trip,
     "contract" => :contract,
     "failures" => :failures,
@@ -80,6 +81,7 @@ defmodule Projections.Conformance.Driver do
             case name do
               "subjectExists" -> Request.subject_exists?(request, argument)
               "subjectMatches" -> Request.subject_matches?(request, argument)
+              "readText" -> Request.read_text!(request, argument)
             end
           end
 

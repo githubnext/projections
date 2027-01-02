@@ -21,7 +21,7 @@ const VARIABLES: [&str; 3] = ["TMPDIR", "TMP", "TEMP"];
 /// extractor's temporary directory unless the definition grants the real one:
 /// an empty stand-in, so tools that require them (NuGet fails a restore without
 /// `APPDATA`) work without reading the user's configuration or credentials
-/// (decision 0032, `.decisions/0032-extractors-get-the-machine.md`).
+/// (decision 0215, `.decisions/0215-extractors-get-the-machine-not-the-user.md`).
 pub const WINDOWS_USER_FOLDERS: [(&str, &str); 2] = [("APPDATA", "appdata"), ("LOCALAPPDATA", "localappdata")];
 
 pub(super) struct Temporary(PathBuf);

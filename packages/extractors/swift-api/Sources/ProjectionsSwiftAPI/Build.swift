@@ -3,7 +3,7 @@ import ProjectionsExtractor
 
 /// A failed build, reported as the extractor protocol's failure report: how many errors the compiler reported and where
 /// the first is, at its file, line and column relative to the project, rather than the end of what SwiftPM said. What
-/// reaches the report is in the extractor's own words (.decisions/0034-failure-summaries-are-the-sdks-words.md): the
+/// reaches the report is in the extractor's own words (.decisions/0216-shared-summaries-hold-authored-words.md): the
 /// compiler's text stays in the run's log. SwiftPM prints each failed compiler command line, which can be longer than
 /// the end of the output a failure keeps, after the compiler's errors, so that end is only `error: Build failed`.
 enum Build {

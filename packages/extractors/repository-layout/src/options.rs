@@ -89,3 +89,12 @@ fn patterns(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
         )
     })
 }
+
+/// The definition's inputs, as a script's `pipeline(options, inputs)` receives them: `{}` when it has none.
+#[cfg(feature = "scripts")]
+pub(crate) fn script_inputs(definition: &Value) -> Value {
+    match &definition["inputs"] {
+        Value::Null => serde_json::json!({}),
+        inputs => inputs.clone(),
+    }
+}

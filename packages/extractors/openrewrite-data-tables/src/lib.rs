@@ -91,3 +91,11 @@ fn glob_literal(literal: &str) -> String {
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
 }
+
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_openrewrite::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `openrewrite` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_openrewrite::script::Script) -> Result<Value> {
+    projections_extractor_openrewrite::script::collect_script(cx, script)
+}

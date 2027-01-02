@@ -4,7 +4,7 @@
 // request. No dependencies; Node 20 or later.
 import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
-import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText, noticeTexts, snapshotNotes} from '../lib.mjs'
 import {compareTags} from '../release.mjs'
 import {shortened} from '../shortened.mjs'
 
@@ -254,12 +254,12 @@ export const maxNoticeText = 4096
 /**
  * A saved comparison's notices, in the CLI's words and order: what qualifies its changes, such as a changed extractor
  * configuration, which the CLI's attribution leads with (docs/contracts/comparisons.md), and anything else the
- * comparison says besides its changes, with an unrecorded side's note last. Within the CLI's limits (`maxNotices`,
- * `maxNoticeText`), so each is whole. Undefined when it has none, so the index leaves them out. The CLI that wrote the
+ * comparison says besides its changes, with an unrecorded side's note last: its entries' English (`noticeEntries`), else
+ * an older CLI's `notices`. Within the CLI's limits (`maxNotices`, `maxNoticeText`), so each is whole. Undefined when it has none, so the index leaves them out. The CLI that wrote the
  * comparison holds each to a nonempty string; the comment escapes them.
  */
 export function comparisonNotices(comparison) {
-  const notices = Array.isArray(comparison?.notices) ? comparison.notices.slice(0, maxNotices) : []
+  const notices = noticeTexts(comparison).slice(0, maxNotices)
   return notices.length ? notices.map(notice => String(notice).slice(0, maxNoticeText)) : undefined
 }
 
@@ -285,9 +285,9 @@ export const prArtifactDirectory = 'pr-artifacts'
 export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
 /**
  * The largest `embedded_html` artifact body GitHub accepts: 1 MiB, measured on 2026-12-31 (1,048,576 bytes are taken,
- * one more gets a 422). GitHub lowered it from at least 16 MiB on 2026-12-30, between 18:54 and 21:57 UTC.
+ * one more gets a 422). The CLI's `--pr-artifact` fallback measures pages against the same contract value.
  */
-export const maxPrArtifactBytes = 1024 * 1024
+export const maxPrArtifactBytes = artifactContract.pullRequestArtifact.maxBytes
 /** The most characters of why a projection's pull request artifact wasn't published the comment shows. */
 export const maxUnpublishedText = 300
 

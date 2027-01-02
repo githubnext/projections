@@ -147,7 +147,8 @@ pub fn triggers(on: Option<&Value>) -> Vec<Trigger> {
         Some(Value::Object(events)) => events
             .iter()
             .filter(|(key, _)| !ACTIVATION.contains(&key.as_str()))
-            .map(|(event, value)| trigger(event, Some(value)))
+            // An event is a YAML key, which is literal; the string form is a parsed value, already marked.
+            .map(|(event, value)| trigger(&crate::lock::literal_text(event), Some(value)))
             .collect(),
         _ => vec![],
     }

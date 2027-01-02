@@ -17,12 +17,16 @@ use starlark::eval::Evaluator;
 use starlark::values::dict::DictRef;
 use starlark::values::list::{AllocList, UnpackList};
 use starlark::values::none::{NoneOr, NoneType};
-use starlark::values::{NoSerialize, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
+use starlark::values::{NoSerialize, OwnedFrozenValue, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
 use starlark::{starlark_module, starlark_simple_value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Display};
 use std::rc::Rc;
+
+mod lookup;
+
+pub use lookup::Lookup;
 
 /// What a binding's graph context says and keeps: the words its failures use, and the values its drawing stage owns.
 pub struct GraphRules {
@@ -39,67 +43,100 @@ pub struct GraphRules {
     /// What a script adds takes none of them as its ID or a previous ID, so a comparison never matches it to an entity
     /// the built-in drew in another revision.
     pub drawn_ids: &'static [&'static str],
+    /// The kinds of relationship only that stage draws, whose IDs don't name their entities by their IDs: a script
+    /// relates nothing by them.
+    pub drawn_kinds: &'static [&'static str],
     /// The kinds of relationship besides `contains` whose target is its source's own, and so goes with it when a script
     /// removes it, at once (a policy's `declares` its probes).
     pub owns: &'static [&'static str],
 }
 
-/// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
-/// after it runs, so no script stage changes them: they're what the built-in read. A name it wrote on any entity of a
-/// kind is the built-in's on every entity of that kind it drew, so a script can't supply a fact the source left out
-/// (a pin a dependency doesn't have). A binding shares one across its run's stages, and gives each stage's
-/// [`GraphHost`] a reference to it.
+/// The values the built-in's stages wrote on each entity (the names in its `data`), recorded as each script stage
+/// after the drawing stage starts, so no script stage changes them: they're what the built-in read. What a stage of
+/// the built-in's own writes later (a finding, say) is recorded by the next script stage; what a script sets, and the
+/// entities it adds, stay its own. A binding shares one across its run's stages, and gives each stage's [`GraphHost`]
+/// a reference to it.
 #[derive(Clone, Default)]
-pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
+pub struct DrawnValues(Rc<RefCell<Recorded>>);
 
 /// What [`DrawnValues`] keeps.
 #[derive(Default)]
 struct Recorded {
-    /// Each entity's kind, by its ID.
+    /// The kind of each entity the built-in drew, by its ID.
     kinds: BTreeMap<String, String>,
-    /// The names in the `data` of any entity of a kind, by the kind.
+    /// The names the built-in wrote on any entity of a kind, by the kind.
     by_kind: BTreeMap<String, BTreeSet<String>>,
+    /// The values scripts set, as (entity ID, name).
+    set: BTreeSet<(String, String)>,
+    /// The entities scripts added, by ID.
+    added: BTreeSet<String>,
 }
 
 impl DrawnValues {
-    /// Records the names in each of `entities`' `data`, unless an earlier stage recorded them.
+    /// Records the names in each of `entities`' `data` that the built-in wrote: every name, besides those scripts set
+    /// and on the entities they added.
     pub fn record(&self, entities: &[Json]) {
         let mut recorded = self.0.borrow_mut();
-        if recorded.is_some() {
-            return;
-        }
-        let mut drawn = Recorded::default();
+        let Recorded {
+            kinds,
+            by_kind,
+            set,
+            added,
+        } = &mut *recorded;
         for entity in entities {
-            let Some(id) = entity["id"].as_str() else { continue };
+            let Some(id) = entity["id"].as_str().filter(|id| !added.contains(*id)) else {
+                continue;
+            };
+            let names = entity["data"].as_object().into_iter().flat_map(|data| data.keys());
+            let own = |name: &&String| !set.contains(&(id.to_owned(), (*name).clone()));
+            let names: Vec<String> = names.filter(own).cloned().collect();
             let kind = entity["kind"].as_str().unwrap_or_default().to_owned();
-            let names = entity["data"].as_object().into_iter().flat_map(|data| data.keys().cloned());
-            drawn.by_kind.entry(kind.clone()).or_default().extend(names);
-            drawn.kinds.insert(id.to_owned(), kind);
+            by_kind.entry(kind.clone()).or_default().extend(names);
+            kinds.insert(id.to_owned(), kind);
         }
-        *recorded = Some(drawn);
     }
 
-    /// Whether the drawing stage drew the entity `id`, even if a script has since removed it.
+    /// Whether the built-in drew the entity `id`, even if a script has since removed it.
     fn drew(&self, id: &str) -> bool {
-        self.0.borrow().as_ref().is_some_and(|recorded| recorded.kinds.contains_key(id))
+        self.0.borrow().kinds.contains_key(id)
     }
 
-    /// Whether the value `name` of the entity `id` is the drawing stage's: it wrote it on an entity of that kind it drew,
-    /// this one or another.
+    /// Whether the value `name` of the entity `id` is the built-in's: it wrote it on an entity of that kind it drew, this
+    /// one or another. A name a script set there stays the script's.
     fn holds(&self, id: &str, name: &str) -> bool {
         let recorded = self.0.borrow();
-        let Some(recorded) = recorded.as_ref() else { return false };
+        if recorded.set.contains(&(id.to_owned(), name.to_owned())) || recorded.added.contains(id) {
+            return false;
+        }
         recorded
             .kinds
             .get(id)
             .and_then(|kind| recorded.by_kind.get(kind))
             .is_some_and(|names| names.contains(name))
     }
+
+    /// That a script set the value `name` on the entity `id`.
+    fn set_by_script(&self, id: &str, name: &str) {
+        self.0.borrow_mut().set.insert((id.to_owned(), name.to_owned()));
+    }
+
+    /// That a script added the entity `id`.
+    fn added_by_script(&self, id: &str) {
+        self.0.borrow_mut().added.insert(id.to_owned());
+    }
+
+    /// That a script removed the entities `ids`: what it set and added on them is forgotten, so an entity a later stage
+    /// of the built-in draws under one of those IDs is the built-in's.
+    fn removed_by_script(&self, ids: &BTreeSet<String>) {
+        let mut recorded = self.0.borrow_mut();
+        recorded.added.retain(|id| !ids.contains(id));
+        recorded.set.retain(|(id, _)| !ids.contains(id));
+    }
 }
 
 /// What a script's stage reads and changes through a graph context: the entities and relationships drawn, whether
 /// they're drawn yet, the binding's rules, and the run it's part of. The evaluator holds it while the stage runs; run
-/// a stage with it as `runtime.run_stage(stage, run, GraphContext, &mut host)`.
+/// a stage with it as `host.run(run)`.
 #[derive(ProvidesStaticType)]
 pub struct GraphHost<'a> {
     pub entities: &'a mut Vec<Json>,
@@ -113,6 +150,64 @@ pub struct GraphHost<'a> {
     /// The values the drawing stage wrote, which `value` doesn't change besides [`GraphRules::drawn_values`]; `None`
     /// to keep only those.
     pub recorded: Option<&'a DrawnValues>,
+    /// How the methods find what they name: `&Lookup::default()`.
+    pub lookup: &'a Lookup,
+}
+
+impl GraphHost<'_> {
+    /// Runs the script's stage, its function `run`, over this graph, which is without what it removed once it ends.
+    pub fn run(self, run: &OwnedFrozenValue) -> anyhow::Result<()> {
+        let GraphHost {
+            entities,
+            relationships,
+            runtime,
+            stage,
+            drawn,
+            rules,
+            recorded,
+            lookup,
+        } = self;
+        // The stage borrows a host of its own for as long as it lives, so the graph is compacted after it.
+        let ran = {
+            let mut host = GraphHost {
+                entities: &mut *entities,
+                relationships: &mut *relationships,
+                runtime,
+                stage,
+                drawn,
+                rules,
+                recorded,
+                lookup,
+            };
+            runtime.run_stage(stage, run, GraphContext, &mut host)
+        };
+        compact(&mut GraphHost {
+            entities,
+            relationships,
+            runtime,
+            stage,
+            drawn,
+            rules,
+            recorded,
+            lookup,
+        });
+        ran
+    }
+}
+
+/// `host`'s graph without what its stage has removed so far.
+fn compact(host: &mut GraphHost) {
+    if let Some(removed) = host.lookup.compact(host.entities, host.relationships)
+        && let Some(recorded) = host.recorded
+    {
+        recorded.removed_by_script(&removed);
+    }
+}
+
+/// Whether a relationship of `kind` makes its target go with its source: `contains`, or one of
+/// [`GraphRules::owns`].
+fn owning(rules: &GraphRules) -> impl Fn(&str) -> bool + '_ {
+    |kind| kind == "contains" || rules.owns.contains(&kind)
 }
 
 /// The context a script's stage function receives over a [`GraphHost`].
@@ -148,11 +243,11 @@ fn host<'a, 'e>(eval: &'a mut Evaluator<'_, '_, 'e>) -> anyhow::Result<&'a mut G
     Ok(host)
 }
 
-/// The entity `id`, or a failure saying no `noun` is named so.
-fn known<'e>(entities: &'e [Json], id: &str, noun: &str) -> anyhow::Result<&'e Json> {
-    entities
-        .iter()
-        .find(|entity| entity["id"] == id)
+/// Where the entity `id` is, or a failure saying no entity is named so.
+fn known(host: &mut GraphHost, id: &str) -> anyhow::Result<usize> {
+    let noun = host.rules.noun;
+    host.lookup
+        .entity(host.entities, id)
         .ok_or_else(|| anyhow!("No {noun} is named {id:?}"))
 }
 
@@ -163,8 +258,8 @@ fn claimed(host: &GraphHost, id: &str) -> bool {
 }
 
 /// Whether an item, an entity or a relationship, already has the ID `id`: they share one namespace.
-fn taken(host: &GraphHost, id: &str) -> bool {
-    host.entities.iter().any(|entity| entity["id"] == id) || host.relationships.iter().any(|r| r["id"] == id)
+fn taken(host: &mut GraphHost, id: &str) -> bool {
+    host.lookup.entity(host.entities, id).is_some() || host.lookup.relationship(host.relationships, id)
 }
 
 #[starlark_module]
@@ -179,6 +274,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
     ) -> anyhow::Result<Value<'v>> {
         let heap = eval.heap();
         let host = host(eval)?;
+        compact(host);
         let (kind, wanted) = (kind.into_option(), r#type.into_option());
         let entities: Vec<Value<'v>> = host
             .entities
@@ -198,7 +294,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
     ) -> anyhow::Result<Value<'v>> {
         let heap = eval.heap();
         let host = host(eval)?;
-        let found = host.entities.iter().find(|entity| entity["id"] == id);
+        let found = host.lookup.entity(host.entities, id).map(|at| &host.entities[at]);
         Ok(item_to_starlark(heap, found.unwrap_or(&Json::Null)))
     }
 
@@ -210,6 +306,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
     ) -> anyhow::Result<Value<'v>> {
         let heap = eval.heap();
         let host = host(eval)?;
+        compact(host);
         let kind = kind.into_option();
         let relationships: Vec<Value<'v>> = host
             .relationships
@@ -229,32 +326,8 @@ fn context_methods(builder: &mut MethodsBuilder) {
         eval: &mut Evaluator<'v, '_, '_>,
     ) -> anyhow::Result<NoneType> {
         let host = host(eval)?;
-        known(host.entities, id, host.rules.noun)?;
-        let mut removed = BTreeSet::from([id.to_owned()]);
-        loop {
-            let contained: Vec<String> = host
-                .relationships
-                .iter()
-                .filter(|r| {
-                    r["kind"]
-                        .as_str()
-                        .is_some_and(|kind| kind == "contains" || host.rules.owns.contains(&kind))
-                })
-                .filter(|r| r["from"].as_str().is_some_and(|from| removed.contains(from)))
-                .filter_map(|r| r["to"].as_str().map(str::to_owned))
-                .filter(|to| !removed.contains(to))
-                .collect();
-            if contained.is_empty() {
-                break;
-            }
-            removed.extend(contained);
-        }
-        host.entities
-            .retain(|entity| !entity["id"].as_str().is_some_and(|id| removed.contains(id)));
-        host.relationships.retain(|r| {
-            let touches = |end: &str| r[end].as_str().is_some_and(|id| removed.contains(id));
-            !touches("from") && !touches("to")
-        });
+        known(host, id)?;
+        host.lookup.remove(host.relationships, id, owning(host.rules));
         Ok(NoneType)
     }
 
@@ -275,7 +348,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         } else if name.is_empty() {
             bail!("A value's name is a nonempty string, such as \"owner\"");
         }
-        known(host.entities, id, rules.noun)?;
+        let at = known(host, id)?;
         // A name the drawing stage draws is reserved on what it drew, even where it drew none; a script's own entity is
         // the script's to describe.
         let drawn = host.recorded.is_none_or(|recorded| recorded.drew(id));
@@ -287,21 +360,16 @@ fn context_methods(builder: &mut MethodsBuilder) {
             );
         }
         if host.recorded.is_some_and(|recorded| recorded.holds(id, name)) {
-            bail!(
-                "{id}'s {name:?} is a value {} drew from {}: name the script's own, such as \"owner\"",
-                rules.drawn_by,
-                rules.drawn_from
-            );
+            bail!("{id}'s {name:?} is a value the built-in drew from what it read: name the script's own, such as \"owner\"");
         }
-        let entity = host
-            .entities
-            .iter_mut()
-            .find(|entity| entity["id"] == id)
-            .ok_or_else(|| anyhow!("No {} is named {id:?}", rules.noun))?;
+        let entity = &mut host.entities[at];
         if !entity["data"].is_object() {
             entity["data"] = json!({});
         }
         entity["data"][name] = value;
+        if let Some(recorded) = host.recorded {
+            recorded.set_by_script(id, name);
+        }
         Ok(NoneType)
     }
 
@@ -335,6 +403,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         drop(dict);
         let evidence = script_evidence(eval)?;
         let host = host(eval)?;
+        compact(host);
         for field in ["id", "kind", "label"] {
             if !fields
                 .get(field)
@@ -354,6 +423,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
             .filter_map(Json::as_str)
             // An item the extraction has now, a relationship say, is no previous ID either: the Engine rejects one.
             .find(|previous| claimed(host, previous) || taken(host, previous))
+            .map(str::to_owned)
         {
             bail!(
                 "{previous:?} is an ID {} gives what it draws, or an item's now, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
@@ -371,14 +441,18 @@ fn context_methods(builder: &mut MethodsBuilder) {
             Some(_) => bail!("add's entity's evidence is a list"),
         };
         for from in &evidence_from.items {
-            let source = known(host.entities, from, host.rules.noun)
-                .map_err(|_| anyhow!("evidence_from names {from:?}, which no {} is", host.rules.noun))?;
-            all.extend(source["evidence"].as_array().cloned().unwrap_or_default());
+            let noun = host.rules.noun;
+            let source = known(host, from).map_err(|_| anyhow!("evidence_from names {from:?}, which no {noun} is"))?;
+            all.extend(host.entities[source]["evidence"].as_array().cloned().unwrap_or_default());
         }
         all.push(evidence);
         fields.insert("evidence".into(), Json::Array(all));
         fields.entry("confidence").or_insert_with(|| json!(DERIVED));
+        if let Some(recorded) = host.recorded {
+            recorded.added_by_script(&id);
+        }
         host.entities.push(Json::Object(fields));
+        host.lookup.added(&id, host.entities.len() - 1);
         Ok(NoneType)
     }
 
@@ -395,8 +469,14 @@ fn context_methods(builder: &mut MethodsBuilder) {
         if kind.is_empty() {
             bail!("A relationship's kind is a nonempty string, such as \"contains\"");
         }
-        known(host.entities, source, host.rules.noun)?;
-        known(host.entities, target, host.rules.noun)?;
+        if host.rules.drawn_kinds.contains(&kind) {
+            bail!(
+                "{} draws every {kind:?} relationship: relate {source:?} to {target:?} by another kind",
+                host.rules.drawn_from
+            );
+        }
+        known(host, source)?;
+        known(host, target)?;
         let mut related = relationship(kind, source, target);
         let id = related["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
@@ -404,6 +484,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         }
         related["confidence"] = json!(DERIVED);
         related["evidence"] = json!([evidence]);
+        host.lookup.related(&related, owning(host.rules));
         host.relationships.push(related);
         Ok(NoneType)
     }
@@ -419,7 +500,10 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let evidence = script_evidence(eval)?;
         let host = host(eval)?;
         let declared = match at.into_option() {
-            Some(id) => Some(known(host.entities, id, host.rules.noun)?["evidence"][0].clone()),
+            Some(id) => {
+                let at = known(host, id)?;
+                Some(host.entities[at]["evidence"][0].clone())
+            }
             None => None,
         };
         let located = declared.filter(|declared| declared["source"].is_string()).unwrap_or(evidence);
@@ -455,5 +539,8 @@ mod tests {
         assert!(!recorded.holds("p", "transitive"));
         assert!(!recorded.holds("b", "owner"));
         assert!(recorded.drew("a") && !recorded.drew("team:x"));
+        // What a script sets is its own, even a name the built-in writes elsewhere.
+        recorded.set_by_script("p", "owner");
+        assert!(!recorded.holds("p", "owner"));
     }
 }

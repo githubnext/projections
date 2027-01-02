@@ -34,7 +34,7 @@ Ruby program that reads the routes with Ruby's standard library and its own
 parser, so you customize it in the language your application is written in. Your
 CI job and your machine have Ruby already for a Rails application; Projections
 never installs it. Earlier releases needed no Ruby
-([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+([0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)).
 `projections doctor` and `projections explore` say when the Ruby it would run is
 missing, older than 3.3 or only inside the repository.
 

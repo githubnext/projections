@@ -42,7 +42,7 @@ The built-in is a Java program: the `jpa` library's default composition,
 first-party code (the Java extractor SDK and the library, compiled for Java 17)
 and runs with the machine's Java: the first `java` on `PATH` outside the
 repository, 17 or newer, a JDK or a JRE
-([decision 0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+([decision 0202](../../../.decisions/0202-runs-last-on-the-teams-setup.md)).
 Projections never installs it; without one, the extraction fails saying so, and
 `projections doctor` says so before it runs. Until it moved to Java, the
 built-in was Rust and needed no Java.
@@ -58,7 +58,7 @@ itself, and starts the program for everything else.
 On macOS and Windows, where the Java SDK reads a file without following links
 only from Java 22, the runner gives the program a copy of the revision's files
 with no links in it
-([decision 0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)),
+([decision 0218](../../../.decisions/0218-declared-paths-stay-in-the-repository.md)),
 whatever Java runs it. A link or special file the copy leaves out reads as
 absent, and the extraction's limitations name it. A commit read from Git objects
 needs no copy.

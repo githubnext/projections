@@ -11,7 +11,7 @@ use projections_extractor_nuget::{defaults, extract};
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
-pub use projections_extractor_nuget::{project_files, requires_trust};
+pub use projections_extractor_nuget::{Assets, Options, options, project_files, requires_trust};
 
 pub const ID: &str = "nuget-dependencies";
 

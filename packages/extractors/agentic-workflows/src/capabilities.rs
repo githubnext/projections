@@ -187,13 +187,15 @@ impl Capabilities {
     pub fn data(&self) -> Map<String, Value> {
         let sources: Map<String, Value> = self.sources.iter().map(|(key, imports)| (key.clone(), json!(imports))).collect();
         let mut data = Map::new();
-        data.insert("tools".into(), json!(self.tools));
+        // Tool and MCP server names are YAML keys, which are literal: drawn in the form the writer reads. The rest is read
+        // from YAML values, already in that form.
+        data.insert("tools".into(), crate::lock::literal(json!(self.tools)));
         data.insert(
             "github".into(),
             json!({"toolsets": self.toolsets, "repos": self.repos, "settings": self.github}),
         );
         data.insert("bash".into(), json!(self.bash));
-        data.insert("mcpServers".into(), json!(self.mcp));
+        data.insert("mcpServers".into(), crate::lock::literal(json!(self.mcp)));
         data.insert(
             "network".into(),
             json!({"allowed": self.allowed, "blocked": self.blocked, "declared": self.network_declared}),

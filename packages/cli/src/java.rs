@@ -1,5 +1,5 @@
 //! Interim, until the Java extractor SDK publishes to Maven Central
-//! (`.decisions/0091-sdks-bundled-until-their-registry-publishes.md`): the Java extractor SDK's jar
+//! (`docs/contracts/extractors.md`): the Java extractor SDK's jar
 //! (`packages/extractors/sdk-java/extractor`), which lets a Java extractor read its request and write its extraction
 //! without handling the protocol's JSON. A distribution embeds it (`helpers/java-sdk`, packed by
 //! `packages/extractors/sdk-java/scripts/publish.mjs`) and unpacks it into the per-user cache on first use; a source

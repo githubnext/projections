@@ -39,7 +39,7 @@ fn reported_failed(error: &anyhow::Error) -> Option<projections_extractor_sdk::F
 }
 
 /// The words of the failure an extractor reported itself, as a report carries them, when its SDK said it in its own
-/// (decision 0119): the summary's messages, which a viewer words in its language. None for a summary in the
+/// (decision 0222): the summary's messages, which a viewer words in its language. None for a summary in the
 /// extractor's own words.
 pub fn reported_words(error: &anyhow::Error) -> Option<serde_json::Value> {
     let failed = reported_failed(error).filter(|failed| !failed.words.is_empty())?;

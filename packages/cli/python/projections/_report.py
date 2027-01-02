@@ -124,7 +124,7 @@ _SUMMARIES = ["sdk"]
 
 def set_summaries(summaries):
     """Makes a failure report's summary share what `summaries` says, of an exception the extractor doesn't report with
-    `fail()` (.decisions/0034-failure-summaries-are-the-sdks-words.md): `"sdk"`, only the SDK's words (the default), or
+    `fail()` (.decisions/0216-shared-summaries-hold-authored-words.md): `"sdk"`, only the SDK's words (the default), or
     `"messages"`, the exception's message, then its causes' (`raise … from …`), outermost first, a failed subprocess still
     said only in the SDK's words. Choosing `"messages"` designates your exceptions' messages for output, shared beyond the
     run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a subprocess's
@@ -161,13 +161,13 @@ def _failure_summary(error):
 
 
 def _failure_said(error):
-    """A failure's summary, in the SDK's words alone (.decisions/0034-failure-summaries-are-the-sdks-words.md): which of
+    """A failure's summary, in the SDK's words alone (.decisions/0216-shared-summaries-hold-authored-words.md): which of
     a pipeline's stages failed (`_stage_words`), outermost first, then how a failed subprocess the exception holds ended
     (`_tool_failure`), through its causes (`raise … from …`) and the exceptions it was raised while handling, else the
     class of the first exception that isn't a stage's failure (`_type_of`). Never a message: one could repeat what a
     subprocess was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole
     error and which the runner's summary points to. Report a reason you want shared with `fail()`. With it, those
-    words as the SDKs' messages, shown in order (.decisions/0119-producer-words-are-a-catalog-beside-it.md): `None` with
+    words as the SDKs' messages, shown in order (.decisions/0222-words-chosen-at-the-edge.md): `None` with
     `"messages"` summaries, which are the extractor's own."""
     visited = set()
     messages = []

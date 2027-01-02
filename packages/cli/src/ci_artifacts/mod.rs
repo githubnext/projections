@@ -30,6 +30,7 @@ pub(crate) mod github;
 mod index;
 mod renderers;
 
+use crate::notice::Notice;
 use crate::{artifact, runtime::Runner};
 use anyhow::{Context, Result, ensure};
 use contract::CONTRACT;
@@ -41,6 +42,12 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
 };
+
+/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body), in bytes, as the
+/// artifact contract the Action also reads states it.
+pub fn max_pr_artifact_bytes() -> usize {
+    CONTRACT.pull_request_artifact.max_bytes
+}
 
 /// The resolved repository path and original file bytes for the Action's batch.
 pub(crate) fn batch_comparator(path: &str, bytes: &[u8]) -> Result<Value> {
@@ -91,9 +98,39 @@ const DOWNLOADED_AT: &str = "downloadedAt";
 pub enum Lookup {
     /// Its verified extraction, labelled with the run that produced it.
     Found(Value, Option<ComparatorCopy>),
-    /// None, and, when an artifact source is configured, why: a sentence such
-    /// as ``CI hasn't projected `files` at `abc1234`: run 7 is in_progress``.
-    Missing(Option<String>),
+    /// None, and, when an artifact source is configured, why: said as a
+    /// sentence such as ``CI hasn't projected `files` at `abc1234`: run 7 is
+    /// in_progress``.
+    Missing(Option<Unprojected>),
+}
+
+/// Why CI's artifacts hold no extraction of a projection at a commit.
+#[derive(Clone, Debug)]
+pub struct Unprojected {
+    projection: String,
+    /// The commit, shortened as messages name it.
+    commit: String,
+    /// Why, as what CI recorded, GitHub's API answered or the CLI looked in says it.
+    reason: String,
+}
+
+impl std::fmt::Display for Unprojected {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "CI hasn't projected {} at {}: {}",
+            crate::runtime::code(&self.projection),
+            crate::runtime::code(&self.commit),
+            self.reason
+        )
+    }
+}
+
+impl Unprojected {
+    /// The notice that it was extracted here instead.
+    fn extracted_here(&self) -> Notice {
+        crate::notice::extracted_here(&self.projection, &self.commit, &self.reason)
+    }
 }
 
 /// The CI artifacts a runner may reuse.
@@ -109,7 +146,7 @@ pub struct Artifacts {
     /// Why no run for a commit has its artifact, as GitHub's API answered when it was looked up.
     absent: Mutex<BTreeMap<String, String>>,
     /// What a command says about sides CI hasn't projected, drained by [`Artifacts::take_notices`].
-    notices: Mutex<Vec<String>>,
+    notices: Mutex<Vec<Notice>>,
 }
 
 impl Artifacts {
@@ -139,8 +176,8 @@ impl Artifacts {
 
     /// Records that a side CI hasn't projected (`reason`, from
     /// [`Lookup::Missing`]) was extracted here instead, for the command to say.
-    pub fn extracted_instead(&self, reason: &str) {
-        let notice = format!("{reason}. It was extracted here instead.");
+    pub fn extracted_instead(&self, reason: &Unprojected) {
+        let notice = reason.extracted_here();
         let mut notices = self.notices.lock().expect("notices");
         if !notices.contains(&notice) {
             notices.push(notice);
@@ -148,7 +185,7 @@ impl Artifacts {
     }
 
     /// What the command should say about the sides CI hasn't projected, since this was last called.
-    pub fn take_notices(&self) -> Vec<String> {
+    pub fn take_notices(&self) -> Vec<Notice> {
         std::mem::take(&mut *self.notices.lock().expect("notices"))
     }
 
@@ -260,11 +297,11 @@ impl Artifacts {
             .cloned();
         let Some(held) = found else {
             let reason = self.missing(index.as_ref().expect("index"), commit, id);
-            return Ok(Lookup::Missing(Some(format!(
-                "CI hasn't projected {} at {}: {reason}",
-                crate::runtime::code(id),
-                crate::runtime::code(&crate::runtime::short(commit)),
-            ))));
+            return Ok(Lookup::Missing(Some(Unprojected {
+                projection: id.to_owned(),
+                commit: crate::runtime::short(commit),
+                reason,
+            })));
         };
         let mut document = held.document;
         let previous = document["provenance"]["execution"].clone();

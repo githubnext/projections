@@ -147,10 +147,10 @@ LaravelSchema::run(LaravelSchema::defaults(...));
 `src/lib.rs` is the descriptor, the relevance hints and the program `doctor`
 checks, and runs the program through the interim bridge
 [`php-runtime`](../php-runtime/README.md), with the machine's PHP
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
-A revision without a Laravel application's migrations or dump has no schema,
-which it says without running PHP, finding the applications as the library does
-(a test fixture's application isn't one) with the library's rules in Rust
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)). A
+revision without a Laravel application's migrations or dump has no schema, which
+it says without running PHP, finding the applications as the library does (a
+test fixture's application isn't one) with the library's rules in Rust
 ([`php-support`](../php-support/README.md)). `projections explore` finds them
 with the same rules before anything runs, and a test runs both copies over the
 same layouts.

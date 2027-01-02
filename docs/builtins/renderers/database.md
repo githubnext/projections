@@ -239,7 +239,7 @@ it into view.
 - Layout is fully automatic; you can't pin tables or group them by database
   schema or module. Built-in renderers lay items out from the extraction's
   meaning, never from placement
-  ([0046](../../../.decisions/0046-layout-from-meaning.md)).
+  ([0219](../../../.decisions/0219-layout-from-meaning.md)).
 - Large schemas open at the 8 px minimum text size rather than fitted to the
   viewport, so you scroll to inspect the rest.
 

@@ -1,8 +1,8 @@
 package extractor
 
 // The SDK's tool runner: a program run from an argument list, never through a shell
-// (.decisions/0033-no-shell-string-parsing.md), with the base environment and the variables the definition grants, its
-// stdout bounded and the end of its stderr kept, as every SDK runs a tool.
+// (.decisions/0217-shell-strings-are-never-parsed.md), with the base environment and the variables the definition
+// grants, its stdout bounded and the end of its stderr kept, as every SDK runs a tool.
 
 import (
 	"encoding/json"

@@ -693,7 +693,7 @@ fn helm_and_kustomize_render_with_the_users_tools_only_with_trust() {
         "{:#}",
         collect(&host.context(&root, Value::clone(&escape)).with_files(files.to_vec())).unwrap_err()
     );
-    assert!(error.contains(r#"The anchor "../outside" isn't within the project"#), "{error}");
+    assert!(error.contains(r#"The anchor "../outside" isn't within the repository"#), "{error}");
 }
 
 #[test]

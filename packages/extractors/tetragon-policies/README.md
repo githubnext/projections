@@ -217,6 +217,40 @@ The [`tetragon` README](../tetragon/README.md) describes the core (the policy
 model, CRDs, deployment facts and selectors), the stages and what each leaves in
 the `Database`, and the example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#tetragon-policies)
+the CLI runs itself, with no toolchain or build. Its stage goes after the
+policies stage and gets the shared graph context: it reads the policies, their
+probes, selectors, hooks and subjects, and what the deployment stages added;
+sets values of its own; removes a policy with every relationship to it, which
+the later stages then leave out too; and reports warnings. What the policies say
+stays as they say it. The definition names the built-in and the script, and runs
+with `--trust`:
+
+```python
+load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.WORKLOADS, stage("acme/owners", owners))
+
+def owners(context):
+    for policy in context.entities(kind = "policy"):
+        if policy["data"]["enforcing"]:
+            context.value(policy["id"], "owner", "security")
+```
+
+```json
+{
+  "id": "runtime-policies",
+  "extractor": { "builtin": "tetragon-policies", "script": ".github/projections/runtime-policies/extract.star" },
+  "inputs": { "paths": ["deploy/tetragon/*.yaml"], "workloadPaths": ["deploy/apps/*.yaml"] }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 ```sh

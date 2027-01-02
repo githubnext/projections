@@ -4,7 +4,7 @@ defmodule Projections.Ecto.MixProject do
   # and the reader of Elixir source, beside it in this repository, and on Elixir and OTP alone.
   use Mix.Project
 
-  @version "0.15.0"
+  @version "0.16.0"
 
   def project do
     [

@@ -13,8 +13,7 @@ for how a team references them.
 > the packages, `GitHubNext.Projections.<name>.<version>.nupkg`, each with a
 > `.sha256` checksum and the release's attestation, and teams add them as a
 > local folder source. The CLI keeps bundling the .NET extractors until the
-> packages publish
-> ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
+> packages publish ([interim bundling](../builtins/README.md#interim-bundling)),
 > so no definition changes yet.
 
 ## The packages
@@ -170,6 +169,5 @@ owner's, once.
 
 Once the packages are on NuGet.org, the CLI's interim bridges can go and
 definitions can name the packages teams reference, each in a change the owner
-approves
-([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
+approves ([interim bundling](../builtins/README.md#interim-bundling)):
 [turning on registry publishing](registry-publishing.md) is the checklist.

@@ -45,7 +45,7 @@ custom extractor in Swift; see [Extending](#extending).
   `Build.swift`): how many distinct located errors the compiler wrote and where
   the first is, at its file when that is in the project, read from all SwiftPM
   said, colors and its progress on the same line removed. The first error is in
-  the extractor's words (decision 0034): `no such module <name>` with a hint for
+  the extractor's words (decision 0216): `no such module <name>` with a hint for
   a missing module whose name is a Swift identifier, else `a compiler error`;
   the compiler's text stays in the log. SwiftPM writes each failed compiler
   command line after the errors, longer than the end of a tool's output a

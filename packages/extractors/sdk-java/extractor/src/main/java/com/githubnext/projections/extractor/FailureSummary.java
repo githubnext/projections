@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * A failure report's summary of an exception the extractor didn't throw with {@link Extractor#fail}, in the SDK's words
- * alone (.decisions/0034-failure-summaries-are-the-sdks-words.md), or with {@link Summaries#MESSAGES} its messages, a
+ * alone (.decisions/0216-shared-summaries-hold-authored-words.md), or with {@link Summaries#MESSAGES} its messages, a
  * tool still said in the SDK's words.
  */
 final class FailureSummary {
@@ -23,7 +23,7 @@ final class FailureSummary {
 
     /**
      * A failure's summary for {@code error}, in the SDK's words alone
-     * (.decisions/0034-failure-summaries-are-the-sdks-words.md): which stages failed ({@link StageFailedException}),
+     * (.decisions/0216-shared-summaries-hold-authored-words.md): which stages failed ({@link StageFailedException}),
      * outermost first, then which tool and how ({@link ToolException}), else that the extractor failed, with the
      * exception's type. Never a message: one could repeat what a tool was given or wrote, or a secret. With
      * {@link Summaries#MESSAGES}, the messages instead, a tool still said in the SDK's words. Either way, a failed

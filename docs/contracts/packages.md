@@ -6,6 +6,11 @@ developers building custom renderers and extractors. Extractor packages a team
 installs ship beside it, starting with
 [`@githubnext/projections-prisma`](#githubnextprojections-prisma).
 
+Every package, separately published extractors included, is named under a
+GitHub-owned namespace: `@githubnext/projections-*` on npm and the equivalent on
+each other registry, never a generic scope such as `@projections/*`, which we
+can't assume is ours and which doesn't say who publishes it.
+
 > [!NOTE]
 > **Decided: a release asset, not npm, at first.** Because npm publishing is
 > still awaiting security approval, the npm publishing workflow remains inert

@@ -126,6 +126,14 @@ too, as `npm run check:boundaries` allows.
 `no-self-import`, `no-useless-path-segments`, `no-mutable-exports` and `first`
 take no options.
 
+### Workspace order
+
+Workspaces depend strictly downward: schemas, Engine, renderer SDK, kit,
+built-in renderers, hosts, Inspector, then the VS Code extension and CLI. A
+workspace imports only first-party packages it declares, and never reaches into
+another workspace's shipped `src/` by path. `npm run check:boundaries` enforces
+it.
+
 Left out:
 
 - `no-unresolved`, `named`, `namespace`, `default`, `export` and the other rules
@@ -216,9 +224,8 @@ Left out:
   drawn.
 - `logical/inline-styles` (`tools/scripts/logical-rule.mjs`), on all TypeScript
   and JavaScript outside tests: an inline style uses CSS logical properties, as
-  stylesheets do ([0094](../../.decisions/0094-css-logical-properties.md)):
-  `marginInlineStart`, not `marginLeft`; `insetBlockStart`, not `top`;
-  `paddingBlock` and `paddingInline`, not `padding: '4px 8px'`;
+  stylesheets do: `marginInlineStart`, not `marginLeft`; `insetBlockStart`, not
+  `top`; `paddingBlock` and `paddingInline`, not `padding: '4px 8px'`;
   `textAlign: 'start'`; `vb` and `vi`, not `vh` and `vw`. Box sizes and
   `overflowX`/`overflowY` may stay. A style is an object TypeScript reads as
   `CSSProperties` (or a keyframe or `CSSStyleDeclaration`), wherever it's
@@ -263,7 +270,7 @@ Left out:
   `tools check --fast` gate): the CLI starts the GitHub CLI and Git fetches only
   through its network gate (`packages/cli/src/network.rs`), so every network
   access it starts is named, said as it happens and refused under `--offline`
-  ([no surprise network use](../../.decisions/0040-no-surprise-network-use.md)).
+  ([network use is never a surprise](../../.decisions/0214-network-never-a-surprise.md)).
   It flags the string literals `"gh"` and `"fetch"` in the CLI's Rust sources
   outside the gate and its tests. The process runner also refuses `gh`, and a
   Git command that reaches a remote, without the gate's permit, so a call site

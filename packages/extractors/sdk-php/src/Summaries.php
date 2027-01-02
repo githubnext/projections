@@ -6,7 +6,7 @@ namespace GitHubNext\Projections\Extractor;
 
 /**
  * What a failure report's summary shares of an error the extractor didn't throw with `Extractor::fail`
- * (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log.
+ * (.decisions/0216-shared-summaries-hold-authored-words.md). Either way the whole error goes to stderr, the run's log.
  */
 enum Summaries
 {

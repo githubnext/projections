@@ -215,8 +215,8 @@ reusable workflow of its own, and in the next major version a job in
 ([permissions](#permissions) explains why). It reads the pull request run's
 artifact (the manifest and each `verifications/<id>.json`) and creates one check
 run on the run's head SHA. It checks out nothing and runs no extractor, so the
-[invariant](../../../CONTRIBUTING.md#invariants) holds: the producer projects
-its own commit, and the consumer only combines artifacts.
+[invariant](../../../CONTRIBUTING.md#decisions) holds: the producer projects its
+own commit, and the consumer only combines artifacts.
 
 The Action itself doesn't create the check. Its job runs the repository's build
 and, on a fork's pull request, has a read-only token. It still runs last in CI,

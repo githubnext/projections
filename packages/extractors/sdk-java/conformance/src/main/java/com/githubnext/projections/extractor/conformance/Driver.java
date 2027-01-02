@@ -25,6 +25,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,17 +42,18 @@ public final class Driver {
     /** How many characters of what a failed tool wrote a failures case's {@code quote} keeps. */
     private static final int QUOTED_CHARS = 60;
 
-    private static final Map<String, Function<JsonObject, JsonValue>> FAMILIES = Map.of(
-            "protocol", Driver::protocol,
-            "scope-globs", Driver::protocol,
-            "round-trip", Driver::roundTrip,
-            "contract", Driver::contract,
-            "failures", Driver::failures,
-            "result", ResultFamily::answer,
-            "composition", PipelineFamilies::composition,
-            "preservation", PipelineFamilies::preservation,
-            "well-formed", PipelineFamilies::wellFormed,
-            "tokens", TokensFamily::answer);
+    private static final Map<String, Function<JsonObject, JsonValue>> FAMILIES = Map.ofEntries(
+            Map.entry("protocol", Driver::protocol),
+            Map.entry("scope-globs", Driver::protocol),
+            Map.entry("declared-paths", Driver::protocol),
+            Map.entry("round-trip", Driver::roundTrip),
+            Map.entry("contract", Driver::contract),
+            Map.entry("failures", Driver::failures),
+            Map.entry("result", ResultFamily::answer),
+            Map.entry("composition", PipelineFamilies::composition),
+            Map.entry("preservation", PipelineFamilies::preservation),
+            Map.entry("well-formed", PipelineFamilies::wellFormed),
+            Map.entry("tokens", TokensFamily::answer));
 
     private Driver() {}
 
@@ -85,6 +87,15 @@ public final class Driver {
         System.out.flush();
     }
 
+    /** The text of the file {@code relative} names, or the SDK's refusal, as an unchecked error that keeps its message. */
+    private static String readText(Request request, String relative) {
+        try {
+            return request.readText(relative);
+        } catch (IOException refused) {
+            throw new UncheckedIOException(refused.getMessage(), refused);
+        }
+    }
+
     /**
      * A protocol case: the case's request (or its text) read, then its accessors answered, its checks, warnings and
      * failure or extraction run, as an extractor written in Java would.
@@ -107,12 +118,13 @@ public final class Driver {
             JsonArray check = (JsonArray) each;
             String name = ((JsonString) check.get(0)).value();
             String argument = ((JsonString) check.get(1)).value();
-            boolean answer = switch (name) {
-                case "subjectExists" -> request.subjectExists(argument);
-                case "subjectMatches" -> request.subjectMatches(argument);
+            JsonValue answer = switch (name) {
+                case "subjectExists" -> JsonBoolean.of(request.subjectExists(argument));
+                case "subjectMatches" -> JsonBoolean.of(request.subjectMatches(argument));
+                case "readText" -> JsonString.of(readText(request, argument));
                 default -> throw new IllegalStateException("no check " + name);
             };
-            checked.add(JsonBoolean.of(answer));
+            checked.add(answer);
         }
         warnings(request, testCase);
         JsonArray fail = testCase.array("fail");

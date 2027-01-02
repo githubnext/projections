@@ -1,8 +1,7 @@
 # Proposal: color modes, themes and theme seeds
 
-Status: **Adopted 2026-12-27
-([0079](../../../.decisions/0079-color-mode-and-theme.md)) and implemented**, in
-the [order of work](#order-of-work):
+Status: **Adopted 2026-12-27 and implemented**, in the
+[order of work](#order-of-work):
 [#1938](https://github.com/githubnext/projections/pull/1938) and
 [#1949](https://github.com/githubnext/projections/pull/1949) (color modes),
 [#1939](https://github.com/githubnext/projections/pull/1939) (the built-in theme
@@ -15,12 +14,11 @@ bridge's `colors`), [#1963](https://github.com/githubnext/projections/pull/1963)
 [#1991](https://github.com/githubnext/projections/pull/1991) (internal names).
 [#2086](https://github.com/githubnext/projections/pull/2086) draws the Action's
 images in `github`, and
-[#2089](https://github.com/githubnext/projections/pull/2089), under
-[0122](../../../.decisions/0122-theming-one-word-each-no-former-names.md), which
-supersedes 0079, settles the [open questions](#open-questions) (the bridge's
-`seed`, no GitHub token names) and removes every former name, the deprecated
-`--theme light|dark`, the thumbnail's `theme=` and the bridge's `tokens` among
-them. [Color modes and themes](../../concepts/themes.md) defines each term.
+[#2089](https://github.com/githubnext/projections/pull/2089) settles the
+[open questions](#open-questions) (the bridge's `seed`, no GitHub token names)
+and removes every former name, the deprecated `--theme light|dark`, the
+thumbnail's `theme=` and the bridge's `tokens` among them.
+[Color modes and themes](../../concepts/themes.md) defines each term.
 
 Projections added the word "theme" before it had all of its theme-like concepts
 in view. Today `--theme` takes color modes on `show` and `compare` and a theme
@@ -29,10 +27,10 @@ in another. The Inspector's "Theme: Dark" picks a color mode. The embedding
 bridge's `tokens` aren't theme tokens. This proposal catalogs every theme-like
 concept and where it is set, gives each one name with a test for telling it
 apart from its neighbors, and proposes the flags, URL parameters, protocol
-fields and APIs under those names. Before 1.0 any of these may break, as long as
-the release notes say so
-([0048](../../../.decisions/0048-deprecation-optional-before-1-0.md)), so every
-breaking change below is marked, with its release-note line drafted.
+fields and APIs under those names. Before 1.0 any of these may break
+([0213](../../../.decisions/0213-deprecation-before-1-0.md)) if the release
+notes say so, so every breaking change below is marked, with its release-note
+line drafted.
 
 ## Recommendation
 
@@ -49,8 +47,7 @@ breaking change below is marked, with its release-note line drafted.
    every surface (see [precedence](#precedence)).
 5. The renderer protocol doesn't change.
 6. `--theme light|dark|light,dark` stays for one minor version as a deprecated
-   alias of `--color-mode`, as `--ci` stayed for `--remote`
-   ([0041](../../../.decisions/0041-ci-flag-becomes-remote.md)).
+   alias of `--color-mode`, as `--ci` stayed for `--remote`.
 
 #1693's feature, a theme written into an `--html` page that its link's `?theme=`
 and a framing page's `theme` message can override, survives intact. Only its
@@ -60,35 +57,34 @@ flag (`check_theme`, `ThemeOption`).
 
 ## Settled decisions this touches
 
-- [0007](../../../.decisions/0007-no-design-system.md), nothing depends on a
+- [0223](../../../.decisions/0223-no-design-system.md), nothing depends on a
   design system: every theme still reaches renderers and the host's chrome as
   the kit's own theme tokens. A theme is a set of values for those tokens, never
   a component library. The [skin](#12-skin-proposed-not-implemented) proposal is
-  where swapping components is discussed, and it has to reckon with 0007 on its
+  where swapping components is discussed, and it has to reckon with 0223 on its
   own.
-- [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md), breaking
-  changes before 1.0: every deprecation below ships with a tracking issue for
-  its removal, opened by the pull request that deprecates it, and is listed
+- [0213](../../../.decisions/0213-deprecation-before-1-0.md), breaking changes
+  before 1.0: every deprecation below schedules its removal in
+  `.deprecations.yaml`, in the pull request that deprecates it, and is listed
   under behavior changes.
-- [0041](../../../.decisions/0041-ci-flag-becomes-remote.md), `--ci` becomes
-  `--remote`: the precedent for renaming a flag with a hidden alias for one
-  minor version. `--theme light,dark` → `--color-mode light,dark` follows it.
-- [0040](../../../.decisions/0040-no-surprise-network-use.md), no surprise
+- `--ci` becoming `--remote`: the precedent for renaming a flag with a hidden
+  alias for one minor version. `--theme light,dark` → `--color-mode light,dark`
+  follows it.
+- [0214](../../../.decisions/0214-network-never-a-surprise.md), no surprise
   network use: a theme loads nothing. A built-in theme's name resolves from the
   registry built into the CLI and the page, a seed file is read locally, and a
   seed's font families are names the reader already has. Nothing here adds a
   network access.
-- [0006](../../../.decisions/0006-browser-safe-packages.md) and
-  [0008](../../../.decisions/0008-downward-dependencies.md): the built-in theme
-  registry is plain data in host core, which the CLI embeds when it is built. It
-  sits at the top of the dependency order, so it's free to.
-- [0025](../../../.decisions/0025-change-hues-never-nest.md) and
-  [0050](../../../.decisions/0050-junction-takes-majority-hue.md): change colors
-  keep their names and rules. This proposal only says where they sit (in a
-  theme's tokens, but out of a seed's reach).
-- [0012](../../../.decisions/0012-additive-schemas.md), JSON Schemas evolve
-  additively within a major version: one published schema names a color mode
-  `theme`, `projections.screenshot`
+- [boundaries](../../../CONTRIBUTING.md#boundaries-and-changes): the built-in
+  theme registry is plain data in host core, which the CLI embeds when it is
+  built. It sits at the top of the dependency order, so it's free to.
+- [0221](../../../.decisions/0221-containers-never-take-a-change-color.md) and
+  [change marks](../../../packages/renderers/README.md#change-marks): change
+  colors keep their names and rules. This proposal only says where they sit (in
+  a theme's tokens, but out of a seed's reach).
+- [0212](../../../.decisions/0212-schemas-evolve-additively.md), JSON Schemas
+  evolve additively within a major version: one published schema names a color
+  mode `theme`, `projections.screenshot`
   (`packages/schemas/src/typebox/cli-viewer.ts:107,132`). Its `theme` stays a
   required color mode for this major, and it gains an optional `colorMode` with
   the same value (see [published JSON](#published-json)). The exported page's
@@ -188,9 +184,9 @@ host's own chrome reads a mapped subset as `--pj-*`
 `-muted`, `-emphasis`, `-border` and `-highlight` variants, are theme tokens. In
 the kit, `--green`, `--red`, `--amber` and `--violet` are their "change hues"
 (`docs/guides/renderer-kit.md:521-529`;
-[0025](../../../.decisions/0025-change-hues-never-nest.md)). A theme derived
-from a seed keeps Projections' change colors, corrected for contrast. VS Code's
-color theme sets them from its git decoration colors
+[0221](../../../.decisions/0221-containers-never-take-a-change-color.md)). A
+theme derived from a seed keeps Projections' change colors, corrected for
+contrast. VS Code's color theme sets them from its git decoration colors
 (`packages/host/vscode-ui/src/theme/tokens.ts:44-48`). The Copilot app's doesn't
 (`packages/integrations/copilot-canvas/README.md:40-45`).
 
@@ -407,10 +403,11 @@ images.
 `projections.screenshot`, which `view screenshot --json` prints, gains an
 optional `colorMode` with the same value as `theme`, in both its rendered and
 `--page` forms. `theme` stays a required color mode for this major version of
-`cli/screenshot`, as [0012](../../../.decisions/0012-additive-schemas.md)
-requires, and its description says it is the color mode under its former name.
-The schema's next major removes it. Until then, the theme a screenshot draws in
-is never reported in a field named `theme`.
+`cli/screenshot`, as
+[0212](../../../.decisions/0212-schemas-evolve-additively.md) requires, and its
+description says it is the color mode under its former name. The schema's next
+major removes it. Until then, the theme a screenshot draws in is never reported
+in a field named `theme`.
 
 ### Hosts and integrations
 

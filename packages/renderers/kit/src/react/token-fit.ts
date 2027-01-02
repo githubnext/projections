@@ -25,10 +25,11 @@ function wraps(token: HTMLElement): boolean {
 /**
  * Marks every registered token longer than its line and unmarks the rest. Each is read as a block of its own, all at
  * once, and then marked: whether a token wraps never depends on another's being marked, since one that fits its line
- * is moved to a line of its own where it doesn't follow the text before it.
+ * is moved to a line of its own where it doesn't follow the text before it. A token may hold a long segment broken at
+ * its punctuation (`pk-run`), itself a token: both are read, and a run longer than its line marks the token holding it long too.
  */
 const useTokenLayout = layoutFit(texts => {
-  const tokens = texts.flatMap(text => [...text.querySelectorAll<HTMLElement>(':scope > .pk-token')])
+  const tokens = texts.flatMap(text => [...text.querySelectorAll<HTMLElement>('.pk-token')])
   for (const token of tokens) token.removeAttribute(longTokenAttribute)
   const long = tokens.filter(wraps)
   for (const token of long) token.setAttribute(longTokenAttribute, '')

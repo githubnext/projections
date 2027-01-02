@@ -65,19 +65,35 @@ defmodule Projections.Anchors do
 
   @doc false
   # The anchor `name`, as `anchor` gave it, as a repository-relative path from the project `project`, read by its text:
-  # `.` steps drop and each `..` climbs one folder, out of the project if it must; one that climbs above the repository
-  # is an error.
+  # `.` steps drop and each `..` climbs one folder, out of the project if it must; one that climbs above the repository,
+  # is rooted once its leading `./` is dropped (`.//a`), or holds a NUL, is an error. So, on Windows, is one whose `..`
+  # drops a step with a `:` (`C:/../a`): a drive or a stream, which resolving it would hide.
   @spec anchor_path(String.t(), String.t(), String.t()) :: String.t()
   def anchor_path(anchor, name, project) do
-    path = Paths.lexical(project <> "/" <> name)
+    if String.starts_with?(name, "/") or String.contains?(name, <<0>>),
+      do: raise(ArgumentError, outside_project(anchor))
 
-    # One rooted once its leading `./` is dropped (`.//a`), or holding a NUL (even in a step a `..` drops), is refused
-    # too.
-    if String.starts_with?(name, "/") or String.contains?(name, <<0>>) or path == ".." or
-         String.starts_with?(path, "../"),
-       do: raise(ArgumentError, outside_project(anchor))
+    windows = match?({:win32, _}, :os.type())
 
-    path
+    (project <> "/" <> name)
+    |> String.split("/")
+    |> Enum.reduce([], fn
+      step, steps when step in ["", "."] ->
+        steps
+
+      "..", [last | steps] ->
+        if windows and String.contains?(last, ":"),
+          do: raise(ArgumentError, outside_project(anchor)),
+          else: steps
+
+      "..", [] ->
+        raise ArgumentError, outside_project(anchor)
+
+      step, steps ->
+        [step | steps]
+    end)
+    |> Enum.reverse()
+    |> Enum.join("/")
   end
 
   @doc false

@@ -86,6 +86,13 @@ defmodule Projections.RequestTest do
     assert_raise ArgumentError, fn -> Request.subject_exists?(scoped, ".//lib/a.ex") end
     # So is one with a NUL, even in a step a `..` drops.
     assert_raise ArgumentError, fn -> Request.subject_exists?(scoped, "bad\0/../lib/a.ex") end
+    # On Windows a `..` never drops a drive; elsewhere a `:` is a character of a name.
+    if match?({:win32, _}, :os.type()) do
+      assert_raise ArgumentError, fn -> Request.subject_exists?(scoped, "C:/../lib/a.ex") end
+    else
+      assert Request.subject_exists?(scoped, "C:/../lib/a.ex")
+    end
+
     # Alternatives are resolved as a single glob anchor is.
     assert Request.subject_matches_any?(scoped, [".//lib/*.ex"])
 

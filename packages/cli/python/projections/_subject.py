@@ -61,13 +61,18 @@ def _glob_anchor(pattern, project):
     return resolved
 
 
-def _holds(names, project, path):
-    # Whether `path` (repository-relative, in the scope or one its globs hold) is the project, one of the revision's
-    # own files `names`, or a folder holding some.
-    if path == project:
+def _holds(names, project, path, scope):
+    # Whether `path` (repository-relative, in the scope or one its globs hold) is the repository, the project, or one of
+    # the revision's own files `names` within `scope` (when declared) or a folder holding some, as the Rust SDK's
+    # repository files are.
+    if path in ("", project):
         return True
-    inside = path + "/" if path else ""
-    return any(name == path or name.startswith(inside) for name in names)
+    inside = path + "/"
+    return any(
+        (name == path or name.startswith(inside))
+        and (scope is None or any(name == entry or name.startswith(entry + "/") for entry in scope))
+        for name in names
+    )
 
 
 def _outside_scope(anchor, name, project, repository, glob=False):

@@ -113,6 +113,19 @@ class PathsTest(unittest.TestCase):
                 request_for(self.root).resolve_path(outside)
 
     @unittest.skipUnless(can_link(), "this platform can't make symlinks here")
+    def test_an_anchor_is_checked_among_the_repositorys_files_within_the_scope(self):
+        from projections.testing import isolated
+
+        # The repository's root exists, whatever the revision holds.
+        empty = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, empty)
+        self.assertTrue(isolated(lambda: request_for(empty, "packages/app").subject_exists("../..")))
+        # An anchor only the declared scope's globs hold is absent when the scope holds none of its files.
+        scoped = request_for(self.root, scope=["web"])
+        scoped.repository["declaredScope"] = ["api/**"]
+        self.assertFalse(isolated(lambda: scoped.subject_exists("api")))
+        self.assertTrue(isolated(lambda: request_for(self.root, "api").subject_exists("../web")))
+
     def test_a_symlink_is_never_followed(self):
         outside = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, outside)

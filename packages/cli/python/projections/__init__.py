@@ -268,7 +268,7 @@ class Request(dict):
         # An anchor may leave the project (`..`), but not the repository.
         resolved = _anchor_path(path, name, self.project)
         _require_in_scope(path, name, self.project, self.repository)
-        exists = not name or _holds(self._revision_set(), self.project, resolved)
+        exists = not name or _holds(self._revision_set(), self.project, resolved, self.repository.get("scope"))
         _anchor(name, exists)
         return exists
 

@@ -185,6 +185,16 @@ export class Revision {
     return this.#listedNames().has(path) || this.#listedDirectories().has(path)
   }
 
+  /**
+   * Whether `path` (repository-relative) is one of the revision's own files or a folder holding some, among all of them
+   * whatever the scope: for an anchor only the declared scope's globs hold, which reading would refuse.
+   */
+  holds(path: string): boolean {
+    const inside = `${path}/`
+    const names = this.#listedNames()
+    return names.has(path) || [...names].some(name => name.startsWith(inside))
+  }
+
   /** Whether `relative`, a path in the project `project`, is a folder of the revision: see `Request.isDir`. */
   isDir(project: string, relative: string): boolean {
     const path = repositoryPath(project, relative)

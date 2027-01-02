@@ -34,6 +34,18 @@ test('each isolated extraction records only its own subject', () => {
   assert.equal(present.missingInputs, undefined)
 })
 
+test('a glob anchor is checked before its . and .. steps are dropped', () => {
+  const root = mkdtempSync(join(tmpdir(), 'projections-fixture-'))
+  writeFileSync(join(root, 'a.txt'), 'a')
+  const request = fixtureRequest(root)
+  isolated(() => {
+    assert.equal(request.subjectMatches('src/../*.txt'), true)
+    assert.throws(() => request.subjectMatches('bad\0/../*.txt'), /The anchor "bad\\u0000\/\.\.\/\*\.txt" isn't within the repository/u)
+    assert.throws(() => request.subjectMatches('bad\\x/../*.txt'), /Use \/ to separate the folders of a declared path/u)
+    return extraction()
+  })
+})
+
 test('a golden file is written on request and then holds the value to', () => {
   const file = join(mkdtempSync(join(tmpdir(), 'projections-golden-')), 'expected', 'extraction.json')
   const given = process.env[UPDATE_GOLDEN]

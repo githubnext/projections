@@ -40,7 +40,9 @@ async function extract(testCase) {
     process.stdout.write(JSON.stringify(Object.fromEntries(testCase.accessors.map(name => [name, request[name] ?? null]))))
     return
   }
-  const checked = (testCase.checks ?? []).map(([name, argument]) => request[name](argument))
+  const checked = (testCase.checks ?? []).map(([name, argument]) =>
+    name === 'readDeclared' ? request.readText(request.declaredPath(argument)) : request[name](argument),
+  )
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)
   const store = testCase.generations ? await generations(request) : undefined

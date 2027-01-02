@@ -3,7 +3,6 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {format, inspect} from 'node:util'
 import {
   closeSync,
   constants,
@@ -20,9 +19,10 @@ import {
   rmSync,
   writeSync,
 } from 'node:fs'
+import {isAbsolute, join, sep} from 'node:path'
+import {format, inspect} from 'node:util'
 import {isNativeError} from 'node:util/types'
 import {constants as constants$1, tmpdir} from 'node:os'
-import {isAbsolute, join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 import {execFileSync, spawnSync} from 'node:child_process'
 import {MessageChannel, Worker, receiveMessageOnPort} from 'node:worker_threads'
@@ -334,6 +334,30 @@ function decodedValue(value) {
 function decoded$1(value) {
   return decodedValue(value)
 }
+// src/extractor/declared.ts
+/**
+ * Fails, with the shared words saying to use `/`, when `path`, a path as a definition declares it (an input, a subject
+ * anchor or a glob anchor), holds a `\`. A declared path has `/` as its only separator on every system, so a `\` is
+ * refused rather than read as a separator on Windows and a file-name character elsewhere. A file the revision lists
+ * may still hold one in its name where the system allows it, as the Rust SDK's `declared` has it.
+ */
+function refuseBackslash(path) {
+  if (path.includes('\\')) throw new RangeError(say('pathBackslash', {path}))
+}
+/** Whether `pattern` has a `.` or `..` step, which a declared path and a glob anchor resolve by their text. */
+const hasDotSteps = pattern => pattern.split('/').some(step => step === '.' || step === '..')
+/**
+ * `pattern`, a path or glob in the project, with its `.` and empty steps dropped and each `..` resolved against the
+ * step before it, by their text alone; the `..` steps that climb out of the project stay at its start.
+ */
+function lexical(pattern) {
+  const steps = []
+  for (const step of pattern.split('/'))
+    if (step === '' || step === '.') continue
+    else if (step === '..' && steps.length > 0 && steps.at(-1) !== '..') steps.pop()
+    else steps.push(step)
+  return steps.join('/')
+}
 // src/extractor/constants.ts
 /** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
 const MILLI_PER_TOKEN = 1e3
@@ -373,6 +397,170 @@ const READER_WAIT_MS = 6e4
 const O_NOFOLLOW_ANY = 536870912
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
 const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
+// src/extractor/paths.ts
+/** Whether `character` separates a path's segments: `\` only on Windows; elsewhere it is a character of a file's name. */
+const separates = character => character === '/' || (process.platform === 'win32' && character === '\\')
+/** `path`'s segments, split as `separates` splits them, without empty ones. */
+const segments = path => path.split(process.platform === 'win32' ? /[\\/]/u : '/').filter(Boolean)
+/** Whether `path` holds a NUL or starts at a root, or on Windows holds a `:` anywhere: a drive, or an alternate stream. */
+const leavesAtOnce = path =>
+  path.includes('\0') || (path !== '' && separates(path.charAt(0))) || (process.platform === 'win32' && path.includes(':'))
+/**
+ * `relative`, a path in the project `project` (repository-relative, `""` for the repository's root), as a
+ * repository-relative `/`-separated path, joined lexically: `.` and empty segments drop, and each `..` climbs one
+ * directory, out of the project if it must, but never out of the repository.
+ */
+function repositoryPath(project, relative) {
+  const outside = () => /* @__PURE__ */ new RangeError(`Path must stay within the repository: ${relative}`)
+  if (leavesAtOnce(project) || leavesAtOnce(relative)) throw outside()
+  const parts = []
+  for (const part of [...segments(project), ...segments(relative)]) {
+    if (part === '.') continue
+    if (part === '..') {
+      if (!parts.length) throw outside()
+      parts.pop()
+    } else parts.push(part)
+  }
+  return parts.join('/')
+}
+/**
+ * Each declared scope's entries, normalized once per scope, by the scope itself: a request's scope is read for every
+ * file it reads, and a request with another scope is another key.
+ */
+const scopeIndexes = /* @__PURE__ */ new WeakMap()
+/** `scope`'s entries, repository-relative, normalized. */
+function scopeIndex(scope) {
+  const known = scopeIndexes.get(scope)
+  if (known) return known
+  const entries = /* @__PURE__ */ new Set()
+  for (const entry of scope)
+    try {
+      entries.add(repositoryPath('', entry))
+    } catch {}
+  scopeIndexes.set(scope, entries)
+  return entries
+}
+/** Whether `normalized`, or a directory holding it, is one of `scope`'s entries (each repository-relative). */
+function inDeclaredScope(scope, normalized) {
+  const entries = scopeIndex(scope)
+  const parts = normalized.split('/')
+  return parts.some((_, index) => entries.has(parts.slice(0, index + 1).join('/')))
+}
+/**
+ * Checks that `normalized` (repository-relative) names a file under `root` reached through directories alone: every
+ * parent is a directory, none is a symlink, and the path itself exists and isn't one. `given` is the path as the
+ * extractor gave it, which its errors name.
+ */
+function beneath(root, normalized, given) {
+  if (!normalized) throw new Error(`Cannot access extractor input ${given}`)
+  const parts = normalized.split('/')
+  let cursor = root
+  for (const [index, part] of parts.entries()) {
+    cursor = join(cursor, part)
+    let stat
+    try {
+      stat = lstatSync(cursor)
+    } catch (error) {
+      throw new Error(`Cannot access extractor input ${given}`, {cause: error})
+    }
+    if (stat.isSymbolicLink()) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+    if (index + 1 < parts.length && !stat.isDirectory()) throw new Error(`Extractor input parent must be a directory: ${given}`)
+  }
+}
+/** Whether `error` is the operating system refusing a link it was told not to follow. */
+const refusedLink = error => error instanceof Error && 'code' in error && error.code === 'ELOOP'
+/**
+ * Opens `parts` below the directory `root` (already resolved) on Linux, as `openat` would: each folder relative to the
+ * descriptor of the one before it, through `/proc/self/fd`, which names the folder opened rather than a path that could
+ * change, and none of them, nor the file, through a link (`O_NOFOLLOW`). It fails closed where `/proc` can't be read.
+ */
+function openByDescriptors(root, parts) {
+  const directory = constants.O_RDONLY | constants.O_DIRECTORY
+  let folder = openSync(root, directory)
+  try {
+    for (const part of parts.slice(0, -1)) {
+      let next
+      try {
+        next = openSync(`/proc/self/fd/${folder}/${part}`, directory | constants.O_NOFOLLOW)
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOTDIR')
+          throw Object.assign(new Error(`${part} is a link, not a folder`, {cause: error}), {code: 'ELOOP'})
+        throw error
+      }
+      closeSync(folder)
+      folder = next
+    }
+    return openSync(`/proc/self/fd/${folder}/${parts.at(-1) ?? ''}`, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW)
+  } finally {
+    closeSync(folder)
+  }
+}
+/**
+ * Opens the file `parts` below `root` (already resolved) without following a link at any component, even one swapped in
+ * after the path was checked: on macOS the kernel refuses one at any component (`O_NOFOLLOW_ANY`), and on Linux and
+ * other systems each folder is opened relative to the last ({@link openByDescriptors}). Node can't open a file relative
+ * to its folder on Windows, so there the path is checked again after the read ({@link recheckedOnWindows}): a link or
+ * junction in the revision is refused, but one another process swaps in and out again while the file is opened isn't
+ * caught. A definition that declares `extractor.linkFree` for Windows is read from the runner's copy instead, where no
+ * link can be. Windows has no non-blocking open, nor FIFOs to swap in.
+ */
+function openWithoutLinks(root, parts) {
+  if (process.platform === 'win32') return openSync(join(root, ...parts), constants.O_RDONLY)
+  else if (process.platform === 'darwin') return openSync(join(root, ...parts), constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY)
+  else return openByDescriptors(root, parts)
+}
+/**
+ * On Windows, checks the path again once the file is read: every component still a directory and no link, and the path
+ * still the file read. It narrows the time a junction swapped in could go unseen ({@link openWithoutLinks}); it can't
+ * close it.
+ */
+function recheckedOnWindows(root, normalized, given, path, opened) {
+  if (process.platform !== 'win32') return
+  beneath(root, normalized, given)
+  const named = lstatSync(path)
+  if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+}
+/**
+ * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. The path is checked
+ * through directories alone, then opened without following a link below the root, even one swapped in after the check
+ * ({@link openWithoutLinks}), and must still name the very file opened. A FIFO swapped in for the file is
+ * never waited on.
+ */
+function readBeneath(root, normalized, given, limit) {
+  beneath(root, normalized, given)
+  const real = realpathSync(root)
+  const parts = normalized.split('/')
+  const path = join(real, ...parts)
+  let descriptor
+  try {
+    descriptor = openWithoutLinks(real, parts)
+  } catch (error) {
+    if (refusedLink(error)) throw new Error(`Extractor input may not traverse symlinks: ${given}`, {cause: error})
+    throw new Error(`Cannot open ${path}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
+  }
+  try {
+    const opened = fstatSync(descriptor)
+    if (!opened.isFile()) throw new Error(`Not a regular file: ${path}`)
+    const named = lstatSync(path)
+    if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+    if (opened.size > limit) throw new Error(`${path} exceeds ${limit} bytes`)
+    const bound = limit + 1
+    const chunks = []
+    let length = 0
+    while (length < bound) {
+      const chunk = Buffer.alloc(Math.min(bound - length, Math.max(opened.size + 1 - length, READ_CHUNK_BYTES)))
+      const read = readSync(descriptor, chunk, 0, chunk.length, null)
+      if (read === 0) break
+      chunks.push(chunk.subarray(0, read))
+      length += read
+    }
+    if (length > limit) throw new Error(`${path} exceeded ${limit} bytes while reading`)
+    recheckedOnWindows(root, normalized, given, path, opened)
+    return Buffer.concat(chunks, length)
+  } finally {
+    closeSync(descriptor)
+  }
+}
 // src/extractor/scope-glob-nesting.ts
 /**
  * What the runner's matcher writes for each token whose writing is fixed: `?` is `[^/]`, `*` is `[^/]*`, `**\/` is
@@ -821,13 +1009,15 @@ const subjects = new AsyncLocalStorage()
 const currentSubject = () => subjects.getStore() ?? defaultSubject
 /**
  * An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself, which
- * only a path anchor (`glob: false`) may name.
+ * only a path anchor (`glob: false`) may name. One that holds a `\`, as no declared path may, is blank, or is absolute
+ * is an error; an anchor may leave the project with `..`, but not the repository, which {@link anchorPath} checks.
  */
 function anchorName(anchor, {glob = false} = {}) {
   const invalid = () => new TypeError(say('anchorInvalid', {anchor: quoted(anchor)}))
-  if (typeof anchor !== 'string' || !anchor.trim()) throw invalid()
-  if (anchor.startsWith('/') || anchor.split('/').includes('..'))
-    throw new RangeError(say('anchorOutsideProject', {anchor: quoted(anchor)}))
+  if (typeof anchor !== 'string') throw invalid()
+  refuseBackslash(anchor)
+  if (!anchor.trim()) throw invalid()
+  if (anchor.startsWith('/')) throw new RangeError(say('anchorOutsideProject', {anchor: quoted(anchor)}))
   let start = 0
   while (anchor.startsWith('./', start)) start += 2
   let end = anchor.length
@@ -840,36 +1030,63 @@ function anchorName(anchor, {glob = false} = {}) {
   return name
 }
 /**
- * Fails when the anchor `name` of the project `project` is outside the request's scope, when one is declared: an error,
- * not absence, since the revision's files there aren't listed. The anchor is in it when `scope` or `declaredScope`
- * holds it, the latter matched as the runner matches its globs, so an anchor a glob declares is absent at a revision
- * that lacks it. A pattern (`glob`) with a wildcard is matched within the listed scope instead.
+ * The anchor `name`, as `anchor` gave it, as a repository path of the project `project`, its `.` and `..` steps
+ * resolved by their text: an error when it leaves the repository.
  */
-function requireInScope(name, project, scopes, {glob = false} = {}) {
-  const outside = outsideScope(name, project, scopes, {glob})
+function anchorPath(anchor, name, project) {
+  try {
+    return repositoryPath(project, name)
+  } catch (error) {
+    throw new RangeError(say('anchorOutsideProject', {anchor: quoted(anchor)}), {cause: error})
+  }
+}
+/**
+ * The glob anchor `pattern` as the extraction names it ({@link anchorName}), with its `.` and `..` steps resolved by
+ * their text, as a declared path's are, so it names what it selects: an error when it climbs above the repository or
+ * resolves to nothing.
+ */
+function globAnchor(pattern, project) {
+  const name = anchorName(pattern, {glob: true})
+  if (name.includes('\0')) throw new RangeError(say('anchorOutsideProject', {anchor: quoted(pattern)}))
+  if (!hasDotSteps(name)) return name
+  const resolved = lexical(name)
+  anchorPath(pattern, resolved, project)
+  if (!resolved) throw new TypeError(say('anchorInvalid', {anchor: quoted(pattern)}))
+  return resolved
+}
+/**
+ * Fails when the anchor `name` of the project `project`, as `anchor` gave it, is outside the request's scope, when one
+ * is declared: an error, not absence, since the revision's files there aren't listed. The anchor is in it when `scope`
+ * or `declaredScope` holds it, the latter matched as the runner matches its globs, so an anchor a glob declares is
+ * absent at a revision that lacks it. A pattern (`glob`) with a wildcard is matched within the listed scope instead.
+ */
+function requireInScope(anchor, name, project, scopes, {glob = false} = {}) {
+  const outside = outsideScope(anchor, name, project, scopes, {glob})
   if (outside !== void 0) throw new RangeError(outside)
 }
 /** Why `requireInScope` fails for the anchor `name`, or `undefined` when it's in the scope. */
-function outsideScope(name, project, {scope, declaredScope}, {glob = false} = {}) {
+function outsideScope(anchor, name, project, {scope, declaredScope}, {glob = false} = {}) {
   if (!name || !scope || (glob && /[*?]/u.test(name))) return void 0
-  const repositoryPath = project ? `${project}/${name}` : name
-  if (scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) return void 0
-  if (declaredScope && withinDeclared(declaredScope, repositoryPath)) return void 0
+  const path = anchorPath(anchor, name, project)
+  if (scope.some(entry => path === entry || path.startsWith(`${entry}/`))) return void 0
+  if (declaredScope && withinDeclared(declaredScope, path)) return void 0
   return say('anchorOutsideScope', {
-    anchor: quoted(repositoryPath),
+    anchor: quoted(path),
     scope: (declaredScope ?? scope).join(', '),
   })
 }
 /**
  * Of alternative globs a subject is discovered by, those outside the scope left out unless every one is (one that isn't
  * a valid anchor is still an error): the `anchors` to check, those that match one of `files`, else every one, and
- * whether any `matched`.
+ * whether any `matched`. Each is matched as {@link globAnchor} names it.
  */
 function alternatives(patterns, project, scopes, files) {
-  const reachable = patterns.filter(pattern => outsideScope(anchorName(pattern, {glob: true}), project, scopes, {glob: true}) === void 0)
+  const reachable = patterns.filter(
+    pattern => outsideScope(pattern, globAnchor(pattern, project), project, scopes, {glob: true}) === void 0,
+  )
   const checked = reachable.length ? reachable : [...patterns]
   const matching = checked.filter(pattern => {
-    const expression = globExpression(pattern)
+    const expression = globExpression(globAnchor(pattern, project))
     return files.some(file => expression.test(file))
   })
   return {
@@ -2092,170 +2309,6 @@ function result(fields = {}) {
   wroteExtraction()
   return document
 }
-// src/extractor/paths.ts
-/** Whether `character` separates a path's segments: `\` only on Windows; elsewhere it is a character of a file's name. */
-const separates = character => character === '/' || (process.platform === 'win32' && character === '\\')
-/** `path`'s segments, split as `separates` splits them, without empty ones. */
-const segments = path => path.split(process.platform === 'win32' ? /[\\/]/u : '/').filter(Boolean)
-/** Whether `path` holds a NUL or starts at a root, or on Windows holds a `:` anywhere: a drive, or an alternate stream. */
-const leavesAtOnce = path =>
-  path.includes('\0') || (path !== '' && separates(path.charAt(0))) || (process.platform === 'win32' && path.includes(':'))
-/**
- * `relative`, a path in the project `project` (repository-relative, `""` for the repository's root), as a
- * repository-relative `/`-separated path, joined lexically: `.` and empty segments drop, and each `..` climbs one
- * directory, out of the project if it must, but never out of the repository.
- */
-function repositoryPath(project, relative) {
-  const outside = () => /* @__PURE__ */ new RangeError(`Path must stay within the repository: ${relative}`)
-  if (leavesAtOnce(project) || leavesAtOnce(relative)) throw outside()
-  const parts = []
-  for (const part of [...segments(project), ...segments(relative)]) {
-    if (part === '.') continue
-    if (part === '..') {
-      if (!parts.length) throw outside()
-      parts.pop()
-    } else parts.push(part)
-  }
-  return parts.join('/')
-}
-/**
- * Each declared scope's entries, normalized once per scope, by the scope itself: a request's scope is read for every
- * file it reads, and a request with another scope is another key.
- */
-const scopeIndexes = /* @__PURE__ */ new WeakMap()
-/** `scope`'s entries, repository-relative, normalized. */
-function scopeIndex(scope) {
-  const known = scopeIndexes.get(scope)
-  if (known) return known
-  const entries = /* @__PURE__ */ new Set()
-  for (const entry of scope)
-    try {
-      entries.add(repositoryPath('', entry))
-    } catch {}
-  scopeIndexes.set(scope, entries)
-  return entries
-}
-/** Whether `normalized`, or a directory holding it, is one of `scope`'s entries (each repository-relative). */
-function inDeclaredScope(scope, normalized) {
-  const entries = scopeIndex(scope)
-  const parts = normalized.split('/')
-  return parts.some((_, index) => entries.has(parts.slice(0, index + 1).join('/')))
-}
-/**
- * Checks that `normalized` (repository-relative) names a file under `root` reached through directories alone: every
- * parent is a directory, none is a symlink, and the path itself exists and isn't one. `given` is the path as the
- * extractor gave it, which its errors name.
- */
-function beneath(root, normalized, given) {
-  if (!normalized) throw new Error(`Cannot access extractor input ${given}`)
-  const parts = normalized.split('/')
-  let cursor = root
-  for (const [index, part] of parts.entries()) {
-    cursor = join(cursor, part)
-    let stat
-    try {
-      stat = lstatSync(cursor)
-    } catch (error) {
-      throw new Error(`Cannot access extractor input ${given}`, {cause: error})
-    }
-    if (stat.isSymbolicLink()) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
-    if (index + 1 < parts.length && !stat.isDirectory()) throw new Error(`Extractor input parent must be a directory: ${given}`)
-  }
-}
-/** Whether `error` is the operating system refusing a link it was told not to follow. */
-const refusedLink = error => error instanceof Error && 'code' in error && error.code === 'ELOOP'
-/**
- * Opens `parts` below the directory `root` (already resolved) on Linux, as `openat` would: each folder relative to the
- * descriptor of the one before it, through `/proc/self/fd`, which names the folder opened rather than a path that could
- * change, and none of them, nor the file, through a link (`O_NOFOLLOW`). It fails closed where `/proc` can't be read.
- */
-function openByDescriptors(root, parts) {
-  const directory = constants.O_RDONLY | constants.O_DIRECTORY
-  let folder = openSync(root, directory)
-  try {
-    for (const part of parts.slice(0, -1)) {
-      let next
-      try {
-        next = openSync(`/proc/self/fd/${folder}/${part}`, directory | constants.O_NOFOLLOW)
-      } catch (error) {
-        if (error instanceof Error && 'code' in error && error.code === 'ENOTDIR')
-          throw Object.assign(new Error(`${part} is a link, not a folder`, {cause: error}), {code: 'ELOOP'})
-        throw error
-      }
-      closeSync(folder)
-      folder = next
-    }
-    return openSync(`/proc/self/fd/${folder}/${parts.at(-1) ?? ''}`, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW)
-  } finally {
-    closeSync(folder)
-  }
-}
-/**
- * Opens the file `parts` below `root` (already resolved) without following a link at any component, even one swapped in
- * after the path was checked: on macOS the kernel refuses one at any component (`O_NOFOLLOW_ANY`), and on Linux and
- * other systems each folder is opened relative to the last ({@link openByDescriptors}). Node can't open a file relative
- * to its folder on Windows, so there the path is checked again after the read ({@link recheckedOnWindows}): a link or
- * junction in the revision is refused, but one another process swaps in and out again while the file is opened isn't
- * caught. A definition that declares `extractor.linkFree` for Windows is read from the runner's copy instead, where no
- * link can be. Windows has no non-blocking open, nor FIFOs to swap in.
- */
-function openWithoutLinks(root, parts) {
-  if (process.platform === 'win32') return openSync(join(root, ...parts), constants.O_RDONLY)
-  else if (process.platform === 'darwin') return openSync(join(root, ...parts), constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY)
-  else return openByDescriptors(root, parts)
-}
-/**
- * On Windows, checks the path again once the file is read: every component still a directory and no link, and the path
- * still the file read. It narrows the time a junction swapped in could go unseen ({@link openWithoutLinks}); it can't
- * close it.
- */
-function recheckedOnWindows(root, normalized, given, path, opened) {
-  if (process.platform !== 'win32') return
-  beneath(root, normalized, given)
-  const named = lstatSync(path)
-  if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
-}
-/**
- * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. The path is checked
- * through directories alone, then opened without following a link below the root, even one swapped in after the check
- * ({@link openWithoutLinks}), and must still name the very file opened. A FIFO swapped in for the file is
- * never waited on.
- */
-function readBeneath(root, normalized, given, limit) {
-  beneath(root, normalized, given)
-  const real = realpathSync(root)
-  const parts = normalized.split('/')
-  const path = join(real, ...parts)
-  let descriptor
-  try {
-    descriptor = openWithoutLinks(real, parts)
-  } catch (error) {
-    if (refusedLink(error)) throw new Error(`Extractor input may not traverse symlinks: ${given}`, {cause: error})
-    throw new Error(`Cannot open ${path}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
-  }
-  try {
-    const opened = fstatSync(descriptor)
-    if (!opened.isFile()) throw new Error(`Not a regular file: ${path}`)
-    const named = lstatSync(path)
-    if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
-    if (opened.size > limit) throw new Error(`${path} exceeds ${limit} bytes`)
-    const bound = limit + 1
-    const chunks = []
-    let length = 0
-    while (length < bound) {
-      const chunk = Buffer.alloc(Math.min(bound - length, Math.max(opened.size + 1 - length, READ_CHUNK_BYTES)))
-      const read = readSync(descriptor, chunk, 0, chunk.length, null)
-      if (read === 0) break
-      chunks.push(chunk.subarray(0, read))
-      length += read
-    }
-    if (length > limit) throw new Error(`${path} exceeded ${limit} bytes while reading`)
-    recheckedOnWindows(root, normalized, given, path, opened)
-    return Buffer.concat(chunks, length)
-  } finally {
-    closeSync(descriptor)
-  }
-}
 // src/extractor/objects-reader.ts
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
@@ -2783,6 +2836,15 @@ var Revision = class {
     this.#inScope(project, relative)
     this.#noLinkOnTheWay(path, relative)
     return this.#listedNames().has(path) || this.#listedDirectories().has(path)
+  }
+  /**
+   * Whether `path` (repository-relative) is one of the revision's own files or a folder holding some, among all of them
+   * whatever the scope: for an anchor only the declared scope's globs hold, which reading would refuse.
+   */
+  holds(path) {
+    const inside = `${path}/`
+    const names = this.#listedNames()
+    return names.has(path) || [...names].some(name => name.startsWith(inside))
   }
   /** Whether `relative`, a path in the project `project`, is a folder of the revision: see `Request.isDir`. */
   isDir(project, relative) {
@@ -4396,6 +4458,19 @@ var Request = class {
     return repositoryPath(this.project, relative)
   }
   /**
+   * `declared`, a path the definition declares (an input naming a file or folder to read), as a path in the project to
+   * read it by, with its `.` and `..` steps resolved by their text: it may leave the project, never the repository. One
+   * that holds a `\` is an error saying to use `/`, on every system, as is one that is absolute or climbs above the
+   * repository. It is the Rust SDK's `Context::declared_path`: `request.readText(request.declaredPath(input))`. Read a
+   * file the revision lists ({@link Request.files}) by its path as listed instead, which may hold a `\` where the system
+   * allows one.
+   */
+  declaredPath(declared) {
+    refuseBackslash(declared)
+    repositoryPath(this.project, declared)
+    return lexical(declared)
+  }
+  /**
    * The bytes of `relative`, a file of the revision (a path in the project, `/`-separated), at most `maxBytes`. It is
    * never read through a symlink, and only when it is one of the revision's own files ({@link Request.files}, with the
    * build outputs the definition declares): within the declared scope, and among its files (a file Git ignores in a
@@ -4434,18 +4509,30 @@ var Request = class {
   }
   /**
    * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
-   * is one of the project's `files()` or a folder holding some. `result()` reports the subject's `presence`: `absent`
+   * is one of the revision's files or a folder holding some. `result()` reports the subject's `presence`: `absent`
    * when no anchor checked exists (the extraction must then have no items, and names those anchors in
    * `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't
-   * missing. Don't check inputs whose absence leaves the subject in place this way.
+   * missing. Don't check inputs whose absence leaves the subject in place this way. The path is one the definition
+   * declares: its `.` and `..` steps are resolved by their text, so it may leave the project but never the repository,
+   * and one that holds a `\` or is absolute is an error. It is checked as {@link Request.exists} checks a path, or
+   * among the listed files when only the declared scope's globs hold it.
    */
   subjectExists(path) {
     const name = anchorName(path)
-    requireInScope(name, this.project, this.repository)
-    const files = this.#listing()
-    const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
+    const resolved = anchorPath(path, name, this.project)
+    requireInScope(path, name, this.project, this.repository)
+    const exists = !name || this.#anchorExists(name, resolved)
     recordAnchor(name, exists)
     return exists
+  }
+  /**
+   * Whether the anchor `name`, at the repository path `resolved`, exists: as {@link Request.exists} tells, or among all
+   * the listed files when only the declared scope's globs hold it, as reading it would be refused.
+   */
+  #anchorExists(name, resolved) {
+    const {scope} = this.repository
+    if (scope && !inDeclaredScope(scope, resolved)) return this.#revision.holds(resolved)
+    else return this.exists(name)
   }
   /**
    * Whether `relative`, a path in the project, is a file of the revision or a folder holding some, as the Rust SDK's
@@ -4486,11 +4573,12 @@ var Request = class {
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
    * character) matches one of `files`, by default the project's `files()`. One that matches none is a missing input when no anchor exists.
    * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is
-   * matched within the scope.
+   * matched within the scope. Its `.` and `..` steps are resolved by their text, as a path anchor's are, and one that
+   * climbs above the repository, holds a `\` or is absolute is an error.
    */
   subjectMatches(pattern, files = this.#listing()) {
-    const name = anchorName(pattern, {glob: true})
-    requireInScope(name, this.project, this.repository, {glob: true})
+    const name = globAnchor(pattern, this.project)
+    requireInScope(pattern, name, this.project, this.repository, {glob: true})
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
     recordAnchor(name, matches)

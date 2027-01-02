@@ -189,6 +189,11 @@ test('a selection with . or .. segments is read lexically, out of the project bu
   assert.deepEqual(await ids('src/x/../orders.controller.ts'), ['route:/orders GET'])
   assert.deepEqual(await ids(['src', '../libs']), ['route:/orders GET'])
   assert.deepEqual(await ids('../libs/shared.controller.ts'), ['route:/shared GET'])
+  // A glob's `.` and `..` segments are resolved by their text too, so it selects what its anchor names.
+  assert.deepEqual(await ids('src/x/../*.controller.ts'), ['route:/orders GET'])
+  // A declared selection separates its folders with `/` alone, on every system.
+  const backslash = await failure(() => nested('src\\orders.controller.ts'))
+  assert.match(backslash.message, /Use \/ to separate the folders of a declared path, not \\: src\\orders\.controller\.ts/u)
   const missing = await nested('src/./gone.ts')
   assert.equal(missing.presence, 'absent')
   assert.deepEqual(missing.missingInputs, ['src/./gone.ts'])

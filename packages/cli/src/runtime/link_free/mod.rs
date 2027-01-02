@@ -25,7 +25,7 @@ use super::{
     capture::{copy_limit, copy_limit_text},
     constants::NOTED_PATHS,
     placement::Placement,
-    scope::within,
+    scope::holds,
 };
 
 /// Whether `definition` declares a link-free copy for this operating system: a command extractor in its
@@ -85,7 +85,7 @@ impl Placement {
         }
         let listed: Vec<String> = serde_json::from_slice(&fs::read(files.path())?).context("The revision's file list")?;
         let mut paths: Vec<String> = match &self.scope {
-            Some(scope) => listed.into_iter().filter(|path| within(scope, path)).collect(),
+            Some(scope) => listed.into_iter().filter(|path| holds(scope, path)).collect(),
             None => listed,
         };
         paths.extend(

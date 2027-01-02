@@ -56,6 +56,11 @@ export interface InspectorHost {
    */
   revisionsNamed?: boolean
   /**
+   * The BCP 47 locale the view words and formats in, whoever reads it: a shared page written with `--locale`
+   * (`ProjectionOptions.locale`). Without it, the reader's browser's.
+   */
+  locale?: string
+  /**
    * Markers the page embedding the Inspector asks for on the presented projection's items, such as its comment counts,
    * following its changes (an `EmbeddingBridge`'s), and who hears that someone activated one.
    */

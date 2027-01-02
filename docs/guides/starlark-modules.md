@@ -307,3 +307,151 @@ def owners(context):
         if target["data"]["type"] == "application":
             context.value(target["id"], "owner", "apps")
 ```
+
+## SCIP file references
+
+`scip-file-references` offers the same, as `@projections/scip`:
+`"extractor": {"builtin": "scip-file-references", "script": "<path>.star"}`. Its
+`options` are `root`, and `index` or `indexer`, as the built-in read them.
+
+- **`load("@projections/scip", "scip")`** gives `scip.defaults(options)`; the
+  stage names `scip.INDEX`, `scip.DOCUMENTS`, `scip.DEFINITIONS`,
+  `scip.REFERENCES` and `scip.GRAPH`; a factory for each
+  (`scip.index(index = None, indexer = None, root = None)`,
+  `scip.documents(root = None)`, `scip.definitions()`, `scip.references()`,
+  `scip.graph()`); and `scip.VERSION`. An index stage runs the indexer only as
+  the definition's `inputs.indexer` and `inputs.root` say.
+- **The context** is the graph context the lockfile readers share (above), over
+  the files and which refers to which, after `scip.GRAPH`. What the index says
+  of a reference (`references`, `symbolCount`, `symbols`) stays as it says it,
+  and only the index draws a `references` relationship.
+
+```python
+load("@projections/scip", "scip")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for file in context.entities(kind = "file"):
+        if file["label"].startswith("src/"):
+            context.value(file["id"], "owner", "web")
+```
+
+## Code statistics
+
+`code-statistics` offers its own, as `@projections/code-counts`:
+`"extractor": {"builtin": "code-statistics", "script": "<path>.star"}`. Its
+`options` are the inputs the files stage reads (`include`, `exclude`,
+`defaultExcludes`, `languages` and `tests`), as the definition gives them.
+
+- **`load("@projections/code-counts", "counts")`** gives
+  `counts.defaults(options)`; the stage names `counts.FILES`, `counts.COUNTS`,
+  `counts.LANGUAGES` and `counts.ENTITIES`; a factory for each
+  (`counts.files(include = None, exclude = None, default_excludes = None, languages = None, tests = None)`,
+  `counts.counts()`, `counts.languages()`, `counts.entities()`); and
+  `counts.VERSION`. The files stage's factory reads its options as the
+  definition's inputs of the same names, and selects only among the files the
+  built-in reads.
+- **The context** is its own, and what it can do depends on where the stage
+  runs. Each read returns copies:
+
+| Method                         | Where the stage runs                 | What it does                                                                                                                                           |
+| ------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `files()`                      | after `FILES`                        | The files to count, in path order: `path`, `language` and `test`.                                                                                      |
+| `counted()`                    | after `COUNTS`                       | Each file counted: `path`, the `language` it counts toward, `test`, `code`, `comment`, `blank`, `lines`, `bytes`.                                      |
+| `languages()`                  | after `LANGUAGES`                    | Each language's counts, as its entity draws them, with the values stages gave it (`data`).                                                             |
+| `remove(path)`                 | after `FILES`, before `LANGUAGES`    | Leaves out a file: it isn't counted, or added up.                                                                                                      |
+| `classify(path, test = ...)`   | after `FILES`, before `LANGUAGES`    | Classifies a file as a test or not.                                                                                                                    |
+| `group(path, language)`        | after `COUNTS`, before `LANGUAGES`   | Counts a file toward a group of its own, such as `"Generated Go"`, drawn as a language.                                                                |
+| `value(language, name, value)` | after `LANGUAGES`, before `ENTITIES` | Sets one of a language's values: a string, number, bool or `None`. What its entity draws from the counts (`code`, `files`, …) isn't a script's to set. |
+| `warn(message, at = None)`     | anywhere                             | Reports a warning, at the file `at` names, else at the script's line.                                                                                  |
+
+A method that changes what a later stage of the built-in reads fails once that
+stage has run, and says where to put the stage instead.
+
+```python
+load("@projections/code-counts", "counts")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return counts.defaults(options).after(counts.COUNTS, stage("acme/generated", generated))
+
+def generated(context):
+    for file in context.counted():
+        if ".gen." in file["path"]:
+            context.group(file["path"], "Generated " + file["language"])
+```
+
+## Repository map
+
+`repository-map` offers the same, as `@projections/repository-layout`:
+`"extractor": {"builtin": "repository-map", "script": "<path>.star"}`. Its
+`options` are `include`, `exclude` and `lines`, as the definition gives them.
+
+- **`load("@projections/repository-layout", "layout")`** gives
+  `layout.defaults(options)`; the stage names `layout.FILES`, `layout.LINES` and
+  `layout.TREE`; a factory for each
+  (`layout.files(include = None, exclude = None)`,
+  `layout.lines(count = False)`, `layout.tree()`); and `layout.VERSION`. The
+  factories read their options as the definition's inputs of the same names, and
+  the entity limit is always the definition's.
+- **The context** is the graph context the lockfile readers share (above), over
+  the directories and files, after `layout.TREE`. What the revision's files say
+  of each (`path`, `size`, `lines`) stays as they say it, and only the tree
+  stage draws a `contains` relationship. Removing a directory removes everything
+  in it.
+
+```python
+load("@projections/repository-layout", "layout")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return layout.defaults(options).after(layout.TREE, stage("acme/generated", generated))
+
+def generated(context):
+    for directory in context.entities(kind = "directory"):
+        # One inside another generated directory went with it.
+        if directory["label"] == "generated" and context.entity(directory["id"]):
+            context.remove(directory["id"])
+```
+
+## Command output
+
+`command-output` offers its own, as `@projections/command-results`:
+`"extractor": {"builtin": "command-output", "script": "<path>.star"}`. Its
+`options` are the definition's `commands`. A script only shapes what the
+built-in's run stage captured: it never runs a command. Its commands stage runs
+only the commands the definition names, as the definition names them, so the CLI
+checks each program and keys its cache by them; a script that gives
+`results.defaults` other commands fails before anything runs.
+
+- **`load("@projections/command-results", "results")`** gives
+  `results.defaults(options)`; the stage names `results.COMMANDS`, `results.RUN`
+  and `results.ENTITIES`; a factory for each (`results.commands()`,
+  `results.run()`, `results.entities()`); and `results.VERSION`.
+- **The context** is its own, over what each command printed, after
+  `results.RUN`. Each read returns copies:
+
+| Method                   | Where the stage runs           | What it does                                                                                                                 |
+| ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `outputs()`              | after `RUN`                    | Each output, in the order the definition names its command: `id`, `label`, `presentation`, `text`, `data`.                   |
+| `output(id)`             | after `RUN`                    | One output, or `None`.                                                                                                       |
+| `text(id, text)`         | after `RUN`, before `ENTITIES` | Replaces an output's text, checked as a command's own output is: at most 256 KiB, without control characters.                |
+| `value(id, name, value)` | after `RUN`, before `ENTITIES` | Sets one of an output's values: a string, number, bool or `None`. Its `text` and `presentation` aren't values a script sets. |
+| `remove(id)`             | after `RUN`, before `ENTITIES` | Leaves an output out.                                                                                                        |
+| `warn(message)`          | after `RUN`                    | Reports a warning at the script's line.                                                                                      |
+
+```python
+load("@projections/command-results", "results")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return results.defaults(options).after(results.RUN, stage("acme/steady", steady))
+
+def steady(context):
+    for output in context.outputs():
+        lines = [line for line in output["text"].split("\n") if not line.startswith("Generated at ")]
+        context.text(output["id"], "\n".join(lines))
+```

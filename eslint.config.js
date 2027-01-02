@@ -123,6 +123,7 @@ export default defineConfig(
             'packages/host/inspector/vite.config.ts',
             'packages/host/core/build/*.d.mts',
             'packages/host/core/scripts/*.d.mts',
+            'tools/scripts/*.d.mts',
           ],
           defaultProject: 'tsconfig.base.json',
           maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 12,

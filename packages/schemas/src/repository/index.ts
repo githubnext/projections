@@ -13,6 +13,12 @@ export interface RepositorySchema {
 
 export const repositorySchemas: RepositorySchema[] = [
   {name: 'portability', title: 'Portability exceptions', files: '.portability.yaml', schema: tooling.PortabilitySchema},
+  {
+    name: 'privileged-triggers',
+    title: 'Privileged workflow triggers',
+    files: '.github/privileged-triggers.yaml',
+    schema: tooling.PrivilegedTriggersSchema,
+  },
   {name: 'change-hues', title: 'Change hue exceptions', files: '.change-hues.yaml', schema: tooling.ChangeHuesSchema},
   {name: 'built-ins', title: 'Built-ins from public parts', files: '.built-ins/*/*.yaml', schema: tooling.BuiltInsSchema},
   {

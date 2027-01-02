@@ -12,6 +12,7 @@ import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
 import {fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {guarantees} from './guarantees.mjs'
 import {native} from './native.mjs'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
@@ -210,6 +211,7 @@ const families = {
       ? {value: requestFrom(JSON.stringify(testCase.value)).toJSON()}
       : {value: structuredClone(testCase.value)},
   composition,
+  guarantees,
   preservation,
   'well-formed': wellFormed,
   failures,

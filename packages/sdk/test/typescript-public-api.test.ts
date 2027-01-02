@@ -19,6 +19,7 @@ import {
   failureOf,
   type Pipeline,
   TYPESCRIPT_PUBLIC_API,
+  TYPESCRIPT_PUBLIC_API_GUARANTEES,
   type Warned,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
 import {BETA, withConventions} from './typescript-public-api/conventions.ts'
@@ -168,6 +169,8 @@ test("a stage replacing a built-in stage under its name fails as an extension's,
   const root = await brokenClient(t)
   const replaced = withConventions({}).replace(TYPESCRIPT_PUBLIC_API.MEMBERS, {
     name: TYPESCRIPT_PUBLIC_API.MEMBERS,
+    // A replacement gives what the stage it replaces gave.
+    gives: [TYPESCRIPT_PUBLIC_API_GUARANTEES.MEMBERS_DRAWN],
     run() {
       throw new Error('No members for Ledger')
     },

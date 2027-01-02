@@ -15,6 +15,9 @@ import {
   TYPESCRIPT_PUBLIC_API,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
 
+/** A composition of typescript-public-api's stages. */
+type Composition = ReturnType<typeof defaults>
+
 // The repository's root, where the workspace installs `typescript`, as a project's checkout would.
 const checkout = realpathSync(fileURLToPath(new URL('../../../../', import.meta.url)))
 export const PACKAGE = '@fixture/widgets'
@@ -55,6 +58,8 @@ export interface Extract {
   readonly printed?: boolean
   /** A stage run after the built-in's `members`. */
   readonly stage?: ApiStage
+  /** The composition to extract with, given the built-in's (with `stage` and `printed`). */
+  readonly compose?: (pipeline: Composition) => Composition
 }
 
 /** The package written at `root` (by `writePackage`), extracted by the built-in's stages. */
@@ -75,7 +80,7 @@ export async function extractAt(root: string, files: readonly string[], options:
   const stage = options.stage
   const base = stage ? defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, stage) : defaults()
   const pipeline = options.printed === false ? base : base.after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, printed())
-  return build(await analyze(context), pipeline)
+  return build(await analyze(context), options.compose ? options.compose(pipeline) : pipeline)
 }
 
 /** A package of `files`, written to a temporary directory and extracted. */

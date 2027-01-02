@@ -107,11 +107,11 @@ declarations for drivers you don't use):
 
 The SDK's entries for an extractor are:
 
-| Import                                          | What it has                                                                                                                                                           |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@githubnext/projections-sdk/extractor`         | The request (`request`, `Request`), the extraction (`extraction`, `result`, `fail`, `warn`), and the pipeline (`Pipeline`, `Stage`, `Context`, `Graph`, `stageNames`) |
-| `@githubnext/projections-sdk/extractor/options` | `parseOptions`, to read the definition's `inputs` into typed options against a schema                                                                                 |
-| `@githubnext/projections-sdk/extractor/testing` | `fixtureRequest`, `isolated`, `matchGolden` and `compose`, for tests                                                                                                  |
+| Import                                          | What it has                                                                                                                                                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@githubnext/projections-sdk/extractor`         | The request (`request`, `Request`), the extraction (`extraction`, `result`, `fail`, `warn`), and the pipeline (`Pipeline`, `Stage`, `Context`, `Graph`, `stageNames`, `guarantees`, `checked`) |
+| `@githubnext/projections-sdk/extractor/options` | `parseOptions`, to read the definition's `inputs` into typed options against a schema                                                                                                          |
+| `@githubnext/projections-sdk/extractor/testing` | `fixtureRequest`, `isolated`, `matchGolden` and `compose`, for tests                                                                                                                           |
 
 The [TypeScript extractor SDK API](../reference/typescript-extractor-sdk.md)
 lists every export.

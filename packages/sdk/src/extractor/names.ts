@@ -1,6 +1,7 @@
 // The names an extractor uses: its namespace, the prefix of the IDs it adds (`shop:audit`), and its stage names, the
 // namespace, a slash and the stage's own name (`shop/audit`), exported as constants so a team's pipeline puts its
 // stages before or after the extractor's by name.
+import {say} from './messages.ts'
 
 /** A namespace or a stage's own name: lowercase words joined by hyphens, starting with a letter (`soft-delete`). */
 export const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u
@@ -36,6 +37,39 @@ export function stageNames<const Prefix extends string, const Keys extends Reado
   )
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Each key above is `namespace/key`, as the type says.
   return Object.freeze(names) as StageNames<Prefix, Keys>
+}
+
+/**
+ * A guarantee's value: its extractor's name, `/guarantee/` and its own name
+ * (`typescript-public-api/guarantee/internal-stripped`), so it never equals a stage's name (decision 0231).
+ */
+export type GuaranteeName = `${string}/guarantee/${string}`
+
+/** Guarantees, each its extractor and name as written: `guarantees('shop', {AUDITED: 'audited'}).AUDITED`. */
+export type Guarantees<Prefix extends string, Keys extends Readonly<Record<string, string>>> = {
+  readonly [Key in keyof Keys]: `${Prefix}/guarantee/${Keys[Key]}`
+}
+
+/**
+ * An extractor's guarantees, to export as constants beside its stage names (decision 0231): each of `keys` under
+ * `extractor`, so `guarantees('prisma', {TABLES_READ: 'tables-read'})` is `{TABLES_READ: 'prisma/guarantee/tables-read'}`,
+ * typed as written. Name each for the state it promises, and document what holds once it's given. Fails, with the SDK
+ * contract's words, on an extractor or name that isn't lowercase words joined by hyphens.
+ */
+export function guarantees<const Prefix extends string, const Keys extends Readonly<Record<string, string>>>(
+  extractor: Prefix,
+  keys: Keys,
+): Guarantees<Prefix, Keys> {
+  // Made as own properties, so a constant named `__proto__` is one too.
+  const values = Object.fromEntries(Object.entries(keys).map(([constant, name]) => [constant, guarantee(extractor, name)]))
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Each value above is `extractor/guarantee/name`, as the type says.
+  return Object.freeze(values) as Guarantees<Prefix, Keys>
+}
+
+/** The guarantee `name` of `extractor`; throws, with the SDK contract's words, when either isn't a valid name. */
+export function guarantee(extractor: string, name: string): GuaranteeName {
+  if (!NAME.test(extractor) || !NAME.test(name)) throw new RangeError(say('guaranteeName', {extractor, name}))
+  return `${extractor}/guarantee/${name}`
 }
 
 /** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */

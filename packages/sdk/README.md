@@ -148,18 +148,27 @@ const extended = defaults.before(LIBRARY.REACH, classifyWidgets)
 A stage's name is its extractor's namespace, a slash and its own name
 (`shop/classify-widgets`), and the type checks it. An extractor exports its
 names as constants: `stageNames('library', {REACH: 'reach'})` makes
-`{REACH: 'library/reach'}`. `Pipeline` operations return new pipelines and
-reject missing or duplicate names. `run` awaits each stage, reports failures
-with their name, and draws entries at the end. Use `Graph.draw` for IDs in your
-own namespace, and `Graph.connect` for relationships. `Graph.entity` is the
-lower-level built-in escape hatch; it does not enforce namespace ownership.
-`Context.entry` likewise lets a built-in add an entry in its reserved namespace;
-`addEntry` checks the namespace for extensions. Repeated entries keep their
-first data and add new steps. Each graph keeps the first item of a given ID
-within the same item type and emits items sorted by ID. Entity and relationship
-IDs cannot collide; relationship IDs cannot identify different endpoints or
-kinds. `Graph.connect` accepts an explicit ID for parallel relationships,
-otherwise it derives one. Data must be JSON objects.
+`{REACH: 'library/reach'}`. It exports what its stages promise as guarantees
+beside them ([decision 0231](../../.decisions/0231-stage-guarantees.md)):
+`guarantees('library', {ENTRIES_REACHED: 'entries-reached'})`, each
+`library/guarantee/<name>`. A stage `gives` some and `needs` some, and a
+guarantee in `gives` may be `checked(name, context => …)`. `Pipeline` operations
+return new pipelines and reject missing or duplicate names, and a replacement
+that doesn't give what the stage it replaces gave; `check()`, which `run` calls
+first, rejects a stage that needs a guarantee no stage before it gives, and
+`run` fails a stage whose checked guarantee doesn't hold once it has run. A
+reach stage gives `ENTRIES_REACHED` (as `sealEntries()` does), after which no
+entry can be added. `run` awaits each stage, reports failures with their name,
+and draws entries at the end. Use `Graph.draw` for IDs in your own namespace,
+and `Graph.connect` for relationships. `Graph.entity` is the lower-level
+built-in escape hatch; it does not enforce namespace ownership. `Context.entry`
+likewise lets a built-in add an entry in its reserved namespace; `addEntry`
+checks the namespace for extensions. Repeated entries keep their first data and
+add new steps. Each graph keeps the first item of a given ID within the same
+item type and emits items sorted by ID. Entity and relationship IDs cannot
+collide; relationship IDs cannot identify different endpoints or kinds.
+`Graph.connect` accepts an explicit ID for parallel relationships, otherwise it
+derives one. Data must be JSON objects.
 
 `compose` from `/extractor/testing` takes `builtIn` and `extend` callbacks that
 each perform a fresh analysis and run. It validates extraction structure and

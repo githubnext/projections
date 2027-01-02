@@ -246,7 +246,7 @@ function colliding(value) {
   else return void 0
 }
 /** An object's fields as `JSON.stringify` reads them: each serialized once (`serialized`), and those it leaves out gone. */
-function kept(value) {
+function kept$1(value) {
   return Object.fromEntries(
     Object.entries(value)
       .map(([key, item]) => [key, serialized(item, key)])
@@ -261,7 +261,7 @@ function writtenFields(fields, key) {
   const effective = serialized(fields, key)
   if (!isFields(effective)) return effective
   const path = /* @__PURE__ */ new Set([effective])
-  return Object.fromEntries(Object.entries(kept(effective)).map(([name, item]) => [name, writtenValue(item, path)]))
+  return Object.fromEntries(Object.entries(kept$1(effective)).map(([name, item]) => [name, writtenValue(item, path)]))
 }
 /**
  * A value `JSON.stringify` has already read (`serialized`) as the writer writes it: its numbers written, and among each
@@ -278,7 +278,7 @@ function writtenValue(value, path) {
   if (typeof value !== 'object' || value === null || path.has(value)) return value
   const within = /* @__PURE__ */ new Set([...path, value])
   if (Array.isArray(value)) return value.map((item, index) => writtenValue(serialized(item, String(index)), within))
-  const fields = kept(value)
+  const fields = kept$1(value)
   const escaped = colliding(fields)
   if (escaped === void 0) return Object.fromEntries(Object.entries(fields).map(([key, item]) => [key, writtenValue(item, within)]))
   else return {[`~${escaped[0]}`]: writtenValue(escaped[1], within)}
@@ -4711,6 +4711,27 @@ function stageNames(namespace, keys) {
   )
   return Object.freeze(names)
 }
+/**
+ * An extractor's guarantees, to export as constants beside its stage names (decision 0231): each of `keys` under
+ * `extractor`, so `guarantees('prisma', {TABLES_READ: 'tables-read'})` is `{TABLES_READ: 'prisma/guarantee/tables-read'}`,
+ * typed as written. Name each for the state it promises, and document what holds once it's given. Fails, with the SDK
+ * contract's words, on an extractor or name that isn't lowercase words joined by hyphens.
+ */
+function guarantees(extractor, keys) {
+  const values = Object.fromEntries(Object.entries(keys).map(([constant, name]) => [constant, guarantee(extractor, name)]))
+  return Object.freeze(values)
+}
+/** The guarantee `name` of `extractor`; throws, with the SDK contract's words, when either isn't a valid name. */
+function guarantee(extractor, name) {
+  if (!NAME.test(extractor) || !NAME.test(name))
+    throw new RangeError(
+      say('guaranteeName', {
+        extractor,
+        name,
+      }),
+    )
+  return `${extractor}/guarantee/${name}`
+}
 /** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */
 var Namespace = class {
   /** The namespace: lowercase words joined by hyphens. */
@@ -4726,6 +4747,91 @@ var Namespace = class {
     if (typeof key !== 'string' || !key) throw new RangeError(`Namespace ${this.name} needs a nonempty key`)
     return `${this.name}:${key}`
   }
+}
+// src/extractor/guarantees.ts
+/**
+ * What a reach stage gives once it has run: the entries are final, so a stage after it can't add one or a step. A
+ * reach stage declares it in its `gives`, as `sealEntries()` does for one that calls it.
+ */
+const ENTRIES_REACHED = guarantee('pipeline', 'entries-reached')
+/** `name`, checked by `check` once a stage that gives it has run (see {@link Guarantee}). */
+function checked(name, check) {
+  return Object.freeze({
+    name,
+    check,
+  })
+}
+/** The value of a guarantee a stage gives, with its check or without. */
+function valueOf(given) {
+  return typeof given === 'string' ? given : given.name
+}
+/**
+ * The SDK contract's words for the first stage of `stages` that needs a guarantee no stage before it gives, in the
+ * order they run, or `undefined` when each need is met.
+ */
+function unmet(stages) {
+  const gives = (stage, need) => (stage.gives ?? []).some(given => valueOf(given) === need)
+  for (const [index, stage] of stages.entries()) {
+    const need = (stage.needs ?? []).find(each => !stages.slice(0, index).some(earlier => gives(earlier, each)))
+    if (need !== void 0)
+      return unmetNeed(
+        stage,
+        need,
+        stages.slice(index + 1).find(later => gives(later, need)),
+      )
+  }
+}
+/** The SDK contract's words for `stage`'s `need`, which no stage before it gives, and `giver`, the first after it that does. */
+function unmetNeed(stage, need, giver) {
+  return giver
+    ? say('guaranteeGivenLater', {
+        stage: stage.name,
+        guarantee: need,
+        giver: giver.name,
+      })
+    : say('guaranteeNotGiven', {
+        stage: stage.name,
+        guarantee: need,
+      })
+}
+/**
+ * `stage`, in place of `replaced`: each guarantee it gives without a check keeps `replaced`'s, so a wrapper that skips
+ * the stage it wraps is still found out. Throws, with the SDK contract's words, when it doesn't give each guarantee
+ * `replaced` gave.
+ */
+function kept(replaced, stage) {
+  const gives = new Set((stage.gives ?? []).map(valueOf))
+  const dropped = (replaced.gives ?? []).map(valueOf).find(value => !gives.has(value))
+  if (dropped !== void 0)
+    throw new Error(
+      say('guaranteeDropped', {
+        stage: stage.name,
+        replaced: replaced.name,
+        guarantee: dropped,
+      }),
+    )
+  const checks = new Map((replaced.gives ?? []).flatMap(given => (typeof given === 'string' ? [] : [[given.name, given]])))
+  return {
+    ...stage,
+    gives: (stage.gives ?? []).map(given => (typeof given === 'string' ? (checks.get(given) ?? given) : given)),
+  }
+}
+/**
+ * What a pipeline does once `stage` has run over `context`: runs the check of each guarantee it gives that has one,
+ * throwing with the SDK contract's words when one doesn't hold, then records the guarantees it gave. A library that
+ * runs its stages itself, rather than through `Pipeline.run`, calls it after each.
+ */
+function gave(stage, context) {
+  const gives = stage.gives ?? []
+  for (const given of gives)
+    if (typeof given !== 'string' && !given.check(context))
+      throw new Error(
+        say('guaranteeBroken', {
+          stage: stage.name,
+          guarantee: given.name,
+        }),
+      )
+  context.gave(gives.map(valueOf))
 }
 // src/extractor/pipeline.ts
 /** The same relationship ID convention as the Go pilot. */
@@ -4831,7 +4937,8 @@ var Context = class {
   /** The extraction's metadata, which stages may add to. */
   metadata = {}
   startingPoints = /* @__PURE__ */ new Map()
-  entriesSealed = false
+  /** The guarantees the stages that have run gave. */
+  given = /* @__PURE__ */ new Set()
   /** A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. */
   constructor(analysis, reserved) {
     this.analysis = analysis
@@ -4855,7 +4962,7 @@ var Context = class {
   }
   /** Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. */
   entry(node, steps) {
-    if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the stage before reach')
+    if (this.given.has(ENTRIES_REACHED)) throw new Error('Entries cannot be added after reach; put the stage before reach')
     checkNode(node)
     const existing = this.startingPoints.get(node.id)
     if (existing) {
@@ -4869,7 +4976,7 @@ var Context = class {
         return [...entrySteps]
       },
       run: step => {
-        if (this.entriesSealed) throw new Error('Entry steps cannot be added after reach')
+        if (this.given.has(ENTRIES_REACHED)) throw new Error('Entry steps cannot be added after reach')
         if (!entrySteps.includes(step)) entrySteps.push(step)
       },
     }
@@ -4881,9 +4988,17 @@ var Context = class {
   entries() {
     return [...this.startingPoints.values()]
   }
-  /** Called by a reach stage before consuming entries. */
+  /** Called by a reach stage before consuming entries: it gives {@link ENTRIES_REACHED}, as declaring it does. */
   sealEntries() {
-    this.entriesSealed = true
+    this.gave([ENTRIES_REACHED])
+  }
+  /** Whether a stage that has run gave the guarantee `name`. */
+  has(name) {
+    return this.given.has(name)
+  }
+  /** That a stage that has run gave `names`: what the pipeline records as each stage finishes. */
+  gave(names) {
+    for (const name of names) this.given.add(name)
   }
   /** Draw entries even when the pipeline has no reach stage. */
   finish() {
@@ -4912,10 +5027,12 @@ var Pipeline = class Pipeline {
     }
     this.stages = Object.freeze(
       stages.map(stage => {
-        const {name, run} = stage
+        const {name, run, gives = [], needs = []} = stage
         return Object.freeze({
           name,
           run: context => run.call(stage, context),
+          gives: Object.freeze([...gives]),
+          needs: Object.freeze([...needs]),
         })
       }),
     )
@@ -4943,10 +5060,15 @@ var Pipeline = class Pipeline {
     const index = this.index(name, 'after') + 1
     return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
   }
-  /** A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. */
+  /**
+   * A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage, or when `stage`
+   * doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps the replaced
+   * stage's.
+   */
   replace(name, stage) {
     const index = this.index(name, 'in place of')
-    return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+    const replacement = this.stages[index] ? kept(this.stages[index], stage) : stage
+    return new Pipeline([...this.stages.slice(0, index), replacement, ...this.stages.slice(index + 1)])
   }
   /** A new pipeline without the stage named `name`; throws when it has no such stage. */
   without(name) {
@@ -4954,16 +5076,28 @@ var Pipeline = class Pipeline {
     return new Pipeline([...this.stages.slice(0, index), ...this.stages.slice(index + 1)])
   }
   /**
-   * Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure
-   * rejects with `Stage "<name>" failed`, the stage's error as its `cause`.
+   * Throws, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such need,
+   * in the order the stages run (decision 0231).
+   */
+  check() {
+    const failure = unmet(this.stages)
+    if (failure !== void 0) throw new Error(failure)
+  }
+  /**
+   * Checks the pipeline's guarantees ({@link Pipeline.check}), then runs each stage over `context`, in order, awaiting
+   * each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as
+   * its `cause`; a guarantee it gives whose check then finds it doesn't hold rejects with the SDK contract's words.
    */
   async run(context) {
-    for (const stage of this.stages)
+    this.check()
+    for (const stage of this.stages) {
       try {
         await stage.run(context)
       } catch (error) {
         throw stageFailure(stage.name, error)
       }
+      gave(stage, context)
+    }
     context.finish()
   }
 }
@@ -5098,6 +5232,7 @@ async function generations(request) {
 export {
   Context,
   DEFAULT_SCHEMA,
+  ENTRIES_REACHED,
   Graph,
   MAX_BASIS_PARTS,
   MAX_BASIS_PART_BYTES,
@@ -5115,10 +5250,14 @@ export {
   basis,
   basisDigest,
   canonicalJson,
+  checked,
   estimateTokens,
   extraction,
   fail,
+  gave,
   generations,
+  guarantee,
+  guarantees,
   log,
   readRequest,
   relationshipId,

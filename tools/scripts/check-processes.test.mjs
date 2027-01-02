@@ -96,8 +96,15 @@ test("a test-only item's generics, where clause, closure types and nested module
     '    || Command::new("sh")',
     '};',
     'fn chosen() { Command::new("f"); }',
+    '#[cfg(test)]',
+    'static OPTIONAL: Option<fn() -> Command> = if cfg!(windows) {',
+    '    Some(|| Command::new("cmd"))',
+    '} else {',
+    '    Some(|| Command::new("sh"))',
+    '};',
+    'fn optional() { Command::new("g"); }',
   ].join('\n')
-  assert.deepEqual(findings(text, rust), [7, 13, 23, 26, 33])
+  assert.deepEqual(findings(text, rust), [7, 13, 23, 26, 33, 40])
 })
 
 test('an attribute in a comment or a string compiles nothing out', () => {

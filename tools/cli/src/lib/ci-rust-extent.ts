@@ -2,7 +2,8 @@
 // from the tokens of ci-rust-tokens.ts and without a parser. Measured against tree-sitter over this repository's 418 OS
 // cfg attributes (2026-12-21), it ends none early; where they differ, tree-sitter can't see the code (attributes inside
 // a macro's tokens, Rust 2024's `unsafe extern`).
-import {bracket, itemLine} from './ci-rust-brackets.ts'
+import {bracket} from './ci-rust-brackets.ts'
+import {itemLine} from './ci-rust-items.ts'
 import {afterAttributes, type Place, type Token} from './ci-rust-tokens.ts'
 import {attributeLookahead} from '../constants.ts'
 

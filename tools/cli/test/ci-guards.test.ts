@@ -155,6 +155,9 @@ test("an inner OS guard covers the block it's in, not the whole file", () => {
     '}', // 8
   ].join('\n')
   assert.deepEqual(guardedLines(function_), [{from: 2, to: 8}])
+  // A `;` in a parameter's array type doesn't start the item over.
+  const array = ['pub fn pack(', '    value: [u8; 7],', ') -> u8 {', '    #![cfg(windows)]', '    value[0]', '}'].join('\n')
+  assert.deepEqual(guardedLines(array), [{from: 1, to: 6}])
 })
 
 test('an OS guard in a comment or a string guards nothing', () => {
@@ -181,6 +184,17 @@ test("a guarded static's value is read to its semicolon, past the blocks and ope
     'fn after() {}', // 7
   ].join('\n')
   assert.deepEqual(guardedLines(rust), [{from: 1, to: 6}])
+  // After a type that ends in `>`, ` =` still starts the value.
+  const generic = [
+    '#[cfg(windows)]',
+    'static SHELL: Option<fn() -> u8> = if cfg!(target_env = "msvc") {',
+    '    None',
+    '} else {',
+    '    None',
+    '};',
+    'fn after() {}',
+  ].join('\n')
+  assert.deepEqual(guardedLines(generic), [{from: 1, to: 6}])
 })
 
 test("a semicolon inside an item's signature doesn't end its guard", () => {

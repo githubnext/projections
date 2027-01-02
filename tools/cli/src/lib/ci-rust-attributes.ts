@@ -28,15 +28,19 @@ const innerCfg = ['!', '[', 'cfg', '(']
 export function cfgAttributes(lines: readonly string[]): CfgAttribute[] {
   const all = [...tokens(lines, {line: 0, column: 0})]
   const found: CfgAttribute[] = []
-  // The braces open at each token, each with the line its item starts on (the first token after the `;`, `{` or `}`
-  // before it): the innermost is the block an inner attribute there applies to.
+  // The braces open at each token, each with the line its item starts on (the first token after the `{`, `}` or `;`
+  // before it, a `;` in a signature's brackets, `[u8; 7]`, aside): the innermost is the block an inner attribute there
+  // applies to.
   const braces: {brace: Place; start: number}[] = []
   let start: number | undefined
+  let bracketed = 0
   for (const [index, token] of all.entries()) {
     start ??= token.line
+    if (token.text === '(' || token.text === '[') bracketed++
+    else if ((token.text === ')' || token.text === ']') && bracketed > 0) bracketed--
     if (token.text === '{') braces.push({brace: token, start})
     else if (token.text === '}') braces.pop()
-    if ([';', '{', '}'].includes(token.text)) start = undefined
+    if (token.text === '{' || token.text === '}' || (token.text === ';' && bracketed === 0)) start = undefined
     if (token.text !== '#' || lines[token.line]?.search(/\S/u) !== token.column) continue
     const follows = (expected: readonly string[]) => expected.every((text, offset) => all[index + 1 + offset]?.text === text)
     const inner = follows(innerCfg)

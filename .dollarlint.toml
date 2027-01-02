@@ -163,6 +163,9 @@ exclude = [
   "packages/comparators/rules/tests/fixtures/messages.json",
   "packages/extractors/sdk/messages/en.json",
   "packages/extractors/sdk/tests/fixtures/messages.json",
+  # The Action's English catalog for its pull request comment: MessageFormat 2 sources by message ID, which its tests
+  # format.
+  "packages/integrations/github-action/messages/en.json",
 ]
 
 [schemas]

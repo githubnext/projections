@@ -163,9 +163,11 @@ pub(crate) fn write(extraction: &mut Map<String, Value>) {
 /// [`crate::Context::finish`], writes it again. Each value of its items' `data` and its `metadata` is read as a replayed
 /// generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that
 /// starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers
-/// never escaped as real objects. Anything but an object is left as it is.
+/// never escaped as real objects. Its `correspondence`, which the runner writes and extractors don't, is left out: the
+/// runner writes it again when the definition configures it. Anything but an object is left as it is.
 pub fn read_written(extraction: &mut Value) {
     if let Value::Object(extraction) = extraction {
+        extraction.remove("correspondence");
         free_form(extraction, |fields| {
             for value in fields.values_mut() {
                 *value = decode(value.take());

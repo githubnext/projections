@@ -119,6 +119,7 @@ pub(super) const MIN_CONTAINER_FILE_BYTES: u64 = 64 * 1024 * 1024;
 pub(super) const READER_BOUND: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How the runner resolves and matches a scope, as `projections check` records with each scope it verifies: a record
-/// made by another (a file input that held a directory of its name, a built-in's bracketed path read as a glob) no
-/// longer vouches for a scope. Raise it whenever resolving or matching a scope changes.
-pub(super) const SCOPE_RESOLUTION: u64 = 2;
+/// made by another (a file input that held a directory of its name, a built-in's bracketed path read as a glob, a
+/// declared glob that named only the path of its text) no longer vouches for a scope. Raise it whenever resolving or
+/// matching a scope changes.
+pub(super) const SCOPE_RESOLUTION: u64 = 3;

@@ -212,7 +212,8 @@ is escaped with `~`: `Request.encode` does both, so an extractor never builds
 the form. `JSONNumber.exactNumberText` is the text it writes. `Generations`
 reads a replayed value's exact numbers back as `JSONNumber`s
 (`JSONNumber(exactNumber:)`), each written again as it was stored, even a
-double's text no `Double` holds (`1e+400`).
+double's text no `Double` holds (`1e+400`), as `Extractor.readWritten` does a
+written extraction's.
 
 An error that wraps another conforms to `ChainedError` (its `underlyingError`),
 as the SDK's own do, and so does Foundation's `NSError` with an

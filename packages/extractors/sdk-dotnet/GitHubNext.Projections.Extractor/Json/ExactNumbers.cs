@@ -117,6 +117,43 @@ internal static partial class ExactNumbers
     }
 
     /// <summary>
+    /// Reads <paramref name="extraction"/>'s free-form data, as a writer wrote it, back as its extractor held it
+    /// (<see cref="Decoded"/>): in its items' data and its metadata, each exact number as the number it is, and each
+    /// escaped key with one <c>~</c> less. Each item's data and the metadata are replaced, never changed in place.
+    /// </summary>
+    public static void Read(Extraction extraction)
+    {
+        foreach (var entity in extraction.Entities)
+        {
+            entity.Data = DecodedFields(entity.Data);
+        }
+
+        foreach (var relationship in extraction.Relationships)
+        {
+            relationship.Data = DecodedFields(relationship.Data);
+        }
+
+        extraction.Metadata = DecodedFields(extraction.Metadata);
+    }
+
+    /// <summary>Each value of <paramref name="fields"/> decoded, never the fields themselves: data isn't a form.</summary>
+    private static JsonObject? DecodedFields(JsonObject? fields)
+    {
+        if (fields is null)
+        {
+            return null;
+        }
+
+        var decoded = new JsonObject();
+        foreach (var (key, item) in fields)
+        {
+            decoded[key] = Decoded(item);
+        }
+
+        return decoded;
+    }
+
+    /// <summary>
     /// <paramref name="extraction"/> as the protocol's JSON, serialized with <paramref name="options"/> after its
     /// free-form data is written (<see cref="Write"/>). The extraction itself is left as it was, so writing it again
     /// writes the same, never escaping the exact numbers the first write made.

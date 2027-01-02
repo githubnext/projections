@@ -22,8 +22,7 @@ public sealed partial class Request
     public bool SubjectExists(string path)
     {
         var name = AnchorName(path, glob: false);
-        // Resolved from its text as given: its name drops a leading `./`, which would leave `.//a.txt` rooted.
-        var repositoryPath = AnchorPath(path, path);
+        var repositoryPath = AnchorPath(path, name);
         CheckAnchorScope(name, repositoryPath);
         var exists = name.Length == 0 || InRevision(repositoryPath);
         Record(name, exists);

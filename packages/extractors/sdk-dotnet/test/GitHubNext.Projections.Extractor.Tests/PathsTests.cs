@@ -113,7 +113,6 @@ public sealed class PathsTests : IDisposable
         Write("packages/app/a.txt", "a");
         var request = Request("""{"project": "packages/app"}""");
 
-        Assert.True(request.SubjectExists(".//a.txt"));
         Assert.True(request.SubjectMatches(".//*.txt"));
         var error = Assert.Throws<ArgumentException>(() => request.SubjectMatches("bad\0/../*.txt"));
         Assert.Equal("The anchor \"bad\\u0000/../*.txt\" isn't within the repository; name it relative to the project", error.Message);

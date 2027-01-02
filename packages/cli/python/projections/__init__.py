@@ -37,7 +37,20 @@ from ._messages import _quoted, _say
 from ._objects import _OBJECTS_LOCK
 from ._objects import GitObjects as _GitObjects
 from ._paths import MAX_READ_BYTES, ExtractorInputError
-from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
+from ._pipeline import (
+    Context,
+    Entry,
+    Graph,
+    Guarantee,
+    Namespace,
+    Pipeline,
+    Stage,
+    StageFailedError,
+    guarantee,
+    guarantees,
+    relationship_id,
+    stage_names,
+)
 from ._publish import _over_bound, _publish, _publish_to
 from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, log, set_summaries, warn
 from ._streams import _lf_output
@@ -69,6 +82,7 @@ __all__ = [
     "ExtractorInputError",
     "Generations",
     "Graph",
+    "Guarantee",
     "Namespace",
     "Pipeline",
     "Request",
@@ -87,6 +101,8 @@ __all__ = [
     "extraction",
     "fail",
     "generations",
+    "guarantee",
+    "guarantees",
     "log",
     "read_request",
     "read_written",

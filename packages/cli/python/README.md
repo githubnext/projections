@@ -202,6 +202,43 @@ stage that raises fails the run with `StageFailedError`
 (`Stage "turbo/tasks" failed`), which a failure's summary names in the SDK's
 words, never the error's message.
 
+A stage says what it needs an earlier stage to have done, and what it promises
+later ones, as guarantees
+([decision 0231](../../../.decisions/0231-stage-guarantees.md)), rather than
+relying on the stages' order or names. Export them beside your stage names, each
+named for the state it promises and documented with what holds once it's given:
+
+```python
+from projections import Guarantee, guarantees
+
+GUARANTEES = guarantees("turbo", TASKS_DRAWN="tasks-drawn")
+
+
+def drawn(context):
+    ids = {entity["id"] for entity in context.graph.entities()}
+    return all(f"turbo:{name}" in ids for name in context.analysis["tasks"])
+
+
+def tasks(prefix):
+    def run(context): ...
+
+    return Stage(NAMES.TASKS, run, gives=[Guarantee(GUARANTEES.TASKS_DRAWN, drawn)])
+
+
+def dependencies():
+    def run(context): ...
+
+    return Stage(NAMES.DEPENDENCIES, run, needs=[GUARANTEES.TASKS_DRAWN])
+```
+
+A stage `gives` a guarantee's value, or a `Guarantee` with a check that runs
+once the stage has run and fails it when the promise doesn't hold.
+`pipeline.check()`, which `run` calls before any stage runs, fails when a stage
+needs a guarantee no stage before it gives, and `replace` fails when the
+replacement doesn't give each guarantee the stage it replaces gave; one it gives
+without a check keeps the replaced stage's checks. Stages that declare none are
+checked for none.
+
 `projections.testing.compose()` checks that a composition keeps every item the
 built-in draws, unchanged, keeps its schema and draws the same extraction when
 run again, and returns the items it adds. `fixture_request()` makes a request

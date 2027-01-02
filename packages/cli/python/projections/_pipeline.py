@@ -1,6 +1,7 @@
 """The pipeline an extractor library runs (.decisions/0209): named stages over one shared context, which a team composes
-with stages of its own (`before`, `after`, `replace`, `without`), and the graph the stages add items to. The TypeScript,
-Rust, Go and C# SDKs have the same pipeline, with the same names and messages."""
+with stages of its own (`before`, `after`, `replace`, `without`), the guarantees its stages need and give (.decisions/0231)
+and the graph the stages add items to. The TypeScript, Rust, Go and C# SDKs have the same pipeline, with the same names
+and messages."""
 
 from __future__ import annotations
 
@@ -40,6 +41,29 @@ def stage_names(namespace: str, **keys: str) -> Any:
             raise ValueError(f"Invalid stage name {json.dumps(key)} for {constant}")
     names = namedtuple("StageNames", list(keys))  # noqa: PYI024 - its fields are the caller's constants
     return names(**{constant: f"{namespace}/{key}" for constant, key in keys.items()})
+
+
+def guarantee(extractor: str, name: str) -> str:
+    """The guarantee `name` of `extractor` (decision 0231): `<extractor>/guarantee/<name>`, so
+    `guarantee("typescript-public-api", "internal-stripped")` is `"typescript-public-api/guarantee/internal-stripped"`,
+    which never equals a stage's name. Fails, with the SDK contract's words, when either isn't lowercase words joined by
+    hyphens, starting with a letter."""
+    if not isinstance(extractor, str) or not isinstance(name, str) or not _NAME.match(extractor) or not _NAME.match(name):
+        raise ValueError(_say("guarantee_name", extractor=extractor, name=name))
+    return f"{extractor}/guarantee/{name}"
+
+
+def guarantees(extractor: str, **keys: str) -> Any:
+    """An extractor's guarantees, to export as constants beside its stage names: each of `keys` under `extractor`, so
+    `guarantees("prisma", TABLES_READ="tables-read").TABLES_READ` is `"prisma/guarantee/tables-read"`. Name each for the
+    state it promises (`tables-read`, not `tables`), and document what holds once it's given. Fails, with the SDK
+    contract's words, on an extractor or name that isn't lowercase words joined by hyphens, even with no names."""
+    # Checked on its own, so an extractor with no guarantees yet is still checked; the message then names no guarantee.
+    if not isinstance(extractor, str) or not _NAME.match(extractor):
+        raise ValueError(_say("guarantee_name", extractor=extractor, name=""))
+    values = {constant: guarantee(extractor, key) for constant, key in keys.items()}
+    names = namedtuple("Guarantees", list(keys))  # noqa: PYI024 - its fields are the caller's constants
+    return names(**values)
 
 
 class Namespace:
@@ -222,13 +246,99 @@ class Context(Generic[Analysis, Step]):
 
 
 @dataclass(frozen=True)
+class Guarantee(Generic[Analysis, Step]):
+    """A guarantee with a check: once a stage that gives it has run, `check` says whether its promise holds of the
+    context, and the run fails, naming the stage, when it doesn't. Give one where the check is cheap and meaningful; a
+    stage gives a guarantee without one as its value alone."""
+
+    #: Its value: its extractor, `/guarantee/` and its name, as `guarantee` makes it.
+    name: str
+    #: Whether its promise holds of the context, once a stage that gives it has run.
+    check: Callable[[Context[Analysis, Step]], bool]
+
+
+def _value(given: str | Guarantee[Any, Any]) -> str:
+    """The value of a guarantee a stage gives, with its check or without."""
+    return given.name if isinstance(given, Guarantee) else given
+
+
+def _declared(stage: object, field: str) -> tuple[Any, ...]:
+    """What `stage` declares it gives or needs (`field`): none for a stage that declares nothing."""
+    declared = getattr(stage, field, ())
+    # A lone value is a list of its characters to `tuple`, which would be a list of guarantees no stage gives.
+    if isinstance(declared, (str, Guarantee)):
+        raise TypeError(f"A stage's {field} is a list of guarantees")
+    return tuple(declared)
+
+
+@dataclass(frozen=True)
 class Stage(Generic[Analysis, Step]):
-    """A named stage of a pipeline: an operation over the shared context, run in the pipeline's order."""
+    """A named stage of a pipeline: an operation over the shared context, run in the pipeline's order. It may say what
+    it requires of earlier stages and what it promises later ones as guarantees (decision 0231): it `needs` one an
+    earlier stage `gives`, rather than relying on the order or names of the stages."""
 
     #: Its name: the extractor's namespace and its own (`turbo/tasks`), as `stage_names` makes it.
     name: str
     #: What it does over the shared context; what it raises fails the run, naming the stage.
     run: Callable[[Context[Analysis, Step]], None]
+    #: The guarantees it gives the stages after it: each a value, as `guarantee` makes it, or a `Guarantee`, whose check
+    #: runs once it has run.
+    gives: tuple[str | Guarantee[Analysis, Step], ...] = ()
+    #: The values of the guarantees it needs a stage before it to give.
+    needs: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Keeps what it gives and needs as tuples; fails on a lone guarantee where a list of them belongs."""
+        object.__setattr__(self, "gives", _declared(self, "gives"))
+        object.__setattr__(self, "needs", _declared(self, "needs"))
+
+
+def _unmet(stages: tuple[Any, ...]) -> str | None:
+    """The SDK contract's words for the first stage of `stages` that needs a guarantee no stage before it gives, in the
+    order they run, naming the first stage after it that gives it, if one does; `None` when each need is met."""
+    given = [{_value(each) for each in _declared(stage, "gives")} for stage in stages]
+    for index, stage in enumerate(stages):
+        for need in _declared(stage, "needs"):
+            if any(need in earlier for earlier in given[:index]):
+                continue
+            giver = next((later for later, gives in zip(stages[index + 1 :], given[index + 1 :]) if need in gives), None)
+            if giver is None:
+                return _say("guarantee_not_given", stage=stage.name, guarantee=need)
+            return _say("guarantee_given_later", stage=stage.name, guarantee=need, giver=giver.name)
+    return None
+
+
+def _kept(replaced: Any, stage: Any) -> Any:
+    """`stage`, in place of `replaced`: each guarantee it gives without a check keeps every check `replaced` declares of
+    it, all of which must hold, so a wrapper that skips the stage it wraps is still found out. Fails, with the SDK
+    contract's words, when it doesn't give each guarantee `replaced` gave."""
+    gives = _declared(stage, "gives")
+    values = {_value(each) for each in gives}
+    before = _declared(replaced, "gives")
+    dropped = next((_value(each) for each in before if _value(each) not in values), None)
+    if dropped is not None:
+        raise ValueError(_say("guarantee_dropped", stage=stage.name, replaced=replaced.name, guarantee=dropped))
+
+    def keep(given: Any) -> Any:
+        if isinstance(given, Guarantee):
+            return given
+        held = tuple(each.check for each in before if isinstance(each, Guarantee) and each.name == given)
+        if not held:
+            return given
+        return Guarantee(given, lambda context: all(check(context) for check in held))
+
+    kept = tuple(keep(each) for each in gives)
+    if all(now is then for now, then in zip(kept, gives)):
+        return stage
+    return Stage(stage.name, stage.run, kept, _declared(stage, "needs"))
+
+
+def _gave(stage: Any, context: Context[Any, Any]) -> None:
+    """Runs the check of each guarantee `stage` gives that has one, once it has run over `context`; fails, with the SDK
+    contract's words, when one doesn't hold."""
+    for given in _declared(stage, "gives"):
+        if isinstance(given, Guarantee) and not given.check(context):
+            raise RuntimeError(_say("guarantee_broken", stage=stage.name, guarantee=given.name))
 
 
 class StageFailedError(Exception):
@@ -262,24 +372,31 @@ def _stage_words(error: object) -> str | None:
     return None if said is None else said[0]
 
 
+def _named(stages: Iterable[Any]) -> tuple[Any, ...]:
+    """`stages`, as a tuple, each with a name and a `run`; fails, with the SDK contract's words, when two have one name."""
+    stages = tuple(stages)
+    names: set[str] = set()
+    for stage in stages:
+        name = getattr(stage, "name", None)
+        if not isinstance(name, str) or not name:
+            raise ValueError("A stage needs a name")
+        if not callable(getattr(stage, "run", None)):
+            raise TypeError(f"The stage `{name}` needs a run(context)")
+        if name in names:
+            raise ValueError(_say("stage_duplicate", name=name, stages=", ".join(each.name for each in stages)))
+        names.add(name)
+    return stages
+
+
 class Pipeline(Generic[Analysis, Step]):
-    """Immutable, ordered named stages."""
+    """Immutable, ordered named stages. A composition that names a stage it doesn't have, or has two stages with one
+    name, fails when it is composed; one in which a stage needs a guarantee no stage before it gives fails when it is
+    checked or run, before any stage runs."""
 
     def __init__(self, stages: Iterable[Stage[Analysis, Step]] = ()) -> None:
         """A pipeline of `stages`, in order; fails when two have one name, before any runs."""
-        stages = tuple(stages)
-        names: set[str] = set()
-        for stage in stages:
-            name = getattr(stage, "name", None)
-            if not isinstance(name, str) or not name:
-                raise ValueError("A stage needs a name")
-            if not callable(getattr(stage, "run", None)):
-                raise TypeError(f"The stage `{name}` needs a run(context)")
-            if name in names:
-                raise ValueError(_say("stage_duplicate", name=name, stages=", ".join(each.name for each in stages)))
-            names.add(name)
         #: Its stages, in the order they run.
-        self.stages: tuple[Stage[Analysis, Step], ...] = stages
+        self.stages: tuple[Stage[Analysis, Step], ...] = _named(stages)
 
     def _index(self, name: str, place: str) -> int:
         for index, stage in enumerate(self.stages):
@@ -299,18 +416,33 @@ class Pipeline(Generic[Analysis, Step]):
         return Pipeline((*self.stages[:index], *add, *self.stages[index:]))
 
     def replace(self, name: str, stage: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]:
-        """A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage."""
+        """A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, then when it
+        has a name twice, then when `stage` doesn't give each guarantee the one it replaces gave. A guarantee `stage`
+        gives without a check keeps every check the replaced stage declares of it, each of which must hold."""
         index = self._index(name, "in place of")
-        return Pipeline((*self.stages[:index], stage, *self.stages[index + 1 :]))
+        before, after = self.stages[:index], self.stages[index + 1 :]
+        # A name twice fails before a guarantee the replacement drops: a composition's names are checked first.
+        _named((*before, stage, *after))
+        return Pipeline((*before, _kept(self.stages[index], stage), *after))
 
     def without(self, name: str) -> Pipeline[Analysis, Step]:
         """A new pipeline without the stage named `name`; fails when it has no such stage."""
         index = self._index(name, "without")
         return Pipeline((*self.stages[:index], *self.stages[index + 1 :]))
 
+    def check(self) -> None:
+        """Fails, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such
+        need, in the order the stages run, naming the stage after it that gives it, if one does (decision 0231). An
+        extraction checks it before it reads anything, so no other failure comes first."""
+        failure = _unmet(self.stages)
+        if failure is not None:
+            raise ValueError(failure)
+
     def run(self, context: Context[Analysis, Step]) -> None:
-        """Runs each stage over `context`, in order, then draws the context's entries. A stage's failure raises
-        `StageFailedError` (`Stage "<name>" failed`) from the stage's error."""
+        """Checks the pipeline's guarantees (`check`), then runs each stage over `context`, in order, then draws the
+        context's entries. A stage's failure raises `StageFailedError` (`Stage "<name>" failed`) from the stage's error;
+        a guarantee it gives whose check then finds it doesn't hold raises, with the SDK contract's words."""
+        self.check()
         for stage in self.stages:
             try:
                 stage.run(context)
@@ -319,4 +451,5 @@ class Pipeline(Generic[Analysis, Step]):
                 # The name as written, quoted as the words quote it.
                 _raised[failure] = (str(failure), _message(STAGE_FAILED, stage=json.dumps(stage.name, ensure_ascii=False)))
                 raise failure from error
+            _gave(stage, context)
         context.finish()

@@ -16,7 +16,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import projections  # noqa: E402
-from projections import Context, Graph, Pipeline, Stage, StageFailedError, basis, basis_digest, generations  # noqa: E402
+from projections import Context, Graph, Guarantee, Pipeline, Stage, StageFailedError, basis, basis_digest, generations  # noqa: E402
 from projections import _report  # noqa: E402
 from projections.testing import UPDATE_GOLDEN, compose, fixture_request, isolated, match_golden  # noqa: E402
 
@@ -92,6 +92,30 @@ class PipelineTest(unittest.TestCase):
         del raised
         gc.collect()
         self.assertIsNone(failure())
+
+    def test_guarantees_are_the_extractor_then_guarantee_then_each_key(self):
+        names = projections.guarantees("prisma", TABLES_READ="tables-read", USES_DRAWN="uses-drawn")
+        self.assertEqual((names.TABLES_READ, names.USES_DRAWN), ("prisma/guarantee/tables-read", "prisma/guarantee/uses-drawn"))
+        with self.assertRaisesRegex(ValueError, "not `prisma` and `TablesRead`"):
+            projections.guarantees("prisma", TABLES_READ="TablesRead")
+        for extractor in ("Prisma", ""):
+            with self.assertRaisesRegex(ValueError, f"not `{extractor}` and ``"):
+                projections.guarantees(extractor)
+
+    def test_a_replacement_keeps_every_check_the_stage_it_replaces_declares(self):
+        stripped = projections.guarantee("typescript-public-api", "internal-stripped")
+        checks = [Guarantee(stripped, lambda context: "strip" in context.analysis), Guarantee(stripped, lambda context: "audit" in context.analysis)]
+        defaults = Pipeline([Stage("strip", lambda context: context.analysis.append("strip"), checks)])
+        wrapped = defaults.replace("strip", Stage("wrapped", lambda context: context.analysis.append("strip"), [stripped]))
+        with self.assertRaisesRegex(RuntimeError, "`wrapped` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold"):
+            wrapped.run(Context([]))
+        context = Context(["audit"])
+        wrapped.run(context)
+        self.assertEqual(context.analysis, ["audit", "strip"])
+
+    def test_a_stage_declares_a_list_of_guarantees(self):
+        with self.assertRaisesRegex(TypeError, "a list of guarantees"):
+            Stage("uses", lambda _context: None, needs=projections.guarantee("prisma", "tables-read"))
 
 
 class GeneratedValuesTest(unittest.TestCase):

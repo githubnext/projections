@@ -39,6 +39,7 @@ func main() {
 		"failures":       failures,
 		"result":         result,
 		"composition":    composition,
+		"guarantees":     guarantees,
 		"preservation":   preservation,
 		"contract":       contract,
 		"tokens":         tokens,

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor/pipeline"
 	"github.com/githubnext/projections/packages/extractors/sdk-go/goorm"
 )
 
@@ -344,5 +345,20 @@ func TestAnApplicationThatRegistersOnlyThroughAHouseWrapperIsPresentWithItsExten
 	plain := decode(t, []byte(extractionOf(t, files, goorm.Default, map[string]any{})))
 	if plain["presence"] != "absent" {
 		t.Errorf("presence %v", plain["presence"])
+	}
+}
+
+func TestABrokenGuaranteeFailsTheStageThatGivesItBeforeTheNextRuns(t *testing.T) {
+	stripped := pipeline.MustGuarantee[goorm.Database]("acme", "internal-stripped").Checked(func(*goorm.Database) bool { return false })
+	next := false
+	stages := goorm.Default(goorm.DefaultOptions()).Before(goorm.StageFiles,
+		goorm.Stage{Name: "acme/strip", Run: func(*goorm.Database) error { return nil }, Gives: []pipeline.Guarantee[goorm.Database]{stripped}},
+		goorm.Stage{Name: "acme/next", Run: func(*goorm.Database) error { next = true; return nil }})
+	want := "`acme/strip` gives `acme/guarantee/internal-stripped`, which doesn't hold once it has run"
+	if err := failure(t, fixed(stages)); err != want {
+		t.Errorf("got %q, want %q", err, want)
+	}
+	if next {
+		t.Error("the stage after the one whose guarantee broke ran")
 	}
 }

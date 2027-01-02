@@ -125,21 +125,6 @@ const messageFailNeedsSummary = "{function} needs a summary, a nonempty string, 
 // messageExtractorFailed is said when an extractor ends with an error that says nothing, which its failure report names.
 const messageExtractorFailed = "The extractor failed"
 
-// messageGuaranteeNotGiven is said when a stage needs a guarantee no stage before it gives, and none after it either.
-const messageGuaranteeNotGiven = "`{stage}` needs `{guarantee}`, which no stage before it gives"
-
-// messageGuaranteeGivenLater is said when a stage needs a guarantee only a stage after it gives.
-const messageGuaranteeGivenLater = "`{stage}` needs `{guarantee}`, which `{giver}` gives only after it runs: put `{stage}` after `{giver}`"
-
-// messageGuaranteeDropped is said when a stage replaces one that gives a guarantee and gives none of that name.
-const messageGuaranteeDropped = "`{stage}` replaces `{replaced}` without giving `{guarantee}`, which `{replaced}` gives: give it, or compose the stage another way"
-
-// messageGuaranteeBroken is said when a stage that gives a guarantee has run and the guarantee's check finds it doesn't hold.
-const messageGuaranteeBroken = "`{stage}` gives `{guarantee}`, which doesn't hold once it has run"
-
-// messageGuaranteeName is said when a guarantee's extractor or name isn't lowercase words joined by hyphens.
-const messageGuaranteeName = "a guarantee is named by lowercase words joined by hyphens, as `typescript-public-api` and `internal-stripped` are, not `{extractor}` and `{name}`"
-
 // messageNumberNotFinite is said when a value to write as JSON holds a number JSON cannot hold.
 const messageNumberNotFinite = "JSON numbers are finite, not {value}"
 

@@ -8,6 +8,21 @@
 // or one removed. A composition that names a stage it doesn't have, or has two stages with one name, fails when it is
 // checked or run, before any stage runs, with the first such failure, so an earlier stage's error can't hide it.
 //
+// A stage says what it requires of earlier stages and what it promises later ones as [Guarantee]s (decision 0231): it
+// Needs one an earlier stage Gives, rather than relying on the order or names of the stages. A composition in which a
+// stage needs a guarantee no earlier stage gives, or a replacement drops one the stage it replaces gave, fails when it
+// is checked or run, before any stage runs; a guarantee with a check fails the stage that gives it when, once that
+// stage has run, the check finds it doesn't hold. A stage that declares none is checked for none.
+//
+//	type Guarantee = pipeline.Guarantee[Context]
+//
+//	// InternalStripped holds once no internal declaration is left.
+//	var InternalStripped = pipeline.MustGuarantee[Context]("typescript-public-api", "internal-stripped").
+//		Checked(func(context *Context) bool { return !context.HasInternal() })
+//
+//	strip := Stage{Name: "typescript-public-api/strip", Run: stripInternal, Gives: []Guarantee{InternalStripped}}
+//	report := Stage{Name: "acme/report", Run: writeReport, Needs: []Guarantee{InternalStripped}}
+//
 // Preserve is the extension conformance harness: it holds an extension to building on the built-in rather than
 // changing what it finds.
 package pipeline
@@ -22,6 +37,10 @@ import (
 type Stage[State any] struct {
 	Name string
 	Run  func(*State) error
+	// Gives are the guarantees it gives the stages after it: once it has run, each one's checks must hold.
+	Gives []Guarantee[State]
+	// Needs are the guarantees it needs a stage before it to give. Their checks are the giver's, not its own.
+	Needs []Guarantee[State]
 	// failure is what's wrong with the composition, for the stage that reports it, which no name finds.
 	failure error
 }
@@ -96,24 +115,32 @@ func (p Pipeline[State]) unique() Pipeline[State] {
 	return p
 }
 
-// Check fails, saying what's wrong, when the composition names a stage it doesn't have or has two stages with one name:
-// an extraction checks it before it reads anything, so no other failure comes first.
+// Check fails, saying what's wrong, when the composition names a stage it doesn't have, has two stages with one name,
+// drops a guarantee in a replacement or runs a stage before any stage gives a guarantee it needs: an extraction checks
+// it before it reads anything, so no other failure comes first.
 func (p Pipeline[State]) Check() error {
 	for _, stage := range p {
 		if stage.failure != nil {
 			return stage.failure
 		}
 	}
-	return p.duplicate()
+	if err := p.duplicate(); err != nil {
+		return err
+	}
+	return p.unmet()
 }
 
-// Run checks the composition (Check), then runs each stage over state, in order.
+// Run checks the composition (Check), then runs each stage over state, in order, checking the guarantees each gives
+// once it has run ([Stage.Gave]).
 func (p Pipeline[State]) Run(state *State) error {
 	if err := p.Check(); err != nil {
 		return err
 	}
 	for _, stage := range p {
 		if err := stage.Run(state); err != nil {
+			return err
+		}
+		if err := stage.Gave(state); err != nil {
 			return err
 		}
 	}
@@ -141,16 +168,26 @@ func (p Pipeline[State]) After(name string, add ...Stage[State]) Pipeline[State]
 	return slices.Concat(p[:at+1], add, p[at+1:]).unique()
 }
 
-// Replace is p with the stage named name replaced by with. Without one, the composition fails when it runs.
+// Replace is p with the stage named name replaced by with. Without one, when with has another stage's name, or else
+// when with doesn't give each guarantee the stage it replaces gave, the composition fails when it runs. A guarantee with
+// gives without a check keeps the replaced stage's checks of it, each of which must hold.
 func (p Pipeline[State]) Replace(name string, with Stage[State]) Pipeline[State] {
 	p = p.unique()
 	at := p.index(name)
 	if at < 0 {
 		return p.missing("in place of", name)
 	}
+	kept, dropped := with.keeping(p[at])
 	out := slices.Clone(p)
-	out[at] = with
-	return out.unique()
+	out[at] = kept
+	// A name the replacement repeats is the composition's failure before any guarantee it drops.
+	if err := out.duplicate(); err != nil {
+		return out.failing(err)
+	}
+	if dropped != nil {
+		return out.failing(dropped)
+	}
+	return out
 }
 
 // Without is p without the stage named name. Without one, the composition fails when it runs. Two stages with one name

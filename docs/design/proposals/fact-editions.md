@@ -1,8 +1,12 @@
-# Fact editions: a fact missing on one side is never ambiguous
+# Fact fluency: a fact missing on one side is never ambiguous
 
 Status: accepted, under decision
-[0206](../../../.decisions/0206-unknown-rather-than-a-guess.md); nothing here is
-implemented yet. Its design questions are settled ([Settled](#settled)).
+[0206](../../../.decisions/0206-unknown-rather-than-a-guess.md). Its design
+questions are settled ([Settled](#settled)). The schema and Engine parts of
+rollout step 1 are implemented, for `api/v0`'s `contract` facts
+([fluency](../../contracts/fluency.md)); the rest is not yet. **Fluency** is how
+much of a schema or vocabulary an extractor understands: a level that rises as
+facts are added. An earlier draft called a fluency level an _edition_.
 
 A pull request's base is often extracted by an older release than its head, and
 one CLI compares both files. When a fact (a field of an item's `data`) is
@@ -27,8 +31,8 @@ sides know, recovering a fact from the declaration itself where they can.
   implication of the public API fidelity record and nothing else.
 - [0212](../../../.decisions/0212-schemas-evolve-additively.md), _additive
   schemas_. Everything here is additive within `v0`: optional envelope and item
-  fields, and annotations on existing properties. An edition only grows, and a
-  fact is never removed from one.
+  fields, and annotations on existing properties. A fluency level only grows,
+  and a fact is never removed from one.
 - [replacing a field](../../maintainers/schema-publishing.md#replacing-a-field),
   _a schema field is replaced in three steps_. A fact's meaning, `since` and
   default never change within a major; a fact that must change is replaced this
@@ -43,10 +47,10 @@ sides know, recovering a fact from the declaration itself where they can.
   runtime that feeds the rules, never in JavaScript. Reading an ecosystem's
   signature syntax to recover a fact stays in that ecosystem's rules.
 - [0209](../../../.decisions/0209-built-ins-from-public-parts.md), _built-ins
-  are made of public parts_. The SDKs write the edition for every extractor,
-  first-party or not, from a public constant generated from the schema. A team
-  can drop a stage, so one release can leave out a fact another run of the same
-  release records. The extraction has to be able to say so.
+  are made of public parts_. The SDKs write the fluency level for every
+  extractor, first-party or not, from a public constant generated from the
+  schema. A team can drop a stage, so one release can leave out a fact another
+  run of the same release records. The extraction has to be able to say so.
 - [0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md).
   Extractors are versioned separately, in five ecosystems, and some aren't ours.
   So what an extraction knows has to be stated in the extraction, not looked up
@@ -142,7 +146,7 @@ when false, must still count when they appear or disappear".
 
 **Other domain schemas.** `database/v0`'s `namespace` is "null or absent when
 the item is in the default one, or it's unknown": two meanings in one absence.
-That one is ambiguous within a single version; editions would let it split the
+That one is ambiguous within a single version; fluency would let it split the
 meanings later. `architecture/v0`, `graph/v0`, `metrics/v0`, `treemap/v0` and
 `dag/v0` keep most data open, and their typed vocabularies
 (`packages/schemas/schemas/vocabularies/*`) have grown fields over time without
@@ -166,8 +170,8 @@ failure such as `data.contract.native.refLike: absent → false`.
 ### 1. Facts, and what absence means
 
 A **fact** is a property of an item's `data` whose schema declares `since`, the
-edition that added it (section 2). Absence means one of two things, and the
-schema says which:
+fluency level that added it (section 2). Absence means one of two things, and
+the schema says which:
 
 - **With a `default`**: absent means that value, and extractors leave it out.
   `readonly: false`, `refLike: false`, `scoped: []` and `fieldRefKind: "value"`
@@ -178,9 +182,10 @@ schema says which:
 
 Whether a fact has a default is whether `default` is present; nothing else marks
 it. `since` is a plain keyword of our own: JSON Schema ignores keywords it
-doesn't know, so it needs no `x-` prefix, and a consumer's validator reads the
-schema as before. The repository's own strict schema test, which rejects unknown
-keywords, registers it. For a hypothetical fact added at edition 7:
+doesn't know, so it needs no `x-` prefix. A validator in strict mode, as Ajv is
+by default, rejects unknown keywords, `x-` prefixed or not, so it registers
+`since` (`keywords: ['since']`), as the repository's own schema tests do. For a
+hypothetical fact added at fluency level 7:
 
 ```json
 "partial": {
@@ -233,14 +238,15 @@ with its type, `since` and default.
 
 ### 2. What an extraction knows
 
-An **edition** is a number per schema and per vocabulary. Edition 1 holds the
-facts that every release that wrote the schema has recorded, with their current
-meaning. Each later release that added facts gets the next edition. A survey of
-release history assigns these once, when the readers land; after that, each fact
-addition takes the next edition. An edition only grows.
+A **fluency level** is a number per schema and per vocabulary. Fluency level 1
+holds the facts that every release that wrote the schema has recorded, with
+their current meaning. Each later release that added facts gets the next fluency
+level. A survey of release history assigns these once, when the readers land;
+after that, each fact addition takes the next fluency level. A fluency level
+only grows.
 
-An extraction declares the edition its extractor writes for each schema and
-vocabulary it follows, and the facts it didn't record, for the whole run (a
+An extraction declares the fluency level its extractor writes for each schema
+and vocabulary it follows, and the facts it didn't record, for the whole run (a
 dropped stage, [0209](../../../.decisions/0209-built-ins-from-public-parts.md))
 or for one item, an entity or a relationship (one declaration whose emit failed,
 one table whose namespace couldn't be resolved, one dependency whose `optional`
@@ -251,7 +257,7 @@ couldn't be read):
   "protocolVersion": 0,
   "schema": "api/v0",
   "vocabularies": ["api-dotnet/v0"],
-  "editions": {"api/v0": 4, "api-dotnet/v0": 3},
+  "fluency": {"api/v0": 4, "api-dotnet/v0": 3},
   "unrecorded": [["contract", "printed"]],
   "entities": [
     {"id": "…", "unrecorded": [["contract", "native", "placed"]], "data": {…}}
@@ -260,36 +266,36 @@ couldn't be read):
 }
 ```
 
-A fact is **known** for an item when its edition is within that side's editions
-and neither the run nor the item lists it. A stamped extraction is invalid when
-it writes a value for a fact the run or the item lists, writes a value for a
-fact beyond its editions, or leaves out an edition for a schema or vocabulary it
-follows.
+A fact is **known** for an item when its fluency level is within that side's
+fluency and neither the run nor the item lists it. A stamped extraction is
+invalid when it writes a value for a fact the run or the item lists, writes a
+value for a fact beyond its fluency, or leaves out a fluency level for a schema
+or vocabulary it follows.
 
-**Writers.** Knowing an edition doesn't mean recording every fact in it. The
-SDKs write `editions` from a constant generated from the schema (tools/sdkgen),
-and `unrecorded` from the stages that ran: each stage registers the facts it
-writes, and every fact of those editions that no stage registered is listed. So
-a third-party extractor that has no stage for a fact lists it without trying
-([0209](../../../.decisions/0209-built-ins-from-public-parts.md)). A writer
-outside the SDKs that writes `editions` claims every fact in them except the
-ones it lists.
+**Writers.** Knowing a fluency level doesn't mean recording every fact in it.
+The SDKs write `fluency` from a constant generated from the schema
+(tools/sdkgen), and `unrecorded` from the stages that ran: each stage registers
+the facts it writes, and every fact of those levels that no stage registered is
+listed. So a third-party extractor that has no stage for a fact lists it without
+trying ([0209](../../../.decisions/0209-built-ins-from-public-parts.md)). A
+writer outside the SDKs that writes `fluency` claims every fact of those levels
+except the ones it lists.
 
-**Extractions without editions** read as edition 1, never placed by their
-provenance release (alternative E). Edition 1 holds only facts every earlier
-release recorded, so that claim holds for every old writer. A later fact is
-known in such an extraction only for an item that writes a value for it; where
-the item doesn't, it's unknown. If the survey finds a fact whose written values
-meant something else in an earlier release, the readers don't count an unstamped
-value of it as known. That list is part of the survey and never grows, because
-every later extraction states its editions.
+**Extractions without fluency** read as fluency level 1, never placed by their
+provenance release (alternative E). Fluency level 1 holds only facts every
+earlier release recorded, so that claim holds for every old writer. A later fact
+is known in such an extraction only for an item that writes a value for it;
+where the item doesn't, it's unknown. If the survey finds a fact whose written
+values meant something else in an earlier release, the readers don't count an
+unstamped value of it as known. That list is part of the survey and never grows,
+because every later extraction states its fluency.
 
 One case stays open for old artifacts: an unstamped writer that dropped the
-stage for an edition 1 fact, in a customized pipeline, can't say so, and its
-omission reads as the default. Treating every edition 1 omission in an unstamped
-extraction as unknown instead would turn every comparison against an old base
-into `unknown`. The case ends as soon as that writer stamps its editions, and
-the SDKs stamp them for it.
+stage for a fluency level 1 fact, in a customized pipeline, can't say so, and
+its omission reads as the default. Treating every fluency level 1 omission in an
+unstamped extraction as unknown instead would turn every comparison against an
+old base into `unknown`. The case ends as soon as that writer stamps its
+fluency, and the SDKs stamp them for it.
 
 **Which vocabulary.** The ecosystem vocabulary is resolved once per comparison,
 for both sides and for both change detection and compatibility. The comparison's
@@ -303,8 +309,8 @@ from there, so integrity and a saved comparison's replay use the same
 vocabulary. Both sides' native facts then follow it, so an untyped base's
 `refLike: false` and a typed head that leaves it out are equal. A side that
 doesn't declare the resolved vocabulary, stamped or not, reads for it as an
-extraction without editions does: edition 1, and a later fact known only where
-the item writes it.
+extraction without fluency does: fluency level 1, and a later fact known only
+where the item writes it.
 
 Native keys outside any resolved vocabulary, because none resolves or because a
 third-party extractor writes keys the vocabulary doesn't declare, stay open
@@ -319,9 +325,9 @@ control covers it (section 5).
 **Conditional facts.** A vocabulary can require a fact where another one holds.
 `api-typescript/v0` requires `privateMembers` on a class whose `nominalBrand` is
 true, and `staticPrivateMembers` where `staticNominalBrand` is true, when the
-extraction's edition includes the list and neither the run nor the entity lists
-it in `unrecorded`. So a stamped branded class's missing list is never read as
-its default `[]`, and an unbranded class's is.
+extraction's fluency level includes the list and neither the run nor the entity
+lists it in `unrecorded`. So a stamped branded class's missing list is never
+read as its default `[]`, and an unbranded class's is.
 
 ### 3. One rule, in the Engine
 
@@ -360,9 +366,10 @@ are the pair's only difference: no other content differs and the pair isn't a
 rename. The integrity check recomputes both exactly, as it recomputes `varied`
 and the status, and rejects a comparison where either differs.
 
-An extraction whose edition is newer than the reader's is refused with a clear
-message ("api/v0 edition 6; this CLI knows edition 4: update Projections"). This
-replaces today's "unknown contract field". Readers still come first.
+An extraction whose fluency level is newer than the reader's is refused with a
+clear message ("api/v0 fluency 6; this CLI knows fluency 4: update
+Projections"). This replaces today's "unknown contract field". Readers still
+come first.
 
 ### 4. Comparators: known values only
 
@@ -406,7 +413,7 @@ reads.
   declarations (an added abstract member whose type's `sealed` is unknown isn't
   a CP0005 break). A fact listed in the change's `unrecorded` that no rule reads
   adds one `unknown` finding of its own. The message reads like "The base's
-  extractor (api-dotnet edition 2) didn't record `native.refLike`, which the
+  extractor (api-dotnet fluency 2) didn't record `native.refLike`, which the
   head records as `true`; re-extract the base to classify it". Findings that
   don't read the fact are unaffected, and the existing order of levels
   (`compatible`, `additive`, `unknown`, `breaking`) decides the declaration: a
@@ -426,7 +433,7 @@ old and new value.
 
 The upgrade test ([#1848](https://github.com/githubnext/projections/pull/1848),
 `tools/scripts/upgrade.mjs`) compares the pinned release's extractions of every
-built-in fixture with this checkout's. It becomes edition-aware without adding
+built-in fixture with this checkout's. It becomes fluency-aware without adding
 to its known failures, which only shrink ([AGENTS.md](../../../AGENTS.md)).
 
 **Identity.** A change passes only when the Engine marks it `unrecordedOnly` and
@@ -445,7 +452,7 @@ new → new, uses the new extraction of the before side reduced, item by item
 through the same correspondence, to what the released extraction knows: each
 fact the released side doesn't know removed (by the knowledge rule, not by
 whether the released item happens to write it, so an omitted default stays), its
-`editions` lowered to the released ones, or left out for an unstamped release,
+`fluency` lowered to the released ones, or left out for an unstamped release,
 and the released `unrecorded` copied. Each fact the released item does know
 keeps its value: where an unstamped release wrote a later fact, even as its
 default, and the new item omits it, the reduced item writes the default
@@ -463,7 +470,7 @@ on either side, fails, so a `readonly ref struct S` that only the before fixture
 holds is checked too. And the test runs controls whose expected verdicts are
 written down.
 
-**Acceptance controls.** Each is a released base without editions against this
+**Acceptance controls.** Each is a released base without fluency against this
 checkout's head:
 
 | Base                                                                    | Head                                            | Expected                                                                             |
@@ -485,10 +492,10 @@ there, since the head holds its default, but the signature changed, and recovery
 reads `true` from the base's signature, so the rules classify `true → false`.
 
 **Conformance.** Fixtures only catch the facts they exercise. For the schemas
-and vocabularies that have adopted editions, a schema check also fails when a
+and vocabularies that have adopted fluency, a schema check also fails when a
 built-in's fixture output writes a property under `data` that is neither a
 declared fact, part of one's value, nor a path the Engine already treats as
-presentation or volatile. An SDK conformance case checks `editions` and
+presentation or volatile. An SDK conformance case checks `fluency` and
 `unrecorded` against the stages that ran.
 
 ## Alternatives
@@ -500,14 +507,14 @@ if the head's value is one the base's extractor couldn't have seen, the change
 is silently nothing. 0206 forbids exactly that. And the allowlist lives in the
 Engine, so third-party extractors can't add their facts to it.
 
-**B. Defaults alone, with no editions.** The schema declares defaults, and an
-absent fact always means its default. This fixes `refLike: false` against
+**B. Defaults alone, with no fluency levels.** The schema declares defaults, and
+an absent fact always means its default. This fixes `refLike: false` against
 missing and an unchanged struct field. But it gives **false breaks** when an old
 extractor couldn't see a non-default value. Take an unchanged `ref int F` with a
 base extracted before `fieldRefKind`: the base reads as the default `value`, the
 head records `ref`, and the comparator reports `value → ref`, CP0002, on an API
 nobody changed. A false `breaking` is worse than an honest `unknown`: reviewers
-learn to ignore the label (0205). Defaults are half of the answer; editions are
+learn to ignore the label (0205). Defaults are half of the answer; fluency is
 the other half.
 
 **C. The producer's version, plus a minimum extractor version per fact.** The
@@ -521,20 +528,21 @@ extractors we don't own. And it can't express a dropped stage.
 **D. The full set of recorded facts in each extraction.** For example a list of
 every fact path. It is exact and handles dropped stages. But it costs a list of
 paths in every extraction (dozens for `api/v0` with a vocabulary), and the list
-can drift from what the extractor writes. Editions plus `unrecorded` say the
-same thing compactly, because facts are only ever appended (0212).
+can drift from what the extractor writes. Fluency plus `unrecorded` say the same
+thing compactly, because facts are only ever appended (0212).
 
-**E. Placing an extraction without editions by its provenance release.** For
+**E. Placing an extraction without fluency by its provenance release.** For
 bundled built-ins, `provenance.extractor.release` could map an old artifact to
-the edition its release wrote. But raw extractor output and command extractors
-carry no release, so it would be a second path that covers only our extractors.
-Edition 1, defined as what every release recorded, needs no placement.
+the fluency level its release wrote. But raw extractor output and command
+extractors carry no release, so it would be a second path that covers only our
+extractors. Fluency level 1, defined as what every release recorded, needs no
+placement.
 
-**F. Edition 1 as the facts of the last release before the readers.** It assumes
-every older writer recorded every one of those facts. One that didn't would have
-its omission read as the default: an old `class C` without `sealed` reads as
-unsealed, and a head that records `sealed: true` for the same class reports a
-break nobody made.
+**F. Fluency level 1 as the facts of the last release before the readers.** It
+assumes every older writer recorded every one of those facts. One that didn't
+would have its omission read as the default: an old `class C` without `sealed`
+reads as unsealed, and a head that records `sealed: true` for the same class
+reports a break nobody made.
 
 **G. A marker for "absent means it doesn't exist".** A third kind beside the
 two. A value says the same thing: `false`, `[]` or `{}` as the default, with
@@ -552,13 +560,13 @@ items as `modified` today, with the fallback's finding (`compatible`, rule
 unchanged `ref struct`, and also every real change the rules call compatible,
 which defeats the test.
 
-**Chosen:** editions plus `unrecorded` (this proposal), each fact's `since` and,
+**Chosen:** fluency plus `unrecorded` (this proposal), each fact's `since` and,
 where it has one, its `default` declared on its schema property, and recovery in
 each ecosystem's rules.
 
 ## Contract and schema shape
 
-- `extraction/v0.json`: optional `editions` (an object from schema or vocabulary
+- `extraction/v0.json`: optional `fluency` (an object from schema or vocabulary
   ID to a positive integer) and `unrecorded` (unique fact paths, each a list of
   segments under `data`) on the envelope, and an optional `unrecorded` on each
   entity and each relationship. All are part of the digest. Since the envelope,
@@ -566,9 +574,9 @@ each ecosystem's rules.
   ship first.
 - Domain schemas and vocabularies: `since` (a positive integer) on each fact's
   property and, when it has one, the standard `default`. A schema's current
-  edition is the highest `since` among its facts, which the generator computes
-  for the SDKs' constant; no top-level keyword repeats it. The Engine's typed
-  record names the lists of declarations (section 1).
+  fluency level is the highest `since` among its facts, which the generator
+  computes for the SDKs' constant; no top-level keyword repeats it. The Engine's
+  typed record names the lists of declarations (section 1).
 - The comparison schema: the vocabulary the Engine resolved for the comparison,
   and on a change, optional `unrecorded`, as `[{path, side, value}]`, present
   exactly when a fact known to one side has a non-default value there or an open
@@ -581,7 +589,7 @@ each ecosystem's rules.
 
 ## Rollout
 
-1. **Readers.** The Engine and the comparator runtime accept `editions` and
+1. **Readers.** The Engine and the comparator runtime accept `fluency` and
    `unrecorded`, read each fact's `since` and `default`, normalize, mask unknown
    facts and report `unrecorded`. The survey assigns `since` to every current
    fact of `api/v0` and the new ecosystem vocabularies. The readings that
@@ -589,22 +597,22 @@ each ecosystem's rules.
    `dotnetSignatureScoped` for `scoped`, and TypeScript's "no brand, no private
    members". `unrecordedTypeParameters` only detects that `typeParameters` is
    missing, which the knowledge rule now says on its own, so it goes away.
-   Nothing writes `editions` yet.
-2. **Old extractions.** They read as edition 1 (section 2). Recoveries stay for
-   the rest of the major: removing one would change how a saved document reads,
-   and a moving upgrade pin can't show that no such document is still in use.
-   The next major's upgrade step
+   Nothing writes `fluency` yet.
+2. **Old extractions.** They read as fluency level 1 (section 2). Recoveries
+   stay for the rest of the major: removing one would change how a saved
+   document reads, and a moving upgrade pin can't show that no such document is
+   still in use. The next major's upgrade step
    ([replacing a field](../../maintainers/schema-publishing.md#replacing-a-field))
    is where they can go.
 3. **Writers.** The SDKs (TypeScript, Python, .NET, Java, Go, Rust) write
-   `editions` and `unrecorded`, with an SDK conformance case. Built-ins follow
-   in the next release.
+   `fluency` and `unrecorded`, with an SDK conformance case. Built-ins follow in
+   the next release.
 4. **New facts.** A fact lands as a schema or vocabulary addition with the next
-   edition as its `since` and, if it has one, its `default`, and its extractor's
-   stage registers it. No Engine or rule edits for absence.
+   fluency level as its `since` and, if it has one, its `default`, and its
+   extractor's stage registers it. No Engine or rule edits for absence.
 5. **`database/v0` next.** Its `namespace` is "null or absent when the item is
-   in the default one, or it's unknown". An edition alone can't split that, so
-   `database/v0` replaces it in three steps
+   in the default one, or it's unknown". A fluency level alone can't split that,
+   so `database/v0` replaces it in three steps
    ([replacing a field](../../maintainers/schema-publishing.md#replacing-a-field))
    with a fact whose `default` is the default namespace and whose unknown value
    an extractor lists in the item's `unrecorded`. The old `namespace` reads as
@@ -618,20 +626,20 @@ Each becomes a declaration in `api-dotnet/v0`, and none needs the Engine:
 - **#1821** (merged): `placed`, no default, with `supertypes` and `constraints`
   as nested facts. Its `ONE_SIDED` entries and the comparator's `native.placed`
   exclusion go away.
-- **#1830** (merged): `refLike`, `default: false`, at the edition the survey
-  gives the release that added it. Against an older base, its signature recovery
-  settles it, as the acceptance controls show. Its `oneSidedNative` exclusion
-  goes away.
+- **#1830** (merged): `refLike`, `default: false`, at the fluency level the
+  survey gives the release that added it. Against an older base, its signature
+  recovery settles it, as the acceptance controls show. Its `oneSidedNative`
+  exclusion goes away.
 - **#1929** (merged): `scoped`, `default: []`. The same: its signature reading
   becomes its recovery.
 - **#1828** (open): `fieldRefKind`, `default: "value"`. If it lands before the
-  readers, the survey gives it an edition and its signature reading becomes its
-  recovery. If it lands after, it takes the next edition; `int F` → `ref int F`
-  against a base before it is recovered from the field's signature, or is
-  `unknown` for that field where the signature doesn't say.
+  readers, the survey gives it a fluency level and its signature reading becomes
+  its recovery. If it lands after, it takes the next fluency level; `int F` →
+  `ref int F` against a base before it is recovered from the field's signature,
+  or is `unknown` for that field where the signature doesn't say.
 
 These pull requests land, or have landed, as they are. Moving their special
-cases onto editions is part of this work, in rollout step 1, not theirs.
+cases onto fluency levels is part of this work, in rollout step 1, not theirs.
 
 ## Migration of today's special cases
 
@@ -655,21 +663,21 @@ against one that lists them. Today `ONE_SIDED` skips it.
 
 ## Settled
 
-1. **Editions plus `unrecorded`**, not the explicit fact list (alternative D).
+1. **Fluency plus `unrecorded`**, not the explicit fact list (alternative D).
    `unrecorded` can be per run or per item.
-2. **The envelope names** are `editions` and `unrecorded`. "Revision" means a
+2. **The envelope names** are `fluency` and `unrecorded`. "Revision" means a
    commit here, "version" a schema's major, and "vocabulary" is taken.
 3. **The annotation** is a plain `since` keyword on each fact's property, beside
    the standard `default` where the fact has one. There's no `x-projections`
    keyword, no `x-` prefix, no kind marker and no `$defs` table of facts.
    Nonexistence is a default value (alternative G).
-4. **An extraction without editions reads as edition 1.** Nothing places it by
-   `provenance.extractor.release` (alternative E). Edition 1 holds the facts
-   every release recorded, so the reading claims no fact an old writer didn't
-   record (alternative F), except where a customized pipeline dropped an edition
-   1 fact's stage, which it can't say until it stamps (section 2).
+4. **An extraction without fluency reads as fluency level 1.** Nothing places it
+   by `provenance.extractor.release` (alternative E). Fluency level 1 holds the
+   facts every release recorded, so the reading claims no fact an old writer
+   didn't record (alternative F), except where a customized pipeline dropped a
+   fluency level 1 fact's stage, which it can't say until it stamps (section 2).
 5. **Display.** The default comparator and the `api` renderer show an unrecorded
    fact as not recorded in the base, an honest unknown, distinct from an
    ordinary modification.
-6. **Next schema.** `database/v0`, for its `namespace` fact, adopts editions
+6. **Next schema.** `database/v0`, for its `namespace` fact, adopts fluency
    after `api/v0`, replacing `namespace` as rollout step 5 says.

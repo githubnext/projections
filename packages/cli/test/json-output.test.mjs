@@ -17,7 +17,7 @@ const schemas = fileURLToPath(new URL('../../schemas/schemas/', import.meta.url)
 const priorityOrder = fileURLToPath(new URL('../../../examples/comparators/priority-order/', import.meta.url))
 const host = 'https://schemas.projections.githubnext.com/'
 
-const ajv = new Ajv2020({allErrors: true, strictTuples: false})
+const ajv = new Ajv2020({keywords: ['since'], allErrors: true, strictTuples: false})
 for (const file of await readdir(schemas, {recursive: true})) {
   if (/v\d+\.json$/u.test(file)) ajv.addSchema(JSON.parse(await readFile(path.join(schemas, file), 'utf8')))
 }

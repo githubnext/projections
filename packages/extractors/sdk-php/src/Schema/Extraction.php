@@ -29,6 +29,23 @@ final readonly class Extraction implements \JsonSerializable
          */
         public ?array $vocabularies = null,
         /**
+         * How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+         * each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it
+         * lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it
+         * follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part
+         * of the digest.
+         *
+         * @var array<string, mixed>|object|null
+         */
+        public array|object|null $fluency = null,
+        /**
+         * Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
+         * out: each unknown, never its default, so no item has a value for them. Part of the digest.
+         *
+         * @var list<list<string>>|null
+         */
+        public ?array $unrecorded = null,
+        /**
          * The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at
          * most 250,000. Required.
          *
@@ -102,6 +119,8 @@ final readonly class Extraction implements \JsonSerializable
             protocolVersion: Json::int($fields['protocolVersion'] ?? null) ?? Contract::PROTOCOL_VERSION,
             schema: Json::string($fields['schema'] ?? null) ?? Contract::DEFAULT_SCHEMA,
             vocabularies: Json::list($fields['vocabularies'] ?? null, Json::string(...)),
+            fluency: Json::object($fields['fluency'] ?? null),
+            unrecorded: Json::list($fields['unrecorded'] ?? null, static fn (mixed $item): mixed => Json::list($item, Json::string(...))),
             entities: Json::list($fields['entities'] ?? null, Entity::fromJson(...)) ?? [],
             relationships: Json::list($fields['relationships'] ?? null, Relationship::fromJson(...)) ?? [],
             volatile: Json::list($fields['volatile'] ?? null, Volatile::fromJson(...)),
@@ -120,6 +139,8 @@ final readonly class Extraction implements \JsonSerializable
             'protocolVersion' => $this->protocolVersion,
             'schema' => $this->schema,
             'vocabularies' => $this->vocabularies,
+            'fluency' => Json::asObject($this->fluency),
+            'unrecorded' => $this->unrecorded,
             'entities' => $this->entities,
             'relationships' => $this->relationships,
             'volatile' => $this->volatile,

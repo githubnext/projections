@@ -1,4 +1,5 @@
 use super::{Collection, Fields, Number};
+use crate::facts::FactPath;
 use crate::presence::{Presence, Side};
 use crate::utf16_cmp;
 use crate::volatility::{Declaration, Presentation};
@@ -81,6 +82,9 @@ pub struct Item<S> {
     pub previous_ids: Option<Vec<String>>,
     pub evidence: Option<Vec<Evidence>>,
     pub confidence: Option<Confidence>,
+    /// The facts of its extraction's fluency it doesn't record, in canonical
+    /// order; empty when it lists none.
+    pub unrecorded: Vec<FactPath>,
 }
 
 /// An entity's own part: its label, which it always has.
@@ -120,6 +124,8 @@ pub struct ItemRef<'a> {
     pub configured_ids: Option<&'a [String]>,
     pub evidence: Option<&'a [Evidence]>,
     pub confidence: Option<Confidence>,
+    /// The facts it doesn't record; empty when it lists none.
+    pub unrecorded: &'a [FactPath],
 }
 
 impl<S> Item<S> {
@@ -137,6 +143,7 @@ impl<S> Item<S> {
             configured_ids: None,
             evidence: self.evidence.as_deref(),
             confidence: self.confidence,
+            unrecorded: &self.unrecorded,
         }
     }
 }
@@ -168,6 +175,11 @@ pub struct Extraction {
     pub(crate) protocol_version: Number,
     pub(crate) schema: &'static str,
     pub(crate) vocabularies: Vec<&'static str>,
+    /// The fluency level it states for each schema and vocabulary it
+    /// follows, in canonical order; `None` when it doesn't state it.
+    pub(crate) fluency: Option<Vec<(&'static str, u32)>>,
+    /// The facts its run doesn't record for any item, in canonical order.
+    pub(crate) unrecorded: Vec<FactPath>,
     pub(crate) missing_inputs: Vec<String>,
     /// Whether its subject exists, as written; `None` when it isn't reported.
     pub(crate) presence: Option<Presence>,
@@ -196,6 +208,26 @@ impl Extraction {
     /// Its `presence`, as written; `None` when it doesn't report it.
     pub fn presence(&self) -> Option<Presence> {
         self.presence
+    }
+
+    /// The fluency level it states for each schema and vocabulary it
+    /// follows; `None` when it doesn't state it.
+    pub fn fluency(&self) -> Option<&[(&'static str, u32)]> {
+        self.fluency.as_deref()
+    }
+
+    /// The facts its run doesn't record, in canonical order.
+    pub fn unrecorded(&self) -> &[FactPath] {
+        &self.unrecorded
+    }
+
+    /// Each item's own `unrecorded` list that isn't empty.
+    pub(crate) fn items_unrecorded(&self) -> impl Iterator<Item = &[FactPath]> {
+        self.entities
+            .iter()
+            .map(|entity| entity.unrecorded.as_slice())
+            .chain(self.relationships.iter().map(|relationship| relationship.unrecorded.as_slice()))
+            .filter(|unrecorded| !unrecorded.is_empty())
     }
 
     /// The declared inputs it lacks, in canonical order.

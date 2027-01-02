@@ -173,4 +173,22 @@ public final class Relationship extends JsonRecord {
         set("confidence", value, Codec.STRING);
         return this;
     }
+
+    /**
+     * Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown
+     * for the item, never its default, so it has no value for them. Part of the digest. Null when it is absent;
+     * otherwise the record's own list, which writes it.
+     */
+    public List<List<String>> unrecorded() {
+        return list("unrecorded", Codec.list(Codec.STRING));
+    }
+
+    /**
+     * Sets facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+     * unknown for the item, never its default, so it has no value for them. Part of the digest. Null removes it.
+     */
+    public Relationship unrecorded(List<? extends List<String>> value) {
+        setList("unrecorded", value, Codec.list(Codec.STRING));
+        return this;
+    }
 }

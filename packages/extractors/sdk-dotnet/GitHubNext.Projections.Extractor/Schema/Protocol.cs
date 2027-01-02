@@ -350,6 +350,25 @@ public sealed partial class Extraction
     public List<string>? Vocabularies { get; set; }
 
     /// <summary>
+    /// How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+    /// each, which rises as facts are added (each fact's <c>since</c>). It knows each fact up to its level unless it
+    /// lists it in <c>unrecorded</c>, and writes no fact above it. Written, it names every schema and vocabulary it
+    /// follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of
+    /// the digest.
+    /// </summary>
+    [JsonPropertyName("fluency")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, long>? Fluency { get; set; }
+
+    /// <summary>
+    /// Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out:
+    /// each unknown, never its default, so no item has a value for them. Part of the digest.
+    /// </summary>
+    [JsonPropertyName("unrecorded")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<List<string>>? Unrecorded { get; set; }
+
+    /// <summary>
     /// The extraction's entities: as many as its definition's <c>execution.maxEntities</c> allows (50,000 by default),
     /// at most 250,000.
     /// </summary>
@@ -484,6 +503,14 @@ public sealed partial class Entity
     [JsonPropertyName("confidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Confidence { get; set; }
+
+    /// <summary>
+    /// Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+    /// unknown for the item, never its default, so it has no value for them. Part of the digest.
+    /// </summary>
+    [JsonPropertyName("unrecorded")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<List<string>>? Unrecorded { get; set; }
 }
 
 /// <summary>
@@ -666,6 +693,14 @@ public sealed partial class Relationship
     [JsonPropertyName("confidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Confidence { get; set; }
+
+    /// <summary>
+    /// Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+    /// unknown for the item, never its default, so it has no value for them. Part of the digest.
+    /// </summary>
+    [JsonPropertyName("unrecorded")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<List<string>>? Unrecorded { get; set; }
 }
 
 /// <summary>

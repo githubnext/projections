@@ -54,7 +54,7 @@ export function definitionsOf(document: string, version = 0): [string, TSchema][
 const copies = <T extends object>(copy: object, of: T): copy is T => Reflect.ownKeys(of).every(name => Object.hasOwn(copy, name))
 
 /** `schema` with `options` (such as a use-specific description), still emitted as a `$ref` to its home. */
-export function annotated<T extends TSchema>(schema: T, options: {description?: string}): T {
+export function annotated<T extends TSchema>(schema: T, options: {description?: string; since?: number; default?: unknown}): T {
   const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(schema))
   if (!copies(copy, schema)) throw new Error('A copied schema lost a property')
   return Object.assign(copy, options)

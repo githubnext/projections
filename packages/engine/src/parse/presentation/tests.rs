@@ -12,6 +12,7 @@ const fn field(name: &'static str, presentation: bool) -> Field {
         field_type: FieldType::String,
         required: false,
         presentation,
+        fact: None,
     }
 }
 

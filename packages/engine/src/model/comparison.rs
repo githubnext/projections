@@ -1,4 +1,5 @@
 use super::{Collection, Fields};
+use crate::facts::Unrecorded;
 use crate::volatility::Varied;
 pub use projections_engine_verified::{Correspondence, Status};
 
@@ -40,6 +41,11 @@ pub struct Change {
     pub status: Status,
     pub correspondence: Correspondence,
     pub varied: Vec<Varied>,
+    /// The facts only one side knows, each with a value other than its
+    /// default there; empty when there are none.
+    pub unrecorded: Vec<Unrecorded>,
+    /// Whether those facts are the pair's only difference.
+    pub unrecorded_only: bool,
     pub summary: Option<String>,
     /// The other items a person needs to read the change; none when it has
     /// none.

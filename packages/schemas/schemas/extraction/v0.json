@@ -18,6 +18,36 @@
       "items": {"$ref": "#/$defs/vocabulary"},
       "uniqueItems": true
     },
+    "fluency": {
+      "description": "How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.",
+      "type": "object",
+      "additionalProperties": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+      "propertyNames": {
+        "enum": [
+          "graph/v0",
+          "dag/v0",
+          "treemap/v0",
+          "metrics/v0",
+          "api/v0",
+          "database/v0",
+          "architecture/v0",
+          "dependency-injection/v0",
+          "infrastructure/v0",
+          "runtime-policy/v0",
+          "agentic-workflows/v0",
+          "aspire/v0",
+          "scenarios/v0"
+        ]
+      }
+    },
+    "unrecorded": {
+      "description": "Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/factPath"},
+      "minItems": 1,
+      "maxItems": 256,
+      "uniqueItems": true
+    },
     "entities": {
       "description": "The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000.",
       "type": "array",
@@ -221,6 +251,13 @@
         }
       }
     },
+    "factPath": {
+      "description": "A fact's path under `data`, such as `[\"contract\", \"printed\"]`: its keys, with lists of values passed through, so a path names the fact in every member.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/text"},
+      "minItems": 1,
+      "maxItems": 32
+    },
     "labelFormat": {
       "description": "`code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font.",
       "enum": ["code", "text"]
@@ -270,7 +307,15 @@
           "type": "array",
           "items": {"$ref": "#/$defs/evidence"}
         },
-        "confidence": {"$ref": "#/$defs/confidence", "description": "How the item is known."}
+        "confidence": {"$ref": "#/$defs/confidence", "description": "How the item is known."},
+        "unrecorded": {
+          "description": "Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/factPath"},
+          "minItems": 1,
+          "maxItems": 256,
+          "uniqueItems": true
+        }
       }
     },
     "relationship": {
@@ -310,7 +355,15 @@
           "type": "array",
           "items": {"$ref": "#/$defs/evidence"}
         },
-        "confidence": {"$ref": "#/$defs/confidence", "description": "How the item is known."}
+        "confidence": {"$ref": "#/$defs/confidence", "description": "How the item is known."},
+        "unrecorded": {
+          "description": "Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/factPath"},
+          "minItems": 1,
+          "maxItems": 256,
+          "uniqueItems": true
+        }
       },
       "dependentRequired": {"labelParts": ["label"]}
     },

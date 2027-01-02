@@ -2,9 +2,10 @@
 //! serialize to exactly the JSON the protocol defines, so `to_json` and the
 //! bytes written agree.
 
+use crate::facts::{FactPath, PathStep, Unrecorded};
 use crate::model::{
-    Change, Comparison, Context, Entity, Evidence, Extraction, Fields, Group, ItemRef, LabelPart, Location, Number, Relationship, Reverse,
-    Step,
+    Change, Comparison, Context, Datum, Entity, Evidence, Extraction, Fields, Group, ItemRef, LabelPart, Location, Number, Relationship,
+    Reverse, Step,
 };
 use crate::volatility::{Declaration, Presentation, Tolerance, Variation, Varied};
 use serde::ser::{Serialize, Serializer};
@@ -38,6 +39,11 @@ enum Field<'a> {
     Steps(&'a [Step]),
     Groups(&'a [Group]),
     Correspondence(&'a [(String, Vec<String>)]),
+    Fluency(&'a [(&'static str, u32)]),
+    FactPaths(&'a [FactPath]),
+    Unrecorded(&'a [Unrecorded]),
+    Path(&'a [PathStep]),
+    Datum(&'a Datum),
     Object(Vec<Entry<'a>>),
 }
 
@@ -68,6 +74,11 @@ impl Serialize for Field<'_> {
             Field::Steps(steps) => serializer.collect_seq(*steps),
             Field::Groups(groups) => serializer.collect_seq(*groups),
             Field::Correspondence(claims) => serializer.collect_map(claims.iter().map(|(id, claims)| (id, claims))),
+            Field::Fluency(levels) => serializer.collect_map(levels.iter().map(|(name, level)| (name, level))),
+            Field::FactPaths(paths) => serializer.collect_seq(*paths),
+            Field::Unrecorded(unrecorded) => serializer.collect_seq(*unrecorded),
+            Field::Path(steps) => serializer.collect_seq(*steps),
+            Field::Datum(value) => value.serialize(serializer),
             Field::Object(entries) => object(serializer, entries),
         }
     }
@@ -123,6 +134,22 @@ entries!(ItemRef<'_>, |this| [
     ("previousIds", this.previous_ids.map(Field::Texts)),
     ("evidence", this.evidence.map(Field::Evidence)),
     ("confidence", this.confidence.map(|confidence| Field::Text(confidence.name()))),
+    ("unrecorded", nonempty(this.unrecorded).map(Field::FactPaths)),
+]);
+
+impl Serialize for PathStep {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            PathStep::Key(key) => serializer.serialize_str(key),
+            PathStep::Index(index) => serializer.serialize_u64(*index as u64),
+        }
+    }
+}
+
+entries!(Unrecorded, |this| [
+    ("path", Some(Field::Path(&this.path))),
+    ("side", Some(Field::Text(this.side.name()))),
+    ("value", Some(Field::Datum(&this.value))),
 ]);
 
 impl ItemRef<'_> {
@@ -167,11 +194,13 @@ entries!(Presentation, |this| [
 ]);
 
 /// An extraction's entries other than its items.
-fn extraction_fields(this: &Extraction) -> [Entry<'_>; 9] {
+fn extraction_fields(this: &Extraction) -> [Entry<'_>; 11] {
     [
         ("protocolVersion", Some(Field::Number(this.protocol_version))),
         ("schema", Some(Field::Text(this.schema))),
         ("vocabularies", nonempty(&this.vocabularies).map(Field::Names)),
+        ("fluency", this.fluency.as_deref().map(Field::Fluency)),
+        ("unrecorded", nonempty(&this.unrecorded).map(Field::FactPaths)),
         ("missingInputs", nonempty(&this.missing_inputs).map(Field::Texts)),
         ("presence", this.presence.map(|presence| Field::Text(presence.name()))),
         ("metadata", this.metadata.as_ref().map(Field::Fields)),
@@ -186,6 +215,8 @@ entries!(Extraction, |this| {
         protocol_version,
         schema,
         vocabularies,
+        fluency,
+        unrecorded,
         missing_inputs,
         presence,
         metadata,
@@ -197,6 +228,8 @@ entries!(Extraction, |this| {
         protocol_version,
         schema,
         vocabularies,
+        fluency,
+        unrecorded,
         missing_inputs,
         presence,
         metadata,
@@ -249,6 +282,8 @@ entries!(Change, |this| [
     ("status", Some(Field::Text(this.status.name()))),
     ("correspondence", Some(Field::Text(this.correspondence.name()))),
     ("varied", nonempty(&this.varied).map(Field::Varied)),
+    ("unrecorded", nonempty(&this.unrecorded).map(Field::Unrecorded)),
+    ("unrecordedOnly", this.unrecorded_only.then_some(Field::Bool(true))),
     ("summary", this.summary.as_deref().map(Field::Text)),
     ("context", this.context.as_ref().map(Field::Context)),
 ]);

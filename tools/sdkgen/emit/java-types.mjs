@@ -53,7 +53,6 @@ function javaType(type, enums) {
       // A map, whatever its values, is its JSON object: Java has no record per key.
       return 'JsonObject'
     case 'array':
-      if (type.items.kind === 'array') throw new Error('Java has no spelling for an array of arrays')
       return `List<${javaType(type.items, enums)}>`
     case 'named':
       return enums.has(type.name) ? 'String' : type.name
@@ -80,7 +79,8 @@ function codec(type, enums) {
     case 'map':
       return 'Codec.OBJECT'
     case 'array':
-      return codec(type.items, enums)
+      // An array's codec is its items': a list of lists reads each inner list with `Codec.list`.
+      return type.items.kind === 'array' ? `Codec.list(${codec(type.items, enums)})` : codec(type.items, enums)
     case 'named':
       return enums.has(type.name) ? 'Codec.STRING' : `${type.name}.CODEC`
     default:

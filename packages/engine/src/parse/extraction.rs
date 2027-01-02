@@ -7,6 +7,7 @@ use super::presentation::{self, unmarked_volatile_with};
 use super::volatile::declarations;
 use crate::canonical::{canonical_order, word};
 use crate::data_rules::{DATA_RULES, VOCABULARIES};
+use crate::facts;
 use crate::mib;
 use crate::model::{Collection, Entity, Evidence, Extraction, Number, Relationship};
 use crate::presence;
@@ -29,6 +30,8 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
             "protocolVersion",
             "schema",
             "vocabularies",
+            "fluency",
+            "unrecorded",
             "entities",
             "relationships",
             "volatile",
@@ -64,6 +67,13 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     let mut extraction = Extraction {
         protocol_version,
         schema,
+        fluency: optional(value, "fluency", path, |value, path| {
+            facts::fluency(value, schema, &vocabularies, path)
+        })?,
+        unrecorded: optional(value, "unrecorded", path, |value, path| {
+            facts::unrecorded(value, schema, &vocabularies, path)
+        })?
+        .unwrap_or_default(),
         vocabularies,
         missing_inputs: optional(value, "missingInputs", path, missing_inputs)?.unwrap_or_default(),
         presence: optional(value, "presence", path, presence::read)?,
@@ -86,6 +96,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     .unwrap_or_default();
     extraction.metadata = optional(value, "metadata", path, |metadata, path| data_fields(object(metadata, path)?, path))?;
     validate_domain(&extraction, path)?;
+    facts::check(&extraction, path)?;
     check_bases(&extraction, path)?;
     sort_items(&mut extraction);
     if length(&extraction) > MAX_EXTRACTION_BYTES {

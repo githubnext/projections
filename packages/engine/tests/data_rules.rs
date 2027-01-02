@@ -1,4 +1,4 @@
-use projections_engine::{DATA_RULES, Field, FieldType, SCHEMAS, VOCABULARIES, normalize};
+use projections_engine::{DATA_RULES, FactDefault, Field, FieldType, SCHEMAS, VOCABULARIES, normalize};
 use serde_json::{Map, Value, json};
 
 /// A type as `packages/schemas/scripts/generate.mjs` writes it: a primitive's name,
@@ -14,11 +14,26 @@ fn type_json(field_type: FieldType) -> Value {
     }
 }
 
+fn default_json(default: FactDefault) -> Value {
+    match default {
+        FactDefault::Bool(value) => json!(value),
+        FactDefault::Text(text) => json!(text),
+        FactDefault::EmptyList => json!([]),
+        FactDefault::EmptyObject => json!({}),
+    }
+}
+
 fn fields_json(fields: &[Field]) -> Vec<Value> {
     fields
         .iter()
         .map(|field| {
             let mut rule = json!({"name": field.name, "type": type_json(field.field_type), "required": field.required});
+            if let Some(fact) = field.fact {
+                rule["since"] = json!(fact.since);
+                if let Some(default) = fact.default {
+                    rule["default"] = default_json(default);
+                }
+            }
             if field.presentation {
                 rule["presentation"] = json!(true);
             }

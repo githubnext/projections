@@ -71,8 +71,20 @@ function fieldsSchema(fields: Readonly<Record<string, FieldRule>>, schema: Domai
     additionalProperties: false,
     ...(required.length ? {required} : {}),
     properties: Object.fromEntries(
-      Object.entries(fields).map(([name, field]) => [name, annotated(shapeSchema(field, schema), {description: field.description})]),
+      Object.entries(fields).map(([name, field]) => [name, annotated(shapeSchema(field, schema), factAnnotations(field))]),
     ),
+  }
+}
+
+/**
+ * A field's description and, for a fact, its `since` and `default` (docs/contracts/fluency.md): `since` is a
+ * keyword of our own, which validators that don't know it ignore, and `default` the standard annotation.
+ */
+function factAnnotations(field: FieldRule, description = field.description) {
+  return {
+    description,
+    ...(field.since === undefined ? {} : {since: field.since}),
+    ...(field.default === undefined ? {} : {default: field.default}),
   }
 }
 
@@ -88,9 +100,10 @@ function dataSchema(rule: DataRule) {
     properties: Object.fromEntries(
       Object.entries(rule.fields).map(([name, field]) => [
         name,
-        annotated(shapeSchema(field, rule.schema), {
-          description: field.presentation ? `${field.description} ${presentationNote}` : field.description,
-        }),
+        annotated(
+          shapeSchema(field, rule.schema),
+          factAnnotations(field, field.presentation ? `${field.description} ${presentationNote}` : field.description),
+        ),
       ]),
     ),
   }

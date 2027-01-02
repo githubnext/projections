@@ -19,6 +19,7 @@
 //! are unique. Exact pairs that differ only within tolerance are listed as
 //! unchanged changes with `varied`, so variation stays visible.
 
+use projections_engine::facts::Unrecorded;
 use projections_engine::verified::components::components;
 use projections_engine::verified::correspondence::group;
 use projections_engine::verified::keys::unique_pairs;
@@ -42,8 +43,14 @@ pub struct Change {
     /// A one-to-one pair's volatile values that differ.
     pub varied: Vec<Varied>,
     /// Whether a one-to-one pair's content differs outside its volatile
-    /// values (never serialized; rules' `generated.only` reads it).
+    /// values, or in a fact only one side knows (never serialized; rules'
+    /// `generated.only` reads it).
     pub residual: bool,
+    /// The facts only one side knows, with a value other than their default
+    /// there.
+    pub unrecorded: Vec<Unrecorded>,
+    /// Whether those facts are the pair's only difference.
+    pub unrecorded_only: bool,
 }
 
 impl Change {
@@ -57,6 +64,8 @@ impl Change {
             status: self.status,
             correspondence: self.correspondence,
             varied: self.varied.clone(),
+            unrecorded: self.unrecorded.clone(),
+            unrecorded_only: self.unrecorded_only,
             summary: None,
             context: None,
         }
@@ -329,7 +338,7 @@ impl Pair<'_> {
         new: &Items,
         endpoints: Option<&HashMap<String, String>>,
     ) -> Result<Option<Change>, Failure> {
-        let (mut varied, mut residual) = (Vec::new(), false);
+        let (mut varied, mut residual, mut unrecorded, mut unrecorded_only) = (Vec::new(), false, Vec::new(), false);
         let same_id = matches!((self.befores.as_slice(), self.afters.as_slice()), ([before], [after]) if before == after);
         let Some(correspondence) = group(self.befores.len(), self.afters.len(), same_id) else {
             return Err(fail(
@@ -341,7 +350,9 @@ impl Pair<'_> {
         let status = if correspondence.one_to_one() {
             let assessment = declarations.assess(old.items[self.befores[0].as_str()], new.items[self.afters[0].as_str()], endpoints);
             let status = unchanged::status(assessment.unchanged());
-            residual = !assessment.residual.is_empty();
+            unrecorded_only = assessment.unrecorded_only(correspondence != Correspondence::Exact);
+            residual = !assessment.residual.is_empty() || !assessment.unrecorded.is_empty();
+            unrecorded = assessment.unrecorded;
             varied = assessment.varied;
             if !unchanged::listed(correspondence, status, varied.is_empty()) {
                 return Ok(None);
@@ -360,6 +371,8 @@ impl Pair<'_> {
             origin: Some(self.origin.to_owned()),
             varied,
             residual,
+            unrecorded,
+            unrecorded_only,
         }))
     }
 }
@@ -382,6 +395,8 @@ fn unpaired(collection: Collection, id: &str, status: Status) -> Change {
         origin: None,
         varied: Vec::new(),
         residual: false,
+        unrecorded: Vec::new(),
+        unrecorded_only: false,
     }
 }
 

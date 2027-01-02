@@ -22,6 +22,7 @@ pub(super) fn entity(value: &Value, path: &str) -> Result<Entity, Failure> {
             "previousIds",
             "evidence",
             "confidence",
+            "unrecorded",
         ],
         |value, path| {
             Ok(Node {
@@ -47,6 +48,7 @@ pub(super) fn relationship(value: &Value, path: &str) -> Result<Relationship, Fa
             "previousIds",
             "evidence",
             "confidence",
+            "unrecorded",
         ],
         |value, path| {
             Ok(Link {
@@ -90,6 +92,7 @@ fn item<S>(
             .map(|items| evidence(items, &at.key("evidence")))
             .transpose()?,
         confidence: optional(value, "confidence", path, confidence)?,
+        unrecorded: optional(value, "unrecorded", path, crate::facts::paths)?.unwrap_or_default(),
     })
 }
 

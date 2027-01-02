@@ -179,6 +179,7 @@ function constructor({collection, kind, data}, indent) {
     `${indent}        previous_ids: None,`,
     `${indent}        evidence: None,`,
     `${indent}        confidence: None,`,
+    `${indent}        unrecorded: None,`,
     `${indent}    }`,
     `${indent}}`,
     '',

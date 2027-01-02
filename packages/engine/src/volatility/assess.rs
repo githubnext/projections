@@ -3,6 +3,7 @@ use super::generated::judge_generated;
 use super::paths::{Concrete, expand, render};
 use super::presentation;
 use super::tolerance::{Effective, Rule, judge, merge};
+use crate::facts::{Facts, Unrecorded};
 use crate::model::{Confidence, Datum, Extraction, Fields, ItemRef, lookup};
 use crate::{pointer, utf16_cmp};
 use projections_engine_verified::content::{self, Skip};
@@ -26,19 +27,33 @@ pub struct Varied {
     pub because: Vec<String>,
 }
 
-/// How one matched pair differs: its volatile differences, and the content
-/// paths (a top-level field, or `/data/<key>`) that differ outside them.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+/// How one matched pair differs: its volatile differences, the content
+/// paths (a top-level field, or `/data/<key>`) that differ outside them, and
+/// the facts only one side knows with a value other than their default there
+/// (`crate::facts`).
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Assessment {
     pub varied: Vec<Varied>,
     pub residual: Vec<String>,
+    pub unrecorded: Vec<Unrecorded>,
 }
 
 impl Assessment {
     /// Content equal modulo expected variation: nothing differs outside the
-    /// volatile paths, and every volatile difference is within.
+    /// volatile paths, no fact is known to one side only with a value other
+    /// than its default, and every volatile difference is within.
     pub fn unchanged(&self) -> bool {
-        projections_engine_verified::unchanged::unchanged(self.residual.is_empty(), self.varied.iter().all(|varied| varied.within))
+        projections_engine_verified::unchanged::unchanged(
+            self.residual.is_empty() && self.unrecorded.is_empty(),
+            self.varied.iter().all(|varied| varied.within),
+        )
+    }
+
+    /// Whether the facts only one side knows are the pair's only difference,
+    /// so the item may not have changed at all. `renamed` says whether the
+    /// pair's IDs differ, which is a difference of its own.
+    pub fn unrecorded_only(&self, renamed: bool) -> bool {
+        !self.unrecorded.is_empty() && !renamed && self.residual.is_empty() && self.varied.iter().all(|varied| varied.within)
     }
 }
 
@@ -51,6 +66,9 @@ pub struct Declarations {
     /// The presentation fields a comparison skips; none in a rerun check,
     /// whose runs must agree on them too.
     presentation: Option<presentation::Fields>,
+    /// What each side knows of its facts, in a comparison whose schema has
+    /// facts; none in a rerun check, whose runs must agree on every value.
+    facts: Option<Facts>,
 }
 
 impl Declarations {
@@ -58,6 +76,7 @@ impl Declarations {
     pub fn of(before: &Extraction, after: &Extraction) -> Declarations {
         Declarations {
             presentation: Some(presentation::Fields::of(before, after)),
+            facts: Facts::of(before, after),
             ..Declarations::rerun(before, after)
         }
     }
@@ -69,6 +88,7 @@ impl Declarations {
             before: before.volatile().to_vec(),
             after: after.volatile().to_vec(),
             presentation: None,
+            facts: None,
         }
     }
 
@@ -87,6 +107,15 @@ impl Declarations {
     /// endpoints are first rewritten through `endpoints`, so a renamed
     /// endpoint alone is not a content change.
     pub fn same_content(&self, before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMap<String, String>>) -> bool {
+        if let Some(normalized) = self.facts.as_ref().and_then(|facts| facts.normalize(before, after)) {
+            let (before, after) = normalized.items(before, after);
+            return normalized.unrecorded.is_empty() && self.same_data(&before, &after, endpoints);
+        }
+        self.same_data(before, after, endpoints)
+    }
+
+    /// [`Declarations::same_content`], once facts are normalized.
+    fn same_data(&self, before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMap<String, String>>) -> bool {
         let skip = self.skipped(before, after);
         if skip.below.is_empty() {
             return Content::of(before, endpoints) == Content::of(after, None);
@@ -160,9 +189,29 @@ impl Declarations {
     /// A before-side relationship's endpoints are compared through
     /// `endpoints`, as [`Declarations::same_content`] does.
     pub fn assess(&self, before: ItemRef, after: ItemRef, endpoints: Option<&HashMap<String, String>>) -> Assessment {
+        let Some(mut normalized) = self.facts.as_ref().and_then(|facts| facts.normalize(&before, &after)) else {
+            return self.assess_data(before, after, endpoints, Vec::new());
+        };
+        let unrecorded = std::mem::take(&mut normalized.unrecorded);
+        let (old, new) = normalized.items(&before, &after);
+        self.assess_data(old, new, endpoints, unrecorded)
+    }
+
+    /// [`Declarations::assess`], once facts are normalized.
+    fn assess_data(
+        &self,
+        before: ItemRef,
+        after: ItemRef,
+        endpoints: Option<&HashMap<String, String>>,
+        unrecorded: Vec<Unrecorded>,
+    ) -> Assessment {
         let (varied, skip) = self.judged(before, after);
         let residual = residual_paths(&Content::of(&before, endpoints), &Content::of(&after, None), &skip);
-        Assessment { varied, residual }
+        Assessment {
+            varied,
+            residual,
+            unrecorded,
+        }
     }
 }
 

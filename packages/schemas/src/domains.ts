@@ -7,7 +7,7 @@
 
 import {apiContract, apiDeclarationKinds, apiWritten} from './api-contract.js'
 import {databaseRules} from './database-rules.js'
-import type {DomainSchema, Json, LabelFormat, Vocabulary} from './constants.js'
+import {apiFluency, type DomainSchema, type Json, type LabelFormat, type Vocabulary} from './constants.js'
 
 /** The value types a rule can require, and what the engine checks for each. */
 export const fieldTypes = {
@@ -52,13 +52,26 @@ export type Shape =
   | {type: 'record'; name: string; about: string; fields: Readonly<Record<string, FieldRule>>}
 
 /**
+ * What makes a field a fact (docs/contracts/fluency.md): `since`, the fluency level of its schema or
+ * vocabulary that added it, and, when its absence means a value, that value (`default`). Without a `default`, absence
+ * means not recorded for the item. A field without `since` is part of its parent's value, not a fact of its own.
+ */
+export interface FactRule {
+  since?: number
+  default?: FactDefault
+}
+
+/** A fact's default: a primitive, or an empty list or object, which says there is none. */
+export type FactDefault = boolean | number | string | readonly [] | Readonly<Record<string, never>>
+
+/**
  * A field's type, whether every item must carry it, and what it means. Nullable fields are optional. A top-level field
  * marked `presentation` holds a value in its ecosystem's own idiom for presentation, beside the structured fields a
  * comparison judges, so a difference in it is never a change (decision 0211); a record's own fields can't be marked.
  */
 export type FieldRule =
-  | (Exclude<Shape, {type: 'nullable-string'}> & {required?: true; presentation?: true; description: string})
-  | {type: 'nullable-string'; required?: never; presentation?: true; description: string}
+  | (Exclude<Shape, {type: 'nullable-string'}> & FactRule & {required?: true; presentation?: true; description: string})
+  | ({type: 'nullable-string'; required?: never; presentation?: true; description: string} & FactRule)
 
 /**
  * One rule typing `data` fields: in extractions of `schema` (and, with `vocabulary`, only those that declare it), the
@@ -284,6 +297,7 @@ export const dataRules = [
     fields: {
       contract: {
         ...apiContract,
+        since: apiFluency.initial,
         description: 'The facts compatibility rules read about the declaration, in terms every ecosystem shares.',
       },
       written: apiWritten,
@@ -503,6 +517,32 @@ export const dataRules = [
     },
   },
 ] as const satisfies readonly DataRule[]
+
+/** The highest `since` among `fields` and the fields of their records, or 0 when none is a fact. */
+function highestSince(fields: Readonly<Record<string, FieldRule>>): number {
+  let highest = 0
+  const visit = (shape: Shape | FieldRule) => {
+    if ('since' in shape && typeof shape.since === 'number') highest = Math.max(highest, shape.since)
+    if (shape.type === 'array') visit(shape.items)
+    else if (shape.type === 'record') for (const field of Object.values(shape.fields)) visit(field)
+  }
+  for (const field of Object.values(fields)) visit(field)
+  return highest
+}
+
+/**
+ * Each domain schema's and vocabulary's current fluency level, the highest `since` among its facts: what an extraction
+ * that knows all of them writes in `fluency`. A schema or vocabulary without facts has none and is left out.
+ */
+export const fluencyLevels: Readonly<Partial<Record<DomainSchema | Vocabulary, number>>> = (() => {
+  const levels: Partial<Record<DomainSchema | Vocabulary, number>> = {}
+  for (const rule of dataRules as readonly DataRule[]) {
+    const owner = rule.vocabulary ?? rule.schema
+    const level = highestSince(rule.fields)
+    if (level > (levels[owner] ?? 0)) levels[owner] = level
+  }
+  return levels
+})()
 
 // Types --------------------------------------------------------------------------------------------------------
 

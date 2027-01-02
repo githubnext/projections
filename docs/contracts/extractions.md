@@ -34,6 +34,12 @@ valid and its `data` stays open. Domain schemas and vocabularies only type the
 `data` fields that built-in renderers and comparators inspect; see the
 [schema reference](../reference/schemas/README.md) for the full list.
 
+An extraction can also state its `fluency`, the level of each schema and
+vocabulary it follows that it understands, and list the facts it didn't record
+in `unrecorded`, for the whole run or, on an entity or relationship, for one
+item. Together they say which facts each side of a comparison knows, so a fact
+missing on one side is never ambiguous; see [fluency](fluency.md).
+
 Every entity carries `id`, `kind`, and `label`, plus optional `labelFormat` or
 `labelParts` (see [Label formats](#label-formats)), `data`, `previousIds`,
 `evidence`, and `confidence` (`authoritative`, `derived`, or `inferred`). Every

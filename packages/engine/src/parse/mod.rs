@@ -10,7 +10,7 @@ mod comparison;
 mod datum;
 mod encode;
 mod extraction;
-mod fields;
+pub(crate) mod fields;
 mod items;
 mod json;
 mod messages;

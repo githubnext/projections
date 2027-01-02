@@ -20,6 +20,9 @@ defmodule Projections.Schema.Entity do
     removal and an addition.
   * `:evidence` (`"evidence"`): Where the item was found.
   * `:confidence` (`"confidence"`): How the item is known.
+  * `:unrecorded` (`"unrecorded"`): Facts of the extraction's fluency this item doesn't record,
+    such as a declaration whose emit failed: each unknown for the item, never its default, so it
+    has no value for them. Part of the digest.
   """
 
   use Projections.Record,
@@ -32,7 +35,8 @@ defmodule Projections.Schema.Entity do
       {:data, "data", :value},
       {:previous_ids, "previousIds", {:list, :value}},
       {:evidence, "evidence", {:list, Projections.Schema.Evidence}},
-      {:confidence, "confidence", :value}
+      {:confidence, "confidence", :value},
+      {:unrecorded, "unrecorded", {:list, {:list, :value}}}
     ],
     required: [:id, :kind, :label]
 
@@ -46,6 +50,7 @@ defmodule Projections.Schema.Entity do
           previous_ids: [String.t()] | nil,
           evidence: [Projections.Schema.Evidence.t()] | nil,
           confidence: Projections.Schema.Confidence.t() | nil,
+          unrecorded: [[String.t()]] | nil,
           extra: %{optional(String.t()) => term()}
         }
 end

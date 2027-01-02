@@ -278,6 +278,18 @@ export const maxPresentationDeclarations = 256
 export const maxPointerLength = 1024
 /** The most `missingInputs` an extraction lists: the engine's `MAX_MISSING_INPUTS`. */
 export const maxMissingInputs = 256
+/**
+ * `api/v0`'s fluency levels, each named for the release whose built-ins first recorded its facts: 1, what every release
+ * recorded; 2, a TypeScript constant's `value` (0.5.0); 3, top-level `typeParameters`, a union constituent's `array` and
+ * `printed` (0.11.0). A fact's `since` is one of them, and a new one takes the next level.
+ */
+export const apiFluency = {initial: 1, release0_5: 2, release0_11: 3} as const
+/** The most facts an extraction, or one of its items, lists as `unrecorded`: the engine's `MAX_UNRECORDED`. */
+export const maxUnrecordedFacts = 256
+/** The most segments a fact's path has: the engine's `MAX_FACT_PATH`. */
+export const maxFactPathSegments = 32
+/** The most facts a change lists as known to one side only (`unrecorded`). */
+export const maxUnrecordedValues = 60_000
 /** The most item IDs one side of a change names. */
 export const maxChangeIds = 60_000
 /** The most volatile values a change lists as differing (`varied`). */

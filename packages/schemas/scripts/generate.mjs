@@ -69,7 +69,13 @@ function shape(field) {
 function fieldsOf(fields, top = false) {
   return Object.entries(fields).map(([name, field]) => {
     if (field.presentation && !top) throw new Error(`Only a top-level data field can be presentation, not ${name}`)
-    const rule = {name, type: shape(field), required: field.required === true}
+    const rule = {
+      name,
+      type: shape(field),
+      required: field.required === true,
+      ...(field.since === undefined ? {} : {since: field.since}),
+      ...(field.default === undefined ? {} : {default: field.default}),
+    }
     if (!field.presentation) return rule
     return {...rule, presentation: true}
   })

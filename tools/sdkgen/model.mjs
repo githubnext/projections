@@ -38,6 +38,8 @@ const validationOnly = new Set([
   'not',
   'pattern',
   'propertyNames',
+  // A domain fact's fluency level (docs/contracts/fluency.md), an annotation.
+  'since',
   // A fact kind's promise (docs/contracts/facts.md), which emitters read from the kind's schema themselves.
   'stability',
   'title',

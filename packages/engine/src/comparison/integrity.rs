@@ -1,4 +1,6 @@
 use super::Integrity;
+use crate::facts::Unrecorded;
+use crate::model::Correspondence;
 use crate::model::{Collection, Counts, Side, variation};
 use crate::volatility::Varied;
 use crate::{Failure, fail, pointer};
@@ -12,6 +14,10 @@ pub(crate) enum Inconsistent {
     Varied { path: String, expected: Vec<Varied> },
     /// Its status, at `path`.
     Status { path: String, message: &'static str },
+    /// Its `unrecorded`, at `path`; `expected` is what it should be.
+    Unrecorded { path: String, expected: Vec<Unrecorded> },
+    /// Its `unrecordedOnly`, at `path`; `expected` is whether it should be.
+    UnrecordedOnly { path: String, expected: bool },
 }
 
 impl Integrity<'_> {
@@ -48,6 +54,19 @@ impl Integrity<'_> {
                 return Err(Inconsistent::Varied {
                     path: pointer(path, "varied"),
                     expected: assessment.varied,
+                });
+            }
+            if change.unrecorded != assessment.unrecorded {
+                return Err(Inconsistent::Unrecorded {
+                    path: pointer(path, "unrecorded"),
+                    expected: assessment.unrecorded,
+                });
+            }
+            let unrecorded_only = assessment.unrecorded_only(change.correspondence != Correspondence::Exact);
+            if change.unrecorded_only != unrecorded_only {
+                return Err(Inconsistent::UnrecordedOnly {
+                    path: pointer(path, "unrecordedOnly"),
+                    expected: unrecorded_only,
                 });
             }
             let unchanged = assessment.unchanged();

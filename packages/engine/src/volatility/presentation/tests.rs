@@ -12,6 +12,7 @@ const fn field(name: &'static str, presentation: bool) -> Field {
         field_type: FieldType::String,
         required: false,
         presentation,
+        fact: None,
     }
 }
 
@@ -46,6 +47,7 @@ fn item<'a>(kind: &'a str, data: &'a Data) -> ItemRef<'a> {
         configured_ids: None,
         evidence: None,
         confidence: None,
+        unrecorded: &[],
     }
 }
 

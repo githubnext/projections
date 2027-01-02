@@ -3,11 +3,13 @@ import {
   domainSchemas,
   labelFormats,
   maxEntities,
+  maxFactPathSegments,
   maxMissingInputs,
   maxPathLength,
   maxPointerLength,
   maxRelationships,
   maxPresentationDeclarations,
+  maxUnrecordedFacts,
   maxVolatileDeclarations,
   type ExactNumber,
   type Json,
@@ -109,6 +111,21 @@ export const EvidenceSchema = define(
   ),
 )
 
+/** The JSON Schema of a fact's path, the extraction schema's `$defs/factPath`: its keys under `data`. */
+export const FactPathSchema = define(
+  document,
+  'factPath',
+  Type.Array(Text, {
+    minItems: 1,
+    maxItems: maxFactPathSegments,
+    description:
+      'A fact\'s path under `data`, such as `["contract", "printed"]`: its keys, with lists of values passed through, so a path names the fact in every member.',
+  }),
+)
+/** The JSON Schema of an `unrecorded` list: distinct facts the extraction, or one item, didn't record. */
+const Unrecorded = (description: string) =>
+  Type.Optional(Type.Array(FactPathSchema, {minItems: 1, maxItems: maxUnrecordedFacts, uniqueItems: true, description}))
+
 const annotations = {
   data: Type.Optional(annotated(Data, {description: 'What the renderer shows, as JSON.'})),
   previousIds: Type.Optional(
@@ -116,6 +133,9 @@ const annotations = {
   ),
   evidence: Type.Optional(Type.Array(EvidenceSchema, {description: 'Where the item was found.'})),
   confidence: Type.Optional(annotated(ConfidenceLevel, {description: 'How the item is known.'})),
+  unrecorded: Unrecorded(
+    "Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest.",
+  ),
 }
 const itemId = annotated(Text, {description: 'Identifies the item across revisions; entities and relationships share one set of IDs.'})
 
@@ -318,6 +338,18 @@ export const ExtractionSchema = define(
             'Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks their rules too.',
           uniqueItems: true,
         }),
+      ),
+      fluency: Type.Optional(
+        Dictionary(Type.Integer({minimum: 1, maximum: safe}), {
+          propertyNames: {enum: [...domainSchemas, ...vocabularyNames]},
+          description:
+            "How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). " +
+            'It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. ' +
+            'Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.',
+        }),
+      ),
+      unrecorded: Unrecorded(
+        "Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest.",
       ),
       entities: Type.Array(EntitySchema, {
         maxItems: maxEntities,

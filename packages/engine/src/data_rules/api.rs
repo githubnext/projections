@@ -1,5 +1,16 @@
+use super::FactDefault::{EmptyList, EmptyObject};
 use super::FieldType::*;
-use super::{FieldType, Record, field};
+use super::{FactDefault, FieldType, Record, field};
+
+/// Absent means false.
+const FALSE: FactDefault = FactDefault::Bool(false);
+
+// `api/v0`'s fluency levels, each named for the release whose built-ins first recorded its facts (`apiFluency` in
+// packages/schemas/src/constants.ts): what every release recorded; a TypeScript constant's `value`; top-level
+// `typeParameters`, a union constituent's `array` and `printed`.
+pub(super) const INITIAL: u32 = 1;
+const RELEASE_0_5: u32 = 2;
+const RELEASE_0_11: u32 = 3;
 
 const VISIBILITY: FieldType = Enum(&["public", "protected"]);
 
@@ -8,7 +19,7 @@ const CONSTITUENT: Record = Record {
     fields: &[
         field("text", String, true),
         field("primitive", String, false),
-        field("array", Enum(&["mutable", "readonly"]), false),
+        field("array", Enum(&["mutable", "readonly"]), false).since(RELEASE_0_11),
     ],
 };
 
@@ -99,29 +110,31 @@ pub const DECLARATIONS: &[&str] = &[
 pub const CONTRACT: Record = Record {
     name: "contract",
     fields: &[
-        field("declaration", Enum(DECLARATIONS), true),
-        field("term", Text, true),
-        field("visibility", VISIBILITY, true),
-        field("static", Boolean, false),
-        field("abstract", Boolean, false),
-        field("sealed", Boolean, false),
-        field("readonly", Boolean, false),
-        field("required", Boolean, false),
-        field("optional", Boolean, false),
-        field("nonExhaustive", Boolean, false),
-        field("hiddenMembers", Boolean, false),
-        field("type", Record(&TYPE_REF), false),
-        field("value", String, false),
-        field("underlying", String, false),
-        field("source", String, false),
-        field("access", Record(&ACCESS), false),
-        field("attributes", Strings, false),
-        field("signatures", Array(&Record(&SIGNATURE)), false),
-        field("typeParameters", Array(&Record(&TYPE_PARAMETER)), false),
-        field("supertypes", Array(&Record(&SUPERTYPE)), false),
-        field("constraints", Strings, false),
-        field("printed", String, false),
-        field("native", Object, false),
+        field("declaration", Enum(DECLARATIONS), true).since(INITIAL),
+        field("term", Text, true).since(INITIAL),
+        field("visibility", VISIBILITY, true).since(INITIAL),
+        field("static", Boolean, false).since(INITIAL).or(FALSE),
+        field("abstract", Boolean, false).since(INITIAL).or(FALSE),
+        field("sealed", Boolean, false).since(INITIAL).or(FALSE),
+        field("readonly", Boolean, false).since(INITIAL).or(FALSE),
+        field("required", Boolean, false).since(INITIAL).or(FALSE),
+        field("optional", Boolean, false).since(INITIAL).or(FALSE),
+        field("nonExhaustive", Boolean, false).since(INITIAL).or(FALSE),
+        field("hiddenMembers", Boolean, false).since(INITIAL).or(FALSE),
+        field("type", Record(&TYPE_REF), false).since(INITIAL),
+        field("value", String, false).since(RELEASE_0_5),
+        field("underlying", String, false).since(INITIAL),
+        field("source", String, false).since(INITIAL),
+        field("access", Record(&ACCESS), false).since(INITIAL).or(EmptyObject),
+        field("attributes", Strings, false).since(INITIAL).or(EmptyList),
+        field("signatures", Array(&Record(&SIGNATURE)), false).since(INITIAL).or(EmptyList),
+        field("typeParameters", Array(&Record(&TYPE_PARAMETER)), false)
+            .since(RELEASE_0_11)
+            .or(EmptyList),
+        field("supertypes", Array(&Record(&SUPERTYPE)), false).since(INITIAL).or(EmptyList),
+        field("constraints", Strings, false).since(INITIAL).or(EmptyList),
+        field("printed", String, false).since(RELEASE_0_11),
+        field("native", Object, false).since(INITIAL).or(EmptyObject),
     ],
 };
 

@@ -6,7 +6,22 @@ import {schemaUrl} from '@githubnext/projections-schemas'
 const directory = new URL(import.meta.resolve('@githubnext/projections-schemas/schemas/extraction/v0.json'), import.meta.url)
 const root = new URL('../../', directory)
 const files = (await readdir(root, {recursive: true})).filter(file => /(?:^|[\\/])v\d+\.json$/u.test(file))
-const schemas = await Promise.all(files.map(async file => JSON.parse(await readFile(new URL(file.replaceAll('\\', '/'), root), 'utf8'))))
+// `since`, a fact's fluency level (docs/contracts/fluency.md), is an annotation of Projections' own, which validates
+// nothing and which schemasafe, rejecting keywords it doesn't know, would refuse: each schema is compiled without it.
+const maps = new Set(['properties', 'patternProperties', '$defs', 'dependentSchemas'])
+const values = new Set(['const', 'enum', 'default', 'examples'])
+const withoutSince = (node, map = false) => {
+  if (Array.isArray(node)) return node.map(item => withoutSince(item))
+  if (node === null || typeof node !== 'object') return node
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([key]) => map || key !== 'since')
+      .map(([key, value]) => [key, !map && values.has(key) ? value : withoutSince(value, !map && maps.has(key))]),
+  )
+}
+const schemas = await Promise.all(
+  files.map(async file => withoutSince(JSON.parse(await readFile(new URL(file.replaceAll('\\', '/'), root), 'utf8')))),
+)
 const references = new Map(schemas.map(schema => [schema.$id, schema]))
 const modules = [
   ['extraction-document', 'validateExtractionDocument'],

@@ -85,12 +85,19 @@ function sourceCatalog(file, messages) {
 /** A JSON catalog, or undefined with an error when it isn't JSON. */
 function jsonCatalog(file) {
   const text = readFileSync(join(root, file), 'utf8')
+  let messages
   try {
-    return {file, messages: JSON.parse(text), lines: keyLines(text)}
+    messages = JSON.parse(text)
   } catch (error) {
     readErrors.push({file, message: `isn't JSON: ${error instanceof Error ? error.message : String(error)}`})
     return undefined
   }
+  // A catalog is an object of messages by ID: anything else (null, a list, a value) is reported, never read as one.
+  if (typeof messages !== 'object' || messages === null || Array.isArray(messages)) {
+    readErrors.push({file, message: 'must be an object of messages by ID'})
+    return undefined
+  }
+  return {file, messages, lines: keyLines(text)}
 }
 
 /** A directory owner's catalogs: `en.json`, and each other locale's file. */

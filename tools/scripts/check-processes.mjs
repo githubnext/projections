@@ -11,21 +11,59 @@ import {codeOnly} from './check-network.mjs'
 
 export const rule = 'processes/chokepoint'
 
-/** Whether `path` (relative to the root, '/'-separated) is a Rust file of tests alone, by its name or its directory. */
+/** Whether `path` (relative to the root, '/'-separated) is named as a Rust file of tests, by its name or its directory. */
 export function rustTestFile(path) {
   return /(?:^|\/)(?:tests|test_support|[\w-]+_tests)\.rs$/u.test(path) || /\/tests\//u.test(path)
 }
 
+/** The module the Rust file `path` holds, and the files that may declare it with `mod`, nearest first. */
+function rustModule(path) {
+  const parts = path.split('/')
+  const file = parts.pop()
+  const name = file === 'mod.rs' ? parts.pop() : file.slice(0, -'.rs'.length)
+  const directory = parts.join('/')
+  return {name, parents: [`${directory}.rs`, `${directory}/mod.rs`, `${directory}/lib.rs`, `${directory}/main.rs`]}
+}
+
+/** Whether `code` (code alone, one string a line) declares `mod name;` behind a test-only attribute; `undefined` when it declares no such module. */
+function declaredForTests(code, name) {
+  const declaration = new RegExp(String.raw`^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+${name}\s*;`, 'u')
+  const index = code.findIndex(line => declaration.test(line))
+  if (index === -1) return undefined
+  for (let line = index - 1; line >= 0 && code[line].trim().startsWith('#['); line--) {
+    if (testOnly(code[line])) return true
+  }
+  return false
+}
+
 /**
- * The languages checked: the files each reads (`read`), the one file per language that may start a process
- * (`chokepoint`), what starts one there (`starts`, matched against code with its strings and comments blanked) and what
+ * Whether the Rust file `path` is compiled only for tests, reading the files it names with `source` (its text, or
+ * `undefined`): named as one ([`rustTestFile`]) and declared by its parent module behind a test-only attribute, or in a
+ * parent compiled only for tests. A file named as one that no parent declares (one a `#[path]` names) counts as one; a
+ * file named as one that a parent declares for every build (`rules_api/rule_tests.rs`) doesn't.
+ */
+export function rustTestOnly(path, source) {
+  if (!rustTestFile(path)) return false
+  const {name, parents} = rustModule(path)
+  for (const parent of parents) {
+    const text = source(parent)
+    const declared = text === undefined ? undefined : declaredForTests(codeOnly(text).split('\n'), name)
+    if (declared !== undefined) return declared || rustTestOnly(parent, source)
+  }
+  return true
+}
+
+/**
+ * The languages checked: the files each reads (`read`), those of them compiled only for tests (`testOnly`, given a way
+ * to read another file), the one file per language that may start a process (`chokepoint`), what starts one there (`starts`, matched against code with its strings and comments blanked) and what
  * to do instead (`advice`).
  */
 export const languages = [
   {
     name: 'Rust',
     chokepoint: 'packages/cli/src/runtime/process/launch.rs',
-    read: path => path.startsWith('packages/cli/src/') && path.endsWith('.rs') && !rustTestFile(path),
+    read: path => path.startsWith('packages/cli/src/') && path.endsWith('.rs'),
+    testOnly: rustTestOnly,
     starts: /\bCommand\s*::\s*new\s*\(/gu,
     withoutTests: rustWithoutTests,
     advice:
@@ -122,6 +160,16 @@ export function findings(text, language) {
   return [...kept.matchAll(language.starts)].map(match => kept.slice(0, match.index).split('\n').length)
 }
 
+/** The text of the file at `path` under `root`, or `undefined` when there's none (a tracked file deleted in the working tree). */
+function sourceIn(root, path) {
+  try {
+    return readFileSync(join(root, path), 'utf8')
+  } catch (error) {
+    if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error
+    return undefined
+  }
+}
+
 if (import.meta.main) {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const tracked = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
@@ -131,19 +179,14 @@ if (import.meta.main) {
   })
     .split('\0')
     .filter(Boolean)
+  const source = path => sourceIn(root, path)
   const problems = []
   const counts = []
   for (const language of languages) {
-    const paths = tracked.filter(path => language.read(path) && path !== language.chokepoint)
+    const paths = tracked.filter(path => language.read(path) && path !== language.chokepoint && !language.testOnly(path, source))
     for (const path of paths) {
-      let text
-      try {
-        text = readFileSync(join(root, path), 'utf8')
-      } catch (error) {
-        // A tracked file deleted in the working tree.
-        if (error.code !== 'ENOENT') throw error
-        continue
-      }
+      const text = source(path)
+      if (text === undefined) continue
       for (const line of findings(text, language)) problems.push(`${path}:${line}: ${rule}: ${language.advice}`)
     }
     counts.push(`${paths.length} ${language.name} sources`)

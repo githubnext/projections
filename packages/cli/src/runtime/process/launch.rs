@@ -75,6 +75,12 @@ pub(crate) enum Waited {
     Failed,
 }
 
+/// Whether a run that `began` is stopped for its deadline now: `limit` has passed, and it hasn't `failed` already or been
+/// `stopped` for another reason, which its record would then say instead.
+pub(super) fn due(failed: bool, stopped: bool, began: std::time::Instant, limit: std::time::Duration) -> bool {
+    !failed && !stopped && began.elapsed() > limit
+}
+
 /// Waits for `child`, started as `recorded`, for at most `limit`, looking every `poll`: past it, it is stopped, and its
 /// record says it timed out and was stopped. Every probe that stops a program for a deadline waits through here.
 pub(crate) fn wait_within(child: &mut Child, recorded: &Start, limit: std::time::Duration, poll: std::time::Duration) -> Waited {

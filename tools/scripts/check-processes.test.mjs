@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {findings, languages, rustTestFile, rustWithoutTests} from './check-processes.mjs'
+import {findings, languages, rustTestFile, rustTestOnly, rustWithoutTests} from './check-processes.mjs'
 
 const rust = languages.find(language => language.name === 'Rust')
 
@@ -93,20 +93,39 @@ test("a test-only item's generics, where clause, closure types and nested module
   assert.deepEqual(findings(text, rust), [7, 13, 23, 26])
 })
 
-test('test files, the chokepoint and code outside the CLI are not read', () => {
+test("the CLI's Rust sources are read, and code outside it is not", () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)
+  for (const path of ['packages/cli/tests/execution.rs', 'packages/cli/build.rs', 'packages/extractors/sdk/src/process.rs']) {
+    assert.equal(rust.read(path), false, path)
+  }
+  assert.equal(rust.chokepoint, 'packages/cli/src/runtime/process/launch.rs')
+})
+
+test('a file named for tests is left out only when its parent module declares it for tests', () => {
+  const files = {
+    'packages/cli/src/runtime/process.rs': '#[cfg(test)]\nmod tests;\n#[cfg(all(test, unix))]\n#[path = "x.rs"]\nmod program_tests;',
+    'packages/cli/src/rules_api/mod.rs': 'mod rule_tests;\npub use rule_tests::run;',
+    'packages/cli/src/lib.rs': '#[cfg(test)]\nmod test_support;\npub mod explore;',
+    'packages/cli/src/explore.rs': 'pub mod nestjs;',
+    'packages/cli/src/explore/nestjs.rs': '#[cfg(test)]\nmod tests;',
+    'packages/cli/src/runtime/process/tests.rs': 'mod helper_tests;',
+  }
+  const source = path => files[path]
   for (const path of [
     'packages/cli/src/runtime/process/tests.rs',
     'packages/cli/src/runtime/process/program_tests.rs',
     'packages/cli/src/test_support.rs',
     'packages/cli/src/explore/nestjs/tests.rs',
-    'packages/cli/tests/execution.rs',
-    'packages/cli/build.rs',
-    'packages/extractors/sdk/src/process.rs',
+    // Declared, without an attribute, by a module compiled only for tests.
+    'packages/cli/src/runtime/process/tests/helper_tests.rs',
+    // Declared nowhere it's found: a `#[path]` names it.
+    'packages/cli/src/runtime/capture/tests.rs',
   ]) {
-    assert.equal(rust.read(path), false, path)
+    assert.equal(rustTestOnly(path, source), true, path)
   }
+  // Named for tests, but compiled into every build.
+  assert.equal(rustTestOnly('packages/cli/src/rules_api/rule_tests.rs', source), false)
+  assert.equal(rustTestOnly('packages/cli/src/runtime/process/launch.rs', source), false)
   assert.equal(rustTestFile('packages/cli/src/runtime/process/launch.rs'), false)
-  assert.equal(rust.chokepoint, 'packages/cli/src/runtime/process/launch.rs')
 })

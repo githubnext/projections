@@ -256,6 +256,9 @@ impl Runner {
         let start = Instant::now();
         let mut failure = None;
         let mut timed_out = false;
+        // Whether the runner stopped it, still running, for its deadline: what its record says, rather than a stop for
+        // another reason or an exit of its own.
+        let mut for_deadline = false;
         let mut watch = crate::footprint::Watch::new(bounds.memory);
         // A result directory written past what a result may hold stops the run.
         let mut overrun = super::result_file::Watch::new(bounds.result);
@@ -266,7 +269,8 @@ impl Runner {
             if self.cancel.load(Ordering::SeqCst) {
                 failure = Some(anyhow!(super::constants::CANCELLED));
             }
-            if start.elapsed() > Duration::from_millis(timeout_ms) {
+            // Its deadline, when nothing else has stopped it or is about to.
+            if launch::due(failure.is_some(), child.1, start, Duration::from_millis(timeout_ms)) {
                 failure = Some(anyhow!("{shown} timed out after {timeout_ms} ms"));
                 timed_out = true;
             }
@@ -278,12 +282,13 @@ impl Runner {
                 break status;
             }
             if failure.is_some() && !child.1 {
+                for_deadline = timed_out;
                 stop_child_group(&mut child)?;
                 child.1 = true;
             }
             thread::sleep(Duration::from_millis(5));
         };
-        recorded.settled(status, timed_out);
+        recorded.settled(status, for_deadline);
         // Stopped by the runner, or due to be when it ended (a timeout or a cancellation seen as it exited), it published
         // nothing it finished: a container's processes may still be writing until it is removed.
         let stopped = child.1 || failure.is_some();
@@ -413,12 +418,14 @@ impl Runner {
         let stderr = copy(Box::new(child.0.stderr.take().context("Missing child stderr")?), file.clone());
         let began = Instant::now();
         let mut failure = None;
+        // As in [`Runner::run_within`].
         let mut timed_out = false;
+        let mut for_deadline = false;
         let status = loop {
             if self.cancel.load(Ordering::SeqCst) {
                 failure = Some(anyhow!(super::constants::CANCELLED));
             }
-            if began.elapsed() > timeout {
+            if launch::due(failure.is_some(), child.1, began, timeout) {
                 failure = Some(anyhow!("Timed out after {} s", timeout.as_secs()));
                 timed_out = true;
             }
@@ -426,17 +433,18 @@ impl Runner {
                 break status;
             }
             if failure.is_some() && !child.1 {
+                for_deadline = timed_out;
                 stop_child_group(&mut child)?;
                 child.1 = true;
             }
             thread::sleep(Duration::from_millis(20));
         };
+        // Settled once it has ended, whatever becomes of its group or what it wrote.
+        start.settled(status, for_deadline);
         if !child.1 {
             stop_child_group(&mut child)?;
             child.1 = true;
         }
-        // Settled once it has ended, whatever becomes of what it wrote.
-        start.settled(status, timed_out);
         child.2.drain()?;
         let ended = Instant::now() + super::constants::READER_BOUND;
         let shown = program_name(argv);

@@ -1,10 +1,10 @@
 {
   "repository": "githubnext/projections",
-  "tag": "v0.15.0",
+  "tag": "v0.16.0",
   "assets": {
-    "aarch64-apple-darwin": "cf1a48897c668d2617c65503da9f7a3a701b779855a4a9140e2d125608872ac0",
-    "aarch64-unknown-linux-musl": "088d3394c495627413dff41288dded791ab71ff64cf01daf44cbf2940f3889b5",
-    "x86_64-apple-darwin": "b55400d0f54622e14d42c75c5860d31686fd981f6babae925e851089cfc8ea2b",
-    "x86_64-unknown-linux-musl": "131d496c824e060a58eaedbafecf6ed0149def02c6768ea560a724c617e99acb"
+    "aarch64-apple-darwin": "d7ff3bc23e7aba5b20549c8ac7f3d455b77da9a0e667af3b759e85367ac5437e",
+    "aarch64-unknown-linux-musl": "ec31c1eccd9c252b23b511c22299c84f397a98c31e6bbbf1f21eef32dd4117d3",
+    "x86_64-apple-darwin": "34691e2085af20131ef29bf4acbfc5f9431a9dac55f858ec01f0e54bec5e21ba",
+    "x86_64-unknown-linux-musl": "aa0684735d4c5cbea0f388348ded166bd133e7a2d7e950e21c005ac031181db8"
   }
 }

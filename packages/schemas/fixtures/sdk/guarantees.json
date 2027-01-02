@@ -1,6 +1,6 @@
 {
   "version": 0,
-  "description": "The guarantees family of the extractor SDK conformance suite (decision 0231). A case with a `guarantee`, `[extractor, name]`, makes its value; the value, or the shared message for one that isn't valid. Any other case is a pipeline, as the composition family's are, whose `stages` (in it and its operations) are each a name, or `{name, gives, needs, checks}`, with lists of guarantees' values, and for each guarantee it gives with a check, the stage whose having run makes it hold. A replacement that gives a guarantee without a check of its own keeps the check of the stage it replaces. It expects the stages' names in order, or with `run`, the names of the stages as they run (each records its name, and a stage named `fails` fails), or the shared message for the first thing wrong: the composition's own failure, a stage that needs a guarantee no earlier stage gives, a replacement that drops one the replaced stage gave, or a guarantee whose check finds it broken once the stage that gives it has run. The guarantees are checked when the pipeline is checked or run, before any stage runs; a guarantee's check, after the stage that gives it.",
+  "description": "The guarantees family of the extractor SDK conformance suite (decision 0231). A case with a `guarantee`, `[extractor, name]`, makes its value; the value, or the shared message for one that isn't valid. Any other case is a pipeline, as the composition family's are, whose `stages` (in it and its operations) are each a name, or `{name, gives, needs, checks}`, with lists of guarantees' values, and for each guarantee it gives with a check, the stage whose having run makes it hold. A replacement that gives a guarantee without a check of its own keeps the check of the stage it replaces. It expects the stages' names in order, or with `run`, the names of the stages as they run (each records its name, and a stage named `fails` fails), or the shared message for the first thing wrong: the composition's own failure (a name it lacks or repeats, even in a replacement that also drops a guarantee), a stage that needs a guarantee no earlier stage gives, a replacement that drops one the replaced stage gave, or a guarantee whose check finds it broken once the stage that gives it has run. The guarantees are checked when the pipeline is checked or run, before any stage runs; a guarantee's check, after the stage that gives it.",
   "cases": [
     {
       "id": "a-guarantee-is-its-extractor-then-guarantee-then-its-name",
@@ -294,6 +294,26 @@
         ]
       ],
       "error": "`mine` replaces `strip` without giving `typescript-public-api/guarantee/internal-stripped`, which `strip` gives: give it, or compose the stage another way"
+    },
+    {
+      "id": "a-replacement-with-another-stage-s-name-fails-on-the-name-before-a-guarantee-it-drops",
+      "stages": [
+        {
+          "name": "strip",
+          "gives": [
+            "typescript-public-api/guarantee/internal-stripped"
+          ]
+        },
+        "report"
+      ],
+      "operations": [
+        [
+          "replace",
+          "strip",
+          "report"
+        ]
+      ],
+      "error": "the pipeline has two stages named `report`; its stages are report, report"
     },
     {
       "id": "removing-the-stage-that-gives-a-need-fails-the-stage-that-needs-it",

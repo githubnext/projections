@@ -481,7 +481,7 @@ fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_move
     git(root, &["checkout", "--quiet", "--", "."]);
     crate::support::write(
         root.join(".github/projections/deps/rules.test.yaml"),
-        "format: projections.rule-tests\nversion: 0\ncases:\n  - name: broken\n    extraction: 3\n    expect:\n      ui-never-uses-db: {outcome: pass}\n",
+        "format: projections.rule-tests\nversion: 0\ncases:\n  - name: broken\n    extraction: 3\n    expect:\n      ui-never-uses-db: {outcome: pass, selected: -1}\n",
     )
     .unwrap();
     for args in [&["--static"][..], &["--static", "--from", "saved.json"][..]] {
@@ -491,6 +491,10 @@ fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_move
         let file = steps.iter().find(|step| step["id"] == "rules-file").unwrap();
         assert!(!ok && file["status"] == "fail", "{steps:#?}");
         assert!(file["message"].as_str().unwrap().contains("The extraction is invalid"), "{file}");
+        assert!(
+            file["message"].as_str().unwrap().contains("selected must be a whole number"),
+            "{file}"
+        );
     }
     // A tests file that can't be read fails validation too, rather than being passed over.
     fs::write(root.join(".github/projections/deps/rules.test.yaml"), [0xff, 0xfe]).unwrap();
@@ -500,6 +504,7 @@ fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_move
         let (steps, ok) = steps(&all);
         let file = steps.iter().find(|step| step["id"] == "rules-file").unwrap();
         assert!(!ok && file["message"].as_str().unwrap().contains("is not UTF-8"), "{steps:#?}");
+        assert_eq!(file["problems"][0]["location"]["path"], ".github/projections/deps/rules.test.yaml");
         assert!(!steps.iter().any(|step| step["id"] == "rules"), "{steps:#?}");
     }
     git(root, &["checkout", "--quiet", "--", "."]);

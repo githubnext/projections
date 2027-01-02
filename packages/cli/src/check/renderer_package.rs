@@ -13,7 +13,7 @@ use serde_json::Value;
 use super::step;
 use crate::{
     fixtures,
-    renderer_source::{self, Location, Output, RendererSource, SOURCE_FILE},
+    renderer_source::{self, Location, MAX_SOURCE_BYTES, Output, RendererSource, SOURCE_FILE},
 };
 
 /// How deep the newest-source scan of committed output goes.
@@ -33,7 +33,7 @@ pub(super) fn package_step(root: &Path, definition: &Value, build: bool) -> (Val
     let Ok(Some(Location::Package(package))) = renderer_source::location(definition) else {
         return fail(format!("The renderer package {named} leaves the repository"));
     };
-    let source = match fs::read(root.join(renderer_source::join(&package, SOURCE_FILE))) {
+    let source = match super::renderer::read_below(root, &renderer_source::join(&package, SOURCE_FILE), MAX_SOURCE_BYTES) {
         Err(_) => {
             return fail(format!(
                 "The renderer package {package} has no {SOURCE_FILE}: it gives the renderer's manifest and its output (output) or the command that builds it (build)"
@@ -98,7 +98,7 @@ fn directory_step(root: &Path, output: &str, label: String) -> (Value, Option<Pa
     if !directory.join("index.html").is_file() {
         return fail(format!("{label} has no output: {output} has no index.html"));
     }
-    let manifest = fs::read(directory.join("renderer.json"))
+    let manifest = super::renderer::read_below(root, &format!("{output}/renderer.json"), MAX_SOURCE_BYTES)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .map(|value| fixtures::renderer_manifest(&value));
@@ -118,7 +118,7 @@ fn document_step(
     output: &str,
     label: String,
 ) -> (Value, Option<PathBuf>) {
-    let Ok(html) = fs::read(root.join(output)) else {
+    let Ok(html) = super::renderer::read_below(root, output, super::constants::RENDERER_DOCUMENT_BYTES) else {
         return fail(format!("{label} has no output: {output} doesn't exist"));
     };
     let directory = match renderer_source::document_bundle(&html, &source.manifest_bytes()) {
@@ -275,6 +275,16 @@ mod tests {
         let (value, _) = package_step(root.path(), &definition, false);
         assert_eq!(value["status"], "warn", "{value}");
         assert!(value["message"].as_str().unwrap().contains("`node build.js` builds it"), "{value}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_renderer_json_that_is_a_link_is_never_read() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir_all(root.path().join("r")).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", root.path().join("r/renderer.json")).unwrap();
+        let (value, _) = package_step(root.path(), &json!({"renderer": {"source": "r"}}), false);
+        assert_eq!(value["status"], "fail", "{value}");
     }
 
     #[test]

@@ -64,7 +64,14 @@ pub(super) fn static_steps(runner: &Runner, id: &str, extraction: Option<&Value>
         Err(error) => {
             // A rules or tests file that can't be read fails validation, at its file.
             let mut value = failed(FILE.0, FILE.1, &error);
-            let path = runtime::UnreadableRules::path(&error).unwrap_or_default().to_owned();
+            // The file that can't be read: the tests file when the failure names it, else the rules file.
+            let rules = runtime::UnreadableRules::path(&error).unwrap_or_default();
+            let tests = crate::layout::tests_for_rules(rules);
+            let path = if format!("{error:#}").contains(tests.as_str()) {
+                tests
+            } else {
+                rules.to_owned()
+            };
             value["problems"] = json!(crate::rules_api::unenforceable(&error, &path, &[]));
             value["file"] = json!(path);
             return vec![value];

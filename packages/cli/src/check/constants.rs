@@ -42,3 +42,6 @@ pub(super) const SHORT_COMMIT: usize = 12;
 
 /// The largest comparator file `check --static` reads, as extraction reads them (1 MiB).
 pub(super) const COMPARATOR_BYTES: usize = 1024 * 1024;
+
+/// The largest single-document renderer `check` reads, as a renderer bundle may be (64 MiB).
+pub(super) const RENDERER_DOCUMENT_BYTES: usize = 64 * 1024 * 1024;

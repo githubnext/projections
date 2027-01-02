@@ -364,29 +364,36 @@ fn check(source: &RulesSource) -> Result<()> {
     check_extractions(path, tests)
 }
 
-/// Whether each case of a rule tests file (`text`, at `path`) gives a valid extraction, as running it would check first:
-/// a run of no cases skips them, so [`check`] validates them here, evaluating no rule.
+/// Whether each case of a rule tests file (`text`, at `path`) gives a valid extraction and, for each rule it expects
+/// something of, a `selected` count that is a whole number, as running it would check: a run of no cases skips them, so
+/// [`check`] validates them here, evaluating no rule.
 fn check_extractions(path: &str, text: &str) -> Result<()> {
     let Ok(document) = projections_rules_yaml::parse(text) else {
         return Ok(());
     };
     let mut diagnostics = Vec::new();
+    let place = |pointer: &str| {
+        document.positions.get(pointer).map_or_else(String::new, |position| {
+            format!("Line {}, column {}: ", position.line, position.column)
+        })
+    };
     for (index, case) in document.value["cases"].as_array().into_iter().flatten().enumerate() {
+        for (rule, expected) in case["expect"].as_object().into_iter().flatten() {
+            let at = format!("/cases/{index}/expect/{rule}/selected");
+            if expected.get("selected").is_some_and(|selected| selected.as_u64().is_none()) {
+                diagnostics.push((format!("{}selected must be a whole number of items", place(&at)), at));
+            }
+        }
         let at = format!("/cases/{index}/extraction");
         let Err(failure) = projections_engine::Extraction::from_json(&case["extraction"], &at) else {
             continue;
         };
         // A case's place: its name's, as the extraction is a mapping, not a scalar with a place of its own.
-        let place = document
-            .positions
-            .get(&format!("/cases/{index}/name"))
-            .map_or_else(String::new, |position| {
-                format!("Line {}, column {}: ", position.line, position.column)
-            });
+        let named = place(&format!("/cases/{index}/name"));
         diagnostics.extend(
             failure
                 .iter()
-                .map(|diagnostic| (format!("{place}The extraction is invalid: {diagnostic}"), at.clone())),
+                .map(|diagnostic| (format!("{named}The extraction is invalid: {diagnostic}"), at.clone())),
         );
     }
     if diagnostics.is_empty() {

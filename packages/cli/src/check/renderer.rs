@@ -39,7 +39,8 @@ pub(super) fn renderer_step(root: &Path, definition: &Value, build: bool) -> (Va
         return super::renderer_package::package_step(root, definition, build);
     }
     let bundle = renderer["bundle"].as_str().unwrap_or_default();
-    let directory = root.join(crate::project::renderer_bundle(definition).ok().flatten().unwrap_or_default());
+    let relative = crate::project::renderer_bundle(definition).ok().flatten().unwrap_or_default();
+    let directory = root.join(&relative);
     let package = dev_server::package(root, definition);
     let build = package.as_ref().map_or_else(
         || format!("build it into {bundle}"),
@@ -50,7 +51,7 @@ pub(super) fn renderer_step(root: &Path, definition: &Value, build: bool) -> (Va
             )
         },
     );
-    let manifest = match fs::read(directory.join("renderer.json"))
+    let manifest = match read_below(root, &format!("{relative}/renderer.json"), crate::renderer_source::MAX_SOURCE_BYTES)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .map(|value| fixtures::renderer_manifest(&value))
@@ -123,7 +124,10 @@ fn stale(directory: &Path, package: &Path) -> bool {
 /// it does; `None` when its modes can't be read.
 pub(super) fn diff_step(definition: &Value, bundle: Option<&Path>) -> Option<Value> {
     let modes: Vec<String> = match bundle {
-        Some(directory) => serde_json::from_slice::<Value>(&fs::read(directory.join("renderer.json")).ok()?).ok()?["comparisonModes"]
+        Some(directory) => serde_json::from_slice::<Value>(
+            &crate::runtime::read_regular(&directory.join("renderer.json"), crate::renderer_source::MAX_SOURCE_BYTES).ok()?,
+        )
+        .ok()?["comparisonModes"]
             .as_array()
             .into_iter()
             .flatten()
@@ -157,7 +161,9 @@ pub(super) fn comparator_step(root: &Path, definition: &Value) -> Option<Value> 
     let Some(path) = crate::project::comparator_file(definition) else {
         return Some(step("comparator", TITLE, "fail", "The comparator file is outside the repository"));
     };
-    let loaded = read_comparator(root, &path).and_then(|bytes| crate::artifact::load_comparator(&path, &bytes));
+    let loaded = read_below(root, &path, super::constants::COMPARATOR_BYTES)
+        .map_err(|error| error.context(format!("Comparator file {path} can't be read")))
+        .and_then(|bytes| crate::artifact::load_comparator(&path, &bytes));
     Some(match loaded {
         Ok(_) => {
             let mut value = step("comparator", TITLE, "pass", format!("{path} is valid"));
@@ -172,22 +178,18 @@ pub(super) fn comparator_step(root: &Path, definition: &Value) -> Option<Value> 
     })
 }
 
-/// The comparator file `path`'s bytes: a regular file below `root`, reached through no symlink, at most
-/// [`super::constants::COMPARATOR_BYTES`].
-fn read_comparator(root: &Path, path: &str) -> anyhow::Result<Vec<u8>> {
+/// The bytes of the repository file `path`: a regular file below `root`, reached through no symlink, at most `maximum`
+/// bytes, so a link to a device or a file outside the repository is never read.
+pub(super) fn read_below(root: &Path, path: &str, maximum: usize) -> anyhow::Result<Vec<u8>> {
     use std::io::Read;
-    let maximum = super::constants::COMPARATOR_BYTES;
-    let file = projections_extractor_sdk::open_beneath(root, path)
-        .map_err(|error| anyhow::anyhow!("Comparator file {path} can't be read: {error:#}"))?;
+    let file = projections_extractor_sdk::open_beneath(root, path).map_err(|error| anyhow::anyhow!("{path} can't be read: {error:#}"))?;
+    let metadata = file.metadata()?;
     anyhow::ensure!(
-        file.metadata()?.is_file() && file.metadata()?.len() <= maximum as u64,
-        "Comparator file {path} must be a regular file of at most {maximum} bytes"
+        metadata.is_file() && metadata.len() <= maximum as u64,
+        "{path} must be a regular file of at most {maximum} bytes"
     );
     let mut bytes = Vec::new();
     file.take(maximum as u64 + 1).read_to_end(&mut bytes)?;
-    anyhow::ensure!(
-        bytes.len() <= maximum,
-        "Comparator file {path} grew past {maximum} bytes while it was read"
-    );
+    anyhow::ensure!(bytes.len() <= maximum, "{path} grew past {maximum} bytes while it was read");
     Ok(bytes)
 }

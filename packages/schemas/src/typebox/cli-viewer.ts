@@ -155,8 +155,8 @@ export const CliScreenshotSchema = define(
 )
 
 /**
- * The JSON Schema of version 1 of `projections.screenshot`, what `projections view screenshot --json` prints (decision
- * 0122): version 0's, with the color mode drawn in `colorMode` alone, no longer also in `theme`.
+ * The JSON Schema of version 1 of `projections.screenshot`, what `projections view screenshot --json` prints (see
+ * docs/concepts/themes.md): version 0's, with the color mode drawn in `colorMode` alone, no longer also in `theme`.
  */
 export const CliScreenshotV1Schema = define(
   'cli/screenshot',

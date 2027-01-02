@@ -2276,7 +2276,7 @@
       }
     ],
     "metadata": {
-      "nestjs": "11.2.8",
+      "nestjs": "11.2.15",
       "rootModule": "RootModule",
       "include": "all",
       "limitations": [

@@ -151,6 +151,20 @@ export const gates: Gate[] = [
     fix: 'node tools/scripts/check-machines.mjs --update',
   },
   {
+    name: 'workflow-triggers',
+    fast: true,
+    description:
+      'No workflow runs on pull_request_target or workflow_run unless .github/privileged-triggers.yaml lists it with its reason (npm run check:workflow-triggers)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:workflow-triggers')]}),
+  },
+  {
+    name: 'workflow-caches',
+    fast: true,
+    description:
+      'No job that holds credentials restores a cache, and its setup actions set their caching off (npm run check:workflow-caches)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:workflow-caches')]}),
+  },
+  {
     name: 'built-ins',
     fast: true,
     description:
@@ -206,7 +220,7 @@ export const gates: Gate[] = [
     name: 'decisions',
     fast: true,
     description:
-      'Decision records (.decisions/) have valid front matter, unique IDs, supersession named on both sides, a short Decision (at most 2 sentences and 60 words, 200 words in all), and no citation of a record that does not exist (npm run check:decisions); a paths glob that matches nothing is a warning',
+      'Decision records (.decisions/) have valid front matter, unique IDs, supersession named on both sides, a short Decision (at most 2 sentences and 60 words, 200 words in all), and no citation, by name or by a bare ID, of a record that does not exist (npm run check:decisions); a paths glob that matches nothing is a warning',
     plan: context => ({internal: () => decisionProblems(context.root)}),
   },
   {

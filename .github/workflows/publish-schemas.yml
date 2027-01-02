@@ -28,10 +28,16 @@ env:
   # Vulnerabilities are gated by dependency review and Dependabot (SECURITY.md), not npm's audit endpoint.
   npm_config_audit: 'false'
 jobs:
+  # Configured, and the schemas environment the publish job names is protected: GitHub creates an environment a job
+  # names that doesn't exist, without protection, so a branch that edits this workflow could then get an OIDC token the
+  # Azure federated credential accepts. Like publish-npm.yml's check, it fails closed: the environment must exist,
+  # require a reviewer and let only v*.*.* tags deploy.
   configured:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {}
+    # Reading an environment and its deployment policies needs actions: read.
+    permissions:
+      actions: read
     outputs:
       ready: ${{ steps.check.outputs.ready }}
     steps:
@@ -48,6 +54,47 @@ jobs:
           else
             echo "::notice title=Schemas not published::The schemas host isn't configured. Set the SCHEMAS_* repository variables in docs/maintainers/schema-publishing.md, then run Publish schemas for this release."
           fi
+      - name: Require a reviewer and only v*.*.* tags on the schemas environment
+        if: steps.check.outputs.ready == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT: schemas
+          TAGS: v*.*.*
+        run: |
+          set -euo pipefail
+          settings="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/environments"
+          fail() {
+            echo "::error title=The $ENVIRONMENT environment isn't protected::$1 A repository administrator must set it up in $settings as docs/maintainers/schema-publishing.md describes. Nothing was published."
+            exit 1
+          }
+          scratch=$(mktemp -d)
+          get() {
+            curl -sS --retry 3 -o "$scratch/$2" -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H 'Accept: application/vnd.github+json' \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments/$ENVIRONMENT$1"
+          }
+
+          status=$(get '' environment.json) || status=unreachable
+          case "$status" in
+            200) ;;
+            404) fail "The $ENVIRONMENT environment doesn't exist, and GitHub would create it without required reviewers or a $TAGS tag policy." ;;
+            *) fail "Couldn't read the $ENVIRONMENT environment (HTTP $status)." ;;
+          esac
+          jq -e '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length > 0' \
+            "$scratch/environment.json" > /dev/null \
+            || fail "The $ENVIRONMENT environment has no required reviewers, so nobody would approve a publish."
+          jq -e '.deployment_branch_policy.custom_branch_policies == true' "$scratch/environment.json" > /dev/null \
+            || fail "The $ENVIRONMENT environment doesn't limit deployments to selected tags; only $TAGS tags may deploy."
+
+          status=$(get '/deployment-branch-policies?per_page=100' policies.json) || status=unreachable
+          [ "$status" = 200 ] || fail "Couldn't read the $ENVIRONMENT environment's deployment policies (HTTP $status); only $TAGS tags may deploy."
+          jq -e --arg tags "$TAGS" \
+            '(.branch_policies | length) == .total_count and (.branch_policies | length > 0 and all(.type == "tag" and .name == $tags))' \
+            "$scratch/policies.json" > /dev/null \
+            || fail "Only $TAGS tags may deploy to the $ENVIRONMENT environment, but its deployment policies are $(jq -c '[.branch_policies[]? | {name, type}]' "$scratch/policies.json")."
+          echo "$ENVIRONMENT requires a reviewer, and only $TAGS tags may deploy to it."
   # Everything that runs the repository's code, without a credential: checks the release's schemas and stages the
   # files to publish. The publish job only uploads them, so no code from the release runs while a job can get the
   # environment's OIDC token.
@@ -96,10 +143,26 @@ jobs:
           path: ${{ runner.temp }}/schemas
           if-no-files-found: error
           retention-days: 7
+  # The tag's commit is on the default branch or a release/* branch, and the release environment approved it
+  # (.github/actions/release-provenance): a guard against release mistakes, such as a publish started by hand for the
+  # wrong tag. It isn't a security boundary: it runs from the workflow files at the tag's own commit, so the
+  # schemas environment's protection rules are what guard the publish.
+  provenance:
+    needs: configured
+    if: needs.configured.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: $/.github/actions/release-provenance
+        with:
+          tag: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
   # Uploads the files the stage job staged, with the environment's credential, and runs nothing from the repository:
   # it checks out nothing.
   publish:
-    needs: stage
+    needs: [stage, provenance]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Azure trusts this environment's OIDC token (a federated credential on the publishing identity).

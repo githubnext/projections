@@ -58,6 +58,10 @@ reused when every part of its key matches:
 - the access mode and container isolation setting
 - for an `environmental` extraction, the hashed environment fingerprint (the
   Projections build's version, `PATH`, and the granted variables' values)
+- for one that borrows the working tree's installed packages, the working tree's
+  lockfiles and which of those that may pin what it reads differ from the
+  commit's, so a commit whose lockfile differs never reuses another's `exact`
+  extraction
 - each program a built-in extractor runs from an absolute path its inputs name
   (`goHelperPath`, `terraformPath`, a command's program), by the file a launch
   starts (on Windows, `helper.exe` for `helper`): its size, modification time,
@@ -84,6 +88,13 @@ CLI seeds a temporary index from your real one and writes the tree that
 `git add -A` would commit (`git write-tree`). Git only rehashes files whose stat
 information changed, writing any new blobs to the object store just like
 `git stash` does, where `git gc` later cleans them up.
+
+A scope that [`projections check` verified](execution.md#scopes) keys
+extractions by its Git objects only while the runner resolves scopes as it did
+when `check` verified it. Each verification records that resolution, so one from
+before a release changed how scopes resolve (or one recorded without it) no
+longer counts: extractions key by the whole tree until `check` verifies the
+scope again.
 
 The extraction cache is capped at 512 MiB across all repositories (override with
 `PROJECTIONS_EXTRACTION_CACHE_BYTES`) and evicts least-recently-used entries.

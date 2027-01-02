@@ -97,6 +97,15 @@ final class ExtractorTest {
     }
 
     @Test
+    void readsASavedExtractionWithoutTheCorrespondenceThatTheRunnerWrote() {
+        String extraction = "{\"protocolVersion\":0,\"schema\":\"graph/v0\",\"entities\":[{\"id\":\"new\",\"kind\":\"k\","
+                + "\"label\":\"New\",\"previousIds\":[\"old\"]}],\"relationships\":[]";
+        JsonObject saved = (JsonObject) Json.parse(extraction + ",\"correspondence\":{\"new\":[\"old\"]}}");
+        assertEqual(Json.parse(extraction + "}"), Extractor.readWritten(saved).json());
+        assertTrue(saved.containsKey("correspondence"), "what it read is unchanged");
+    }
+
+    @Test
     void reportsAnUncaughtExceptionInTheSdksWordsAlone() throws Exception {
         Ran ran = run(request -> {
             throw new IllegalStateException("token s3cr3t rejected");

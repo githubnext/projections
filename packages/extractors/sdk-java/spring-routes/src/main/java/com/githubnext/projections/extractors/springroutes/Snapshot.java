@@ -48,8 +48,7 @@ final class Snapshot {
                 && JsonString.of(SpringRoutes.SCHEMA).equals(extraction.get("schema"))
                 && extraction.get("entities") instanceof JsonArray
                 && extraction.get("relationships") instanceof JsonArray) {
-            // The runner saves correspondence with an extraction, and an extractor writes its warnings beside it.
-            extraction.remove("correspondence");
+            // An extractor writes its warnings beside its extraction.
             if (extraction.remove("warnings") instanceof JsonArray warnings) {
                 warnings.forEach(warning -> request.warn(Diagnostic.fromJson(warning)));
             }

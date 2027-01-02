@@ -161,14 +161,16 @@ public final class Extractor {
      * The extraction {@code written} holds, which {@link Request#write} or another SDK's writer wrote, as its extractor
      * held it: in its items' {@code data} and its {@code metadata}, each exact number is the number it is, and each
      * object escaped with {@code ~} loses one. An extractor that replays an extraction reads it with this, so that it
-     * writes it again as it was.
+     * writes it again as it was. Its {@code correspondence} is left out, which the runner writes and extractors don't.
      *
      * @param written the extraction's JSON: of a saved document, its {@code extraction}; of an extractor's result, all
      *     but its {@code warnings}
      * @return the extraction
      */
     public static Extraction readWritten(JsonObject written) {
-        return Extraction.of(ExactNumbers.read(written));
+        JsonObject read = ExactNumbers.read(written);
+        read.remove("correspondence");
+        return Extraction.of(read);
     }
 
     /**

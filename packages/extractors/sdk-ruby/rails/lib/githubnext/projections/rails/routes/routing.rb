@@ -33,6 +33,7 @@ module GitHubNext
           def read_files(routes, inflections)
             Inputs.check_routes(routes) unless routes.nil?
             Inputs.check_inflections(inflections)
+            declared_inflections(inflections) unless inflections.nil?
             @inflections_input = inflections
             routes_files(routes).each do |path|
               root = Routes.application_root(path) || ""
@@ -104,6 +105,16 @@ module GitHubNext
 
           private
 
+          # Fails, as an invalid `inputs.inflections` does, when `path` holds a `\`: a declared path separates its
+          # folders with `/` alone. One out of the repository is left to the read, which finds no such file.
+          def declared_inflections(path)
+            @request.declared_path(path)
+          rescue ExtractorInputError
+            nil
+          rescue ArgumentError => error
+            Inputs.invalid_inflections(error)
+          end
+
           # The revision's file `path`, nil when it doesn't have it, failing with `summary` when it can't be read.
           def read_or_fail(path, summary)
             return nil unless listed.key?(path)
@@ -126,10 +137,11 @@ module GitHubNext
 
           # Whether the declared routes file `path` exists, an anchor of the subject, as the Rust built-in checked one:
           # where its path leads, read lexically (it may leave the project, never the repository) and never through a
-          # link, within the declared scope; it is recorded, and read and identified, as written.
+          # link, within the declared scope; it is recorded, and read and identified, as written. One that holds a `\`
+          # raises `ArgumentError` saying to use `/`, as every declared path does.
           def declared?(path)
             begin
-              @request.repository_path(path)
+              @request.declared_path(path)
             rescue ExtractorInputError => error
               # Not an anchor at all: the SDK says why, in the words every SDK says it in. One its anchor rules let
               # through (a drive on Windows, a NUL) is still no path the extractor may read: it fails, as Rust's did.

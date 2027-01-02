@@ -53,6 +53,7 @@ module Conformance
       when "subjectExists" then request.subject_exists?(argument)
       when "subjectMatches" then request.subject_matches?(argument)
       when "readText" then request.read_text(argument)
+      when "readDeclared" then request.read_text(request.declared_path(argument))
       else raise "no check #{name}"
       end
     end

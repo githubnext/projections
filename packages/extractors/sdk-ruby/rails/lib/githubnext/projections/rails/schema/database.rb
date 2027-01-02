@@ -116,6 +116,17 @@ module GitHubNext
 
           private
 
+          # Fails, as an invalid `inputs.inflections` does, when `path` holds a `\`: a declared path separates its
+          # folders with `/` alone. One out of the repository is left to `input_exists?`, which neither reads it nor
+          # records it missing.
+          def declared_inflections(path)
+            @request.declared_path(path)
+          rescue ExtractorInputError
+            nil
+          rescue ArgumentError => error
+            Inputs.invalid_inflections(error)
+          end
+
           def read_source(path, summary)
             @request.read_text(path)
           rescue StandardError => error
@@ -199,6 +210,7 @@ module GitHubNext
             inflections = Inflections.new
             path = if named
                      Inputs.check_inflections(named)
+                     declared_inflections(named)
                      named
                    else
                      root = schemas.first && Files.schema_file(schemas.first)&.first

@@ -116,13 +116,8 @@ module GitHubNext
       # dependencies and generated files are never among them, though they stay on disk to read by path. List the
       # revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
       def files
-        scope = repository["scope"]
-        # Indexed, as a scope a glob expanded can hold an entry per file: each path is looked up by itself and its folders.
-        entries = scope&.to_h { |entry| [entry, true] }
         prefix = project.empty? ? "" : "#{project}/"
-        names = revision_names.select do |path|
-          path.start_with?(prefix) && (entries.nil? || ScopeGlob.within_entries?(entries, path))
-        end
+        names = scoped_names.select { |path| path.start_with?(prefix) }
         names.map { |path| path.delete_prefix(prefix) }.uniq.sort
       end
 
@@ -130,6 +125,19 @@ module GitHubNext
       # never the repository, which raises `ExtractorInputError`.
       def repository_path(relative)
         Paths.join(project, relative)
+      end
+
+      # `declared`, a path the definition declares (an input naming a file or folder to read), as a path in the project
+      # to read it by, with its `.` and `..` steps resolved by their text: it may leave the project, never the
+      # repository. One that holds a `\` raises `ArgumentError` saying to use `/`, on every system; one that is absolute
+      # or climbs above the repository raises `ExtractorInputError`. Read a file the revision lists by its path as
+      # listed instead, which may hold a `\` where the system allows one.
+      def declared_path(declared)
+        raise ArgumentError, "A path is a string, not #{Messages.described(declared)}" unless declared.is_a?(String)
+
+        Paths.declared(declared)
+        repository_path(declared)
+        Paths.lexical(declared)
       end
 
       # Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories
@@ -183,14 +191,20 @@ module GitHubNext
       end
 
       # Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
-      # file), is one of the project's `files` or a folder holding some. `finish` reports the subject's `presence`:
+      # file), is one of the revision's files or a folder holding some. `finish` reports the subject's `presence`:
       # `absent` when no anchor checked exists (the extraction must then have no items, and names those anchors in
       # `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location,
-      # aren't missing. Don't check inputs whose absence leaves the subject in place this way.
+      # aren't missing. Don't check inputs whose absence leaves the subject in place this way. Its `.` and `..` steps are
+      # resolved by their text: it may leave the project, never the repository. One that holds a `\` raises
+      # `ArgumentError` saying to use `/`, on every system, as every declared path does (`declared_path`).
       def subject_exists?(path)
         name = @subject.anchor_name(path)
-        @subject.require_in_scope(name)
-        exists = name.empty? || listing.any? { |file| file == name || file.start_with?("#{name}/") }
+        # An anchor may leave the project (`..`) but not the repository.
+        target = @subject.anchor_path(path, name)
+        @subject.require_in_scope(path, name)
+        exists = name.empty? || target.empty? || target == project ||
+                 (repository_listing.any? { |file| file == target || file.start_with?("#{target}/") } &&
+                  anchor_reachable?(target, path))
         @subject.record(name, exists)
         exists
       end
@@ -248,10 +262,11 @@ module GitHubNext
       # `subject_exists?` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
       # character) matches one of the project's `files`. One that matches none is a missing input when no anchor
       # exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a
-      # wildcard is matched within the scope.
+      # wildcard is matched within the scope. Its `.` and `..` steps are resolved by their text, as a path anchor's are
+      # (`src/../*.rb` is `*.rb`), and one that climbs above the repository, or holds a `\`, is an error.
       def subject_matches?(pattern)
-        name = @subject.anchor_name(pattern, glob: true)
-        @subject.require_in_scope(name, glob: true)
+        name = @subject.glob_anchor(pattern)
+        @subject.require_in_scope(pattern, name, glob: true)
         expression = Subject.glob(name)
         matches = listing.any? { |file| expression.match?(file) }
         @subject.record(name, matches)
@@ -264,14 +279,16 @@ module GitHubNext
       # is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left
       # out, and it is an error only when every one is.
       def subject_matches_any?(patterns)
-        alternatives = patterns.map do |pattern|
-          pattern.is_a?(String) ? pattern.sub(%r{\A(?:\./)+}, "").sub(%r{/+\z}, "") : pattern
-        end
+        # Each as written: `subject_matches?` resolves it, as the glob a built-in selects with.
+        alternatives = patterns
         reachable = alternatives.select do |pattern|
-          @subject.outside_scope(@subject.anchor_name(pattern, glob: true), glob: true).nil?
+          @subject.outside_scope(pattern, @subject.glob_anchor(pattern), glob: true).nil?
         end
         alternatives = reachable unless reachable.empty?
-        matching = alternatives.select { |pattern| listing.any? { |file| Subject.glob(pattern).match?(file) } }
+        matching = alternatives.select do |pattern|
+          expression = Subject.glob(@subject.glob_anchor(pattern))
+          listing.any? { |file| expression.match?(file) }
+        end
         (matching.empty? ? alternatives : matching).each { |pattern| subject_matches?(pattern) }
         !matching.empty?
       end
@@ -433,6 +450,20 @@ module GitHubNext
         @listing ||= files
       end
 
+      # The revision's own files in the declared scope, repository-relative: what `files` lists before it narrows them
+      # to the project, listed once, for an anchor that may leave the project.
+      def repository_listing
+        @repository_listing ||= scoped_names
+      end
+
+      # The revision's own files in the declared scope, repository-relative.
+      def scoped_names
+        scope = repository["scope"]
+        # Indexed, as a scope a glob expanded can hold an entry per file: each path is looked up by itself and its folders.
+        entries = scope&.to_h { |entry| [entry, true] }
+        revision_names.select { |path| entries.nil? || ScopeGlob.within_entries?(entries, path) }
+      end
+
       # The revision's own files, repository-relative, with the build outputs the definition declares: what `files`
       # lists, before it narrows them to the project and the scope.
       def revision_names
@@ -461,6 +492,18 @@ module GitHubNext
         @revision_folders ||= revision_files.each_key.with_object({}) do |name, folders|
           parts = name.split("/")
           (1...parts.length).each { |count| folders[parts.first(count).join("/")] = true }
+        end
+      end
+
+      # Whether `target`, the repository-relative path of an anchor `given` the revision lists, is there, as `exists?`
+      # finds it: on disk, a declared build output not yet built isn't. One with a symbolic link at any component (on
+      # Windows, a junction either), on disk or in the examined commit's Git objects, raises `ExtractorInputError`.
+      def anchor_reachable?(target, given)
+        if repository["mode"] == GIT_OBJECTS
+          refuse_listed_links(target, given)
+          true
+        else
+          Paths.reachable?(repository_root, target, given:)
         end
       end
 

@@ -153,4 +153,73 @@ class ExistsTest < Minitest::Test
     assert_raises(TypeError) { request.subject_found(3, true) }
     assert_raises(TypeError) { request.subject_found("config/routes.rb", nil) }
   end
+
+  def test_an_anchor_beside_the_project_is_checked_against_the_declared_scope_where_it_leads
+    scoped = request("scope" => %w[web shared/config])
+    assert scoped.subject_exists?("../shared/config/routes.rb")
+    # One rooted once its leading `./` is dropped is refused.
+    assert_raises(ArgumentError) { scoped.subject_exists?(".//config/routes.rb") }
+    # So is one with a NUL, even in a step a `..` drops.
+    assert_raises(ArgumentError) { scoped.subject_exists?("bad\0/../config/routes.rb") }
+    # Alternatives are resolved as a single glob anchor is.
+    assert scoped.subject_matches_any?([".//config/*.rb"])
+    error = assert_raises(ArgumentError) { request("scope" => ["web"]).subject_exists?("../shared/config/routes.rb") }
+    assert_equal 'The anchor "shared/config/routes.rb" is outside the declared scope (web); declare it in the ' \
+                 "definition's scope", error.message
+    assert_equal({"presence" => "present"}, subject(scoped))
+  end
+
+  def test_an_anchor_is_never_found_through_a_link
+    skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
+    File.symlink(File.join(@root, "shared"), File.join(@root, "linked"))
+    nested = request
+    error = assert_raises(Projections::ExtractorInputError) { nested.subject_exists?("../linked") }
+    assert_equal "Extractor input may not traverse symlinks: linked", error.message
+    assert nested.subject_exists?("../shared/config/routes.rb")
+  end
+
+  def test_an_anchor_a_missing_build_output_names_is_absent
+    nested = request("buildOutputs" => ["shared/schema.json"])
+    refute nested.subject_exists?("../shared/schema.json")
+    assert nested.subject_exists?("../shared/config/routes.rb")
+  end
+
+  def test_a_dot_dot_never_drops_a_drive_on_windows
+    nested = request
+    if Gem.win_platform?
+      assert_raises(ArgumentError) { nested.subject_exists?("C:/../config/routes.rb") }
+      assert_raises(ArgumentError) { nested.subject_matches?("C:/../config/*.rb") }
+    else
+      # Elsewhere a `:` is a character of a name.
+      assert nested.subject_exists?("C:/../config/routes.rb")
+    end
+  end
+
+  def test_a_glob_anchor_is_checked_as_written_before_its_dot_steps_resolve
+    nested = request
+    assert nested.subject_matches?("x/../config/*.rb")
+    {"bad\0/../config/*.rb" => TypeError, "bad\\/../config/*.rb" => ArgumentError,
+     "/../config/*.rb" => ArgumentError, "../../*.rb" => ArgumentError}.each do |pattern, refusal|
+      assert_raises(refusal, pattern.inspect) { nested.subject_matches?(pattern) }
+    end
+  end
+
+  def test_a_declared_path_is_read_by_its_text_and_refuses_a_backslash
+    nested = request
+    assert_equal "../shared/config/routes.rb", nested.declared_path("../shared/./config//routes.rb")
+    assert_equal "shared\n", nested.read_text(nested.declared_path("x/../../shared/config/routes.rb"))
+    error = assert_raises(ArgumentError) { nested.declared_path("config\\routes.rb") }
+    assert_equal "Use / to separate the folders of a declared path, not \\: config\\routes.rb", error.message
+    assert_raises(Projections::ExtractorInputError) { nested.declared_path("../../outside") }
+    assert_raises(ArgumentError) { nested.declared_path(nil) }
+  end
+
+  def test_a_listed_file_with_a_backslash_in_its_name_is_still_read_and_found
+    skip "Windows separates folders with a \\" if Gem.win_platform?
+    File.binwrite(File.join(@root, "web/config\\routes.rb"), "listed\n")
+    nested = request
+    assert_equal "listed\n", nested.read_text("config\\routes.rb")
+    assert nested.exists?("config\\routes.rb")
+    assert_raises(ArgumentError) { nested.subject_exists?("config\\routes.rb") }
+  end
 end

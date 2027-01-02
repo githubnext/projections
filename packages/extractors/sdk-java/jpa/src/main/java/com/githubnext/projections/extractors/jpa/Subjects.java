@@ -27,6 +27,33 @@ final class Subjects {
         return files.stream().anyMatch(file -> glob.matches(file));
     }
 
+    /**
+     * {@code selection}, a path or glob {@code inputs.sources} declares, as the project's files name it: its {@code .},
+     * {@code ..} and empty steps resolved by their text ({@link Request#declaredPath}), and one that climbs out of the
+     * project and back in named from the project. One that leaves the project stays as resolved, naming none of its
+     * files. One the path rules refuse is left as written, for the subject check to refuse in its own words.
+     */
+    static String resolved(Request request, String selection) {
+        String declared;
+        String repository;
+        try {
+            declared = request.declaredPath(selection);
+            repository = request.repositoryPath(declared);
+        } catch (ExtractorInputException refused) {
+            return selection;
+        }
+        String project = request.project();
+        if (!declared.startsWith("..") || project.isEmpty()) {
+            return declared;
+        } else if (repository.equals(project)) {
+            return ".";
+        } else if (repository.startsWith(project + "/")) {
+            return repository.substring(project.length() + 1);
+        } else {
+            return declared;
+        }
+    }
+
     /** Whether the path anchor {@code path} exists, recorded; {@code ""} is the project itself. */
     static boolean exists(Request request, String path) {
         return request.subjectExists(path.isEmpty() ? "." : path);

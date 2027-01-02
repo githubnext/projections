@@ -120,6 +120,47 @@ public final class FactoriesTest {
     }
 
     @Test
+    void aSelectionIsResolvedByItsTextAsADeclaredPath() {
+        Path root = Fixtures.revision(Map.of("src/PetOwner.java", OWNER));
+        try {
+            String folder = run(root, "{\"sources\":[\"src\"]}", JpaSchema::defaults);
+            assertEqual(folder, run(root, "{\"sources\":[\"lib/../src\"]}", JpaSchema::defaults));
+            String glob = run(root, "{\"sources\":[\"src/*.java\"]}", JpaSchema::defaults);
+            assertEqual(glob, run(root, "{\"sources\":[\"src/../src/*.java\"]}", JpaSchema::defaults));
+            assertEqual(folder, run(root, "{\"sources\":[\"lib/../src/PetOwner.java\"]}", JpaSchema::defaults));
+            assertEqual(folder, run(root, "{\"sources\":[\"src//\"]}", JpaSchema::defaults));
+            assertEqual(folder, run(root, "{\"sources\":[\"*/../src\"]}", JpaSchema::defaults));
+            assertEqual(glob, run(root, "{\"sources\":[\"src//*.java\"]}", JpaSchema::defaults));
+            JsonObject absent = (JsonObject) Json.parse(run(root, "{\"sources\":[\"lib/../missing\"]}", JpaSchema::defaults));
+            assertEqual(Json.parse("[\"missing\"]"), absent.get("missingInputs"));
+            JsonObject rooted = (JsonObject) Json.parse(run(root, "{\"sources\":[\"/\"]}", JpaSchema::defaults));
+            assertTrue(rooted.containsKey("failure"), rooted.toJson());
+            if (Fixtures.readsRefused() == null) {
+                assertTrue(folder.contains("PetOwner"), folder);
+            }
+        } finally {
+            Fixtures.delete(root);
+        }
+    }
+
+    @Test
+    void aSelectionThatLeavesTheProjectAndComesBackIsNamedFromIt() {
+        Path root = Fixtures.revision(Map.of("app/src/PetOwner.java", OWNER));
+        try {
+            Request request = Request.read(Fixtures.request(root, Json.parse("{}"))
+                    .replace("\"mode\":\"materialized\",", "\"mode\":\"materialized\",\"project\":\"app\","));
+            assertEqual("src", Subjects.resolved(request, "../app/src"));
+            assertEqual("src/*.java", Subjects.resolved(request, "../app//src/*.java"));
+            assertEqual(".", Subjects.resolved(request, "../app"));
+            assertEqual("../lib", Subjects.resolved(request, "../lib"));
+            // One the path rules refuse stays as written, for the subject check to refuse.
+            assertEqual("src\\x", Subjects.resolved(request, "src\\x"));
+        } finally {
+            Fixtures.delete(root);
+        }
+    }
+
+    @Test
     void aGlobMatchesWithoutBacktracking() {
         // A backtracking matcher takes combinatorial time to find that this exclude misses the source; Rust's regex
         // doesn't, and nor does this one.

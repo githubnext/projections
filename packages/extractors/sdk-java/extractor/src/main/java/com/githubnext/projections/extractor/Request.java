@@ -13,6 +13,7 @@ import java.util.Set;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -269,6 +270,22 @@ public final class Request {
     }
 
     /**
+     * {@code declared}, a path the definition declares (an input naming a file or folder to read), as a path in the
+     * project to read it by ({@link #readText}, {@link #readBytes}), with its {@code .} and {@code ..} steps resolved by
+     * their text: it may leave the project, never the repository. Read a file the revision lists ({@link #files()}) by
+     * its name as listed instead, which may hold a {@code \} where the system allows one.
+     *
+     * @param declared the path as the definition declares it, relative to the project
+     * @return the path in the project to read it by
+     * @throws ExtractorInputException it holds a {@code \}, is absolute, holds a NUL or climbs above the repository
+     */
+    public String declaredPath(String declared) throws ExtractorInputException {
+        RepositoryPaths.checkDeclared(declared);
+        repositoryPath(declared);
+        return RepositoryPaths.lexical(declared);
+    }
+
+    /**
      * Where {@code relative}, a path in the project, is on disk: in the revision's directory, reached through
      * directories alone, never a symlink, and existing. Use it for a directory to run a tool in; read files with
      * {@link #readBytes} or {@link #readText}.
@@ -377,37 +394,43 @@ public final class Request {
 
     /**
      * Whether {@code path}, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
-     * file), is one of the project's {@link #files()} or a folder holding some. One that isn't is a missing input when no
-     * anchor exists, and {@link #finish} reports the subject's {@code presence}: {@code absent} when no anchor checked
-     * exists (the extraction must then have no items), else {@code present}. Don't check inputs whose absence leaves the
-     * subject in place this way.
+     * file), is one of the revision's files or a folder holding some. It is a path the definition declares, in the
+     * project: its {@code .} and {@code ..} steps are resolved by their text, so it may leave the project but never the
+     * repository, and one holding a {@code \} is refused, saying to use {@code /}. One that isn't there is a missing
+     * input when no anchor exists, and {@link #finish} reports the subject's {@code presence}: {@code absent} when no
+     * anchor checked exists (the extraction must then have no items), else {@code present}. Don't check inputs whose
+     * absence leaves the subject in place this way.
      *
      * @param path the anchor, relative to the project
      * @return whether it exists
-     * @throws IllegalArgumentException the anchor is blank, outside the project, or outside the declared scope
+     * @throws IllegalArgumentException the anchor is blank, holds a {@code \}, leaves the repository, or is outside the
+     *     declared scope
      */
     public boolean subjectExists(String path) {
         String name = Subject.anchorName(path, false);
-        checkAnchorScope(name);
-        boolean exists = name.isEmpty() || listing().stream().anyMatch(file -> file.equals(name) || file.startsWith(name + "/"));
+        String repositoryPath = anchorPath(path, name);
+        checkAnchorScope(name, repositoryPath);
+        boolean exists = name.isEmpty() || inRevision(repositoryPath);
         subject.record(name, exists);
         return exists;
     }
 
     /**
      * {@link #subjectExists} for a glob anchor: whether {@code pattern} ({@code *} within a folder, {@code **} across
-     * folders, {@code ?} one character) matches one of the project's {@link #files()}. One that matches none is a
-     * missing input when no anchor exists. A literal outside the declared scope is an error, as for
-     * {@link #subjectExists}; a pattern with a wildcard is matched within the listed scope.
+     * folders, {@code ?} one character) matches one of the project's {@link #files()}. Its {@code .} and {@code ..}
+     * steps are resolved by their text, and one that climbs above the repository or holds a {@code \} is refused. One
+     * that matches none is a missing input when no anchor exists. A literal outside the declared scope is an error, as
+     * for {@link #subjectExists}; a pattern with a wildcard is matched within the listed scope.
      *
      * @param pattern the glob, relative to the project
      * @return whether it matches a file
-     * @throws IllegalArgumentException the anchor is blank, outside the project, or a literal outside the declared scope
+     * @throws IllegalArgumentException the anchor is blank, holds a {@code \}, leaves the repository, or is a literal
+     *     outside the declared scope
      */
     public boolean subjectMatches(String pattern) {
-        String name = Subject.anchorName(pattern, true);
+        String name = globAnchor(pattern);
         if (name.indexOf('*') < 0 && name.indexOf('?') < 0) {
-            checkAnchorScope(name);
+            checkAnchorScope(name, anchorPath(pattern, name));
         }
         AnchorGlob expression = Subject.glob(name);
         boolean matches = listing().stream().anyMatch(expression::matches);
@@ -415,8 +438,26 @@ public final class Request {
         return matches;
     }
 
-    private void checkAnchorScope(String name) {
-        String repositoryPath = project().isEmpty() ? name : project() + "/" + name;
+    /** The glob anchor {@code pattern} as {@link Subject#globAnchor} names it, in this request's project. */
+    private String globAnchor(String pattern) {
+        return Subject.globAnchor(pattern, project());
+    }
+
+    /** The anchor {@code name}, as {@code anchor} gave it, as {@link Subject#anchorPath} resolves it in this request's project. */
+    private String anchorPath(String anchor, String name) {
+        return Subject.anchorPath(anchor, name, project());
+    }
+
+    /** Whether the repository-relative {@code path} is in the revision, as {@link Subject#inRevision} finds it. */
+    private boolean inRevision(String path) {
+        try {
+            return Subject.inRevision(path, project(), revisionFiles(), repository().scope());
+        } catch (ExtractorInputException unlisted) {
+            throw new UncheckedIOException(unlisted.getMessage(), unlisted);
+        }
+    }
+
+    private void checkAnchorScope(String name, String repositoryPath) {
         if (!name.isEmpty()) {
             Subject.requireInScope(repositoryPath, repository().scope(), repository().declaredScope());
         }

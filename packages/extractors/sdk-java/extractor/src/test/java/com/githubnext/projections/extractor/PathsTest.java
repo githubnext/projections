@@ -65,6 +65,40 @@ final class PathsTest {
     }
 
     @Test
+    void checksAnAnchorBesideTheProjectInTheScopeAtItsResolvedPath() throws Exception {
+        Path root = Files.createTempDirectory("projections-java-anchors");
+        Files.createDirectories(root.resolve("app"));
+        Files.createDirectories(root.resolve("shared"));
+        Files.createDirectories(root.resolve("other"));
+        Files.writeString(root.resolve("app/a.txt"), "a");
+        Files.writeString(root.resolve("shared/b.txt"), "b");
+        Files.writeString(root.resolve("other/c.txt"), "c");
+        assertTrue(request(root, "app", "\"app\",\"shared\"").subjectExists("../shared/b.txt"), "a sibling's file");
+        assertTrue(request(root, "app", "\"app\",\"shared\"").subjectExists("src/../../shared"), "a sibling folder");
+        IllegalArgumentException outside = assertThrows(
+                IllegalArgumentException.class, () -> request(root, "app", "\"app\"").subjectExists("../other/c.txt"));
+        assertEqual(
+                "The anchor \"other/c.txt\" is outside the declared scope (app); declare it in the definition's scope",
+                outside.getMessage());
+        assertTrue(request(root, "app", null).subjectMatches(".//*.txt"), "a glob after ./ and an empty step");
+        IllegalArgumentException dropped = assertThrows(
+                IllegalArgumentException.class, () -> request(root, "app", null).subjectMatches("bad\0/../*.txt"));
+        assertEqual(
+                "The anchor \"bad\\u0000/../*.txt\" isn't within the repository; name it relative to the project",
+                dropped.getMessage());
+    }
+
+    @Test
+    void refusesABackslashInADeclaredPathAndResolvesItsStepsByText() throws Exception {
+        Path root = Files.createTempDirectory("projections-java-declared");
+        Request request = request(root, "app", null);
+        ExtractorInputException refused =
+                assertThrows(ExtractorInputException.class, () -> request.declaredPath("src\\a.txt"));
+        assertEqual("Use / to separate the folders of a declared path, not \\: src\\a.txt", refused.getMessage());
+        assertEqual("../shared/b.txt", request.declaredPath("./src/../../shared/./b.txt"));
+    }
+
+    @Test
     void readsTheRunnersCopyWithNoLinksInItOnEveryPlatform() throws Exception {
         Path root = Files.createTempDirectory("projections-java-root");
         Path copy = Files.createTempDirectory("projections-java-link-free");

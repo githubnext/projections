@@ -86,13 +86,19 @@ public final class Driver {
         System.out.flush();
     }
 
-    /** The text of the file {@code relative} names, or the SDK's refusal, as an unchecked error that keeps its message. */
-    private static String readText(Request request, String relative) {
+    /** The text {@code read} reads, or the SDK's refusal, as an unchecked error that keeps its message. */
+    private static String unchecked(Read read) {
         try {
-            return request.readText(relative);
+            return read.read();
         } catch (IOException refused) {
             throw new UncheckedIOException(refused.getMessage(), refused);
         }
+    }
+
+    /** A read of the revision that may be refused. */
+    @FunctionalInterface
+    private interface Read {
+        String read() throws IOException;
     }
 
     /**
@@ -120,7 +126,8 @@ public final class Driver {
             JsonValue answer = switch (name) {
                 case "subjectExists" -> JsonBoolean.of(request.subjectExists(argument));
                 case "subjectMatches" -> JsonBoolean.of(request.subjectMatches(argument));
-                case "readText" -> JsonString.of(readText(request, argument));
+                case "readText" -> JsonString.of(unchecked(() -> request.readText(argument)));
+                case "readDeclared" -> JsonString.of(unchecked(() -> request.readText(request.declaredPath(argument))));
                 default -> throw new IllegalStateException("no check " + name);
             };
             checked.add(answer);

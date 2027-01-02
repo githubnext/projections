@@ -14,7 +14,7 @@ const readsBuilt = ['packages/renderers/sdk', 'packages/renderers/kit', 'package
 
 /** Changed files outside those workspaces that can change what the check finds: a producer's catalog, or the check. */
 const touchesCatalogs =
-  /^packages\/.+\/messages\/[^/]+\.json$|^tools\/scripts\/(?:check-)?message-catalogs|^tools\/cli\/src\/lib\/message-catalogs-gate\.ts$/u
+  /^packages\/.+\/messages\/[^/]+\.json$|^tools\/scripts\/(?:check-)?message-catalog|^tools\/cli\/src\/lib\/message-catalogs-gate\.ts$/u
 
 /** The workspaces the check reads whose build isn't current, each with why. */
 function outdated(context: GateContext): {path: string; reason: string}[] {

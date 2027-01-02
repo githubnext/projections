@@ -416,3 +416,42 @@ def generated(context):
         if directory["label"] == "generated" and context.entity(directory["id"]):
             context.remove(directory["id"])
 ```
+
+## Command output
+
+`command-output` offers its own, as `@projections/command-results`:
+`"extractor": {"builtin": "command-output", "script": "<path>.star"}`. Its
+`options` are the definition's `commands`. A script only shapes what the
+built-in's run stage captured: it never runs a command. Its commands stage runs
+only the commands the definition names, as the definition names them, so the CLI
+checks each program and keys its cache by them; a script that gives
+`results.defaults` other commands fails before anything runs.
+
+- **`load("@projections/command-results", "results")`** gives
+  `results.defaults(options)`; the stage names `results.COMMANDS`, `results.RUN`
+  and `results.ENTITIES`; a factory for each (`results.commands()`,
+  `results.run()`, `results.entities()`); and `results.VERSION`.
+- **The context** is its own, over what each command printed, after
+  `results.RUN`. Each read returns copies:
+
+| Method                   | Where the stage runs           | What it does                                                                                                                 |
+| ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `outputs()`              | after `RUN`                    | Each output, in the order the definition names its command: `id`, `label`, `presentation`, `text`, `data`.                   |
+| `output(id)`             | after `RUN`                    | One output, or `None`.                                                                                                       |
+| `text(id, text)`         | after `RUN`, before `ENTITIES` | Replaces an output's text, checked as a command's own output is: at most 256 KiB, without control characters.                |
+| `value(id, name, value)` | after `RUN`, before `ENTITIES` | Sets one of an output's values: a string, number, bool or `None`. Its `text` and `presentation` aren't values a script sets. |
+| `remove(id)`             | after `RUN`, before `ENTITIES` | Leaves an output out.                                                                                                        |
+| `warn(message)`          | after `RUN`                    | Reports a warning at the script's line.                                                                                      |
+
+```python
+load("@projections/command-results", "results")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return results.defaults(options).after(results.RUN, stage("acme/steady", steady))
+
+def steady(context):
+    for output in context.outputs():
+        lines = [line for line in output["text"].split("\n") if not line.startswith("Generated at ")]
+        context.text(output["id"], "\n".join(lines))
+```

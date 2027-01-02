@@ -12,6 +12,8 @@ import {
   projectionId,
   writerProfile,
 } from './artifact.mjs'
+import {predatesLocale} from './locale.mjs'
+import {noticeTexts} from './notice-texts.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
@@ -90,16 +92,6 @@ function diagnostics(values) {
   }))
   return list.length ? list : [{severity: 'error', code: 'RUNNER_ERROR', path: '', message: 'The projection failed'}]
 }
-/**
- * The notices `value` (a comparison, or a result of the CLI's batch) records, in English: its entries' messages
- * (`noticeEntries`), else, from a CLI that wrote none, its `notices`. The Action shows them in English.
- */
-export function noticeTexts(value) {
-  const entries = value?.noticeEntries
-  if (Array.isArray(entries)) return entries.map(entry => entry?.message)
-  else return Array.isArray(value?.notices) ? value.notices : []
-}
-
 function notices(values) {
   const list = Array.isArray(values)
     ? values
@@ -500,9 +492,10 @@ export function predatesRendererBundle(result) {
 
 /**
  * Whether a CLI run refused an option a newer CLI takes, `--color-mode`, `--theme light,dark`, `--apng`,
- * `--no-pr-artifact-art` or `--renderer-bundle`, before doing anything.
+ * `--no-pr-artifact-art`, `--renderer-bundle` or `--locale`, before doing anything.
  */
 export const refusedOption = result =>
+  predatesLocale(result) ||
   predatesColorMode(result) ||
   predatesBothColorModes(result) ||
   predatesAnimation(result) ||

@@ -92,7 +92,7 @@ this renderer reads as open `data`:
   (`contains`). `data.type` is required; `databaseType`, `nullable` and
   `primaryKey` are optional. The row also presents that relationship
   (`data-entity-aliases`), so selecting or hovering the relationship finds it,
-  and `projections check` counts it as drawn; a key row does the same.
+  and `projections test renderers` counts it as drawn; a key row does the same.
 - **A `foreign-key` relationship between two columns:** A link from the
   dependent column to the column it references, and an `FK` marker on the
   dependent column. Prefer this for a key of one column.
@@ -302,7 +302,7 @@ In VS Code, an open projection tab picks up your uncommitted definition edits
 ("Your edits"), and saving renderer source files automatically rebuilds and
 reloads the view in a trusted workspace (using its `watch` or `build` script).
 Run projection and renderer checks from the Testing view or via
-`projections check -p <id>`. For a full walkthrough, see
-[Develop a renderer](../../guides/develop-a-renderer.md), the
+`projections check -p <id> --static` and `projections test -p <id>`. For a full
+walkthrough, see [Develop a renderer](../../guides/develop-a-renderer.md), the
 [renderer kit guide](../../guides/renderer-kit.md), and the
 [renderer kit API](../../reference/renderer-kit.md).

@@ -81,9 +81,9 @@ Execution settings control caching and what files an extractor depends on:
   only within a single environment fingerprint, and the default for custom
   extractors), or `observed` for live or varying data like timings (never reused
   silently). This declaration is descriptive rather than enforced:
-  `projections check` reruns the extraction and warns if two runs diverge.
-  Built-in extractors declare their own class; a definition can declare a less
-  reproducible class, never a more reproducible one. See
+  `projections test extractors` reruns the extraction and warns if two runs
+  diverge. Built-in extractors declare their own class; a definition can declare
+  a less reproducible class, never a more reproducible one. See
   [determinism and authority](../models/domain-model/extension-points.md#determinism-and-authority).
 - `execution.scope` optionally narrows what the extractor depends on to specific
   files, directories and globs (`adapters/*/package.json`,

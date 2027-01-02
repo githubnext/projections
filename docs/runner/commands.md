@@ -12,7 +12,8 @@ projections init service-map                 # starter extractor, built-in graph
 projections init service-map --renderer custom --comparator js   # add custom parts
 projections init files --extractor repository-map --renderer graph
 projections init services --command '["python3","collect.py"]'
-projections check -p service-map --trust     # verify it end to end, renderer checks included
+projections check --static -p service-map   # validate it, running nothing
+projections test -p service-map             # run its tests, extraction and renderer checks included
 projections doctor                           # what this checkout needs, running nothing
 projections prepare --trust                  # run the environment's prepare steps in the working tree
 projections prepare --revision main --trust  # prepare the workspace for a commit
@@ -153,41 +154,63 @@ projections validate /tmp/services.extraction.json
   outside the repository is copied into the package's `vendor/` first).
 - `migrate` moves projections in the flat layout, which is no longer read, into
   folders (`--dry-run` previews).
-- `check [-p ID]...` verifies projections end to end (all projections defined in
-  the working tree by default). It confirms that the definition is valid, the
-  working tree extracts cleanly, and a rerun produces the same extraction up to
-  declared `volatile` fields and their tolerances (judged by the Engine's
-  `vary`; unexpected variation warns and names the differing items and fields,
-  `--strict-determinism` turns that warning into a failure, and `observed`
-  extractions aren't rerun; reworded generated values from an equal basis are
-  expected variation with a note to reuse them via the
-  [generation store](caches.md#generation-store), while a `pure` definition that
-  produces generated values warns). It also checks that any declared scope holds
-  when extracting only the scope (see [Scopes](execution.md#scopes)), that a
-  custom extractor produces the same result when run from a copy containing only
-  the definition's own files—warning if it reads files beside itself, which
-  comparisons always take from the definition revision on both sides (see
-  [Definitions and execution](execution.md#exact-source-and-explicit-execution))—and
-  that a custom extractor's `data` doesn't embed fields that change when
-  unrelated items change (warning on counts or lists of external items like
-  `fileCount` or `importers`, or line numbers, unless read by the definition or
-  declared volatile, since they mark items modified unnecessarily). Finally, it
-  compares `HEAD` against the working tree using the working tree's definition,
-  runs any comparator tests beside a custom comparator file
-  (`comparator.test.yaml`, with `--update` to rewrite snapshots and `--coverage`
-  to report exercised functions, expressions, and branches—see
-  [Comparator tests](stdio-backend.md#comparator-tests)), checks a custom
-  renderer's output is current (`--trust` builds it), and runs the standard
-  renderer checks in a headless browser against the working tree, the comparison
-  (formatted per the definition's `presentation`), and a custom renderer
-  package's `scenarios.json`. Each check reports `pass`, `fail`, `warn`, or
-  `skip` in plain words, and the command exits nonzero if any check fails. Pass
-  `--png FILE` to also render the single projection's working tree (failing only
-  that step if the file already exists), `--from FILE` to check a saved or raw
-  extraction for that projection without extracting or comparing, `--no-render`
-  to skip the browser checks, `--parity REV` to compare a local extraction
-  against CI's (see [CI artifacts](caches.md#ci-artifacts-as-a-source)), or
-  `--json` to print the `projections.check` document.
+- `check [-p ID]...` validates projections (all projections defined in the
+  working tree by default). With `--static` it runs no test case, extractor,
+  build, or browser: it confirms that each definition is valid, that rules files
+  (and their rule tests files) and comparator files load and type-check, and
+  that a custom renderer's bundle, package, and diff mode are in order (output a
+  declared build hasn't produced yet is pending, stale output names its build
+  command, and a missing committed bundle fails). With `-p ID --from FILE` it
+  also judges that saved or raw extraction, its data churn, and the rules over
+  it. Flags only `test` takes fail under `--static`. A bare `check` still runs
+  every step in this release, and each step that moves to `test` prints the
+  `projections test` command that runs it (`moving` in `--json`); a later
+  release makes a bare `check` mean `--static`. `--all` keeps the whole run
+  until it's removed. Each check reports `pass`, `fail`, `warn`, or `skip` in
+  plain words, and the command exits nonzero if any check fails. Pass `--json`
+  to print the `projections.check` document.
+- `test [KIND]... [-p ID]...` runs every test and everything that runs code, by
+  kind (none named runs them all):
+  - `comparators` runs the comparator tests beside a custom comparator file
+    (`comparator.test.yaml`, with `--update` to rewrite snapshots and
+    `--coverage` to report exercised functions, expressions, and branches; see
+    [Comparator tests](stdio-backend.md#comparator-tests)).
+  - `rules` runs each rules tests file's cases and confirms every rule fires and
+    has a conforming witness (see [Structural rules](structural-rules.md)).
+  - `extractors` extracts the working tree and checks that a rerun produces the
+    same extraction up to declared `volatile` fields and their tolerances
+    (judged by the Engine's `vary`; unexpected variation warns and names the
+    differing items and fields, `--strict-determinism` turns that warning into a
+    failure, and `observed` extractions aren't rerun; reworded generated values
+    from an equal basis are expected variation with a note to reuse them via the
+    [generation store](caches.md#generation-store), while a `pure` definition
+    that produces generated values warns). It also checks that any declared
+    scope holds when extracting only the scope (see
+    [Scopes](execution.md#scopes)), that a custom extractor produces the same
+    result when run from a copy containing only the definition's own files
+    (warning if it reads files beside itself, which comparisons always take from
+    the definition revision on both sides; see
+    [Definitions and execution](execution.md#exact-source-and-explicit-execution)),
+    and that a custom extractor's `data` doesn't embed fields that change when
+    unrelated items change (warning on counts or lists of external items like
+    `fileCount` or `importers`, or line numbers, unless read by the definition
+    or declared volatile, since they mark items modified unnecessarily). Then it
+    enforces the structural rules over the extraction and compares `HEAD`
+    against the working tree using the working tree's definition. `--parity REV`
+    compares a local extraction against CI's (see
+    [CI artifacts](caches.md#ci-artifacts-as-a-source)).
+  - `renderers` builds a custom renderer package and runs the standard renderer
+    checks in a headless browser against the working tree, the comparison
+    (formatted per the definition's `presentation`), and a custom renderer
+    package's `scenarios.json`. `--scenario` and `--only` pick scenarios and
+    checks, `--no-browser` only builds, and `--from FILE` runs the checks on a
+    saved or raw extraction for that projection without extracting or comparing.
+
+  In CI it examines only the commit checked out: `HEAD` runs in place, and a
+  comparator test's revision case or `--parity` of another commit is skipped,
+  saying so. It exits nonzero if any test fails, and `--json` prints the
+  `projections.test` document.
+
 - `doctor [-p ID]...` inspects what this checkout needs to run its projections:
   the Git checkout, commits and clone, definition validity, the environment
   (what is declared, what the working tree has prepared, stale steps, and

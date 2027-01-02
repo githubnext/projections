@@ -112,8 +112,9 @@ that writes an empty list or object in `data` (`tags: []`) must also find the
 same with that field left out, as many extractors write it, so a `must` that
 reads `item.data.tags` without `has()` is caught too.
 
-`projections check -p <id> --no-render` runs the tests (the "Rule tests" step)
-and enforces the rules on the working tree (the "Structural rules" step).
+`projections test rules -p <id>` runs the tests (the "Rule tests" step), and
+`projections test extractors -p <id>` enforces the rules on the working tree
+(the "Structural rules" step).
 
 ## Run it
 

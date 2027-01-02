@@ -4,7 +4,7 @@ import {rendererConfig} from '@githubnext/projections-sdk/vite'
 // The renderer's manifest is renderer.json, beside this file: its name, title,
 // comparison modes (diff first: a comparison opens in it), and `build`, the
 // command Projections runs to build it (`npm run build`, writing dist/). Nobody
-// commits dist/: the viewer, images and `projections check` run the build when
+// commits dist/: the viewer, images and `projections test` run the build when
 // the sources change. The build
 // generates the page's entry: the kit's shell mounts `View` from `view`, and
 // under `npm run dev` an edit remounts it in place with the host's current

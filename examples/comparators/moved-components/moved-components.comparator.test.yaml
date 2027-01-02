@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=../../../packages/schemas/schemas/comparator-tests/v0.json
 #
-# What moved-components.comparator.yaml is for, as cases: `projections check -p <id>`
-# runs them for a projection that uses the rules.
+# What moved-components.comparator.yaml is for, as cases:
+# `projections test comparators -p <id>` runs them for a projection that uses the
+# rules.
 format: projections.comparator-tests
 version: 0
 

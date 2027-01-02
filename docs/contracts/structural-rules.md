@@ -406,7 +406,8 @@ Across its cases, every rule must report at least one violation, and have a
 entities that agree, for `same-value`); for `never` and `no-cycles`, a passing
 case in which every entity selector the body names matches an entity (and, for
 `no-cycles`, relationships are selected). An empty selection passes, but
-witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
+witnesses nothing. `projections test rules -p <id>` runs a projection's rule
+tests.
 
 ## Commands and exit status
 
@@ -426,9 +427,11 @@ witnesses nothing. `projections check -p <id>` runs a projection's rule tests.
   with an empty reason, for each violation no entry matches, moved or not; it
   adds none for a rule with `reach: transitive`, or for a violation an entry
   matches but doesn't accept, which it lists for a person to decide.
-- `projections check` runs the rule tests ("Rule tests") and enforces the rules
-  on the working tree ("Structural rules"), each a step that passes, warns or
-  fails like the projection's enforcement.
+- `projections check --static` confirms that the rules file and its tests file
+  load. `projections test rules` runs the rule tests ("Rule tests"), and
+  `projections test extractors` enforces the rules on the working tree
+  ("Structural rules"), each a step that passes, warns or fails like the
+  projection's enforcement.
 - `projections show --all`, which the GitHub Action runs, carries each
   projection's verification document in its batch, and the Action writes it to
   `verifications/<id>.json` in the artifact, records it in the manifest, and

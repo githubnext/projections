@@ -10,8 +10,8 @@
 #   metadata   verdicts and counts a renderer or a workflow reads
 #
 # Expressions are CEL (https://cel.dev). Comparator rules are data, not code: they run
-# sandboxed wherever a comparison is viewed, and `projections check -p {{id}}`
-# reports any problem with its line and column. Heavy logic (a type checker, a
+# sandboxed wherever a comparison is viewed, and
+# `projections check -p {{id}} --static` reports any problem with its line and column. Heavy logic (a type checker, a
 # version resolver) belongs in the extractor, as facts in `data`.
 #
 # This starter keeps the default comparison and moves the steps that touch the

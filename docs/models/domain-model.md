@@ -338,7 +338,8 @@ renderers are static bundles — so neither needs Node at runtime.
 | Command | Meaning |
 |---|---|
 | `projections init [id]` | Scaffold a projection (or add parts to one) and write the agent skill. |
-| `projections check [-p id]` | Verify a projection end to end: definition, extraction, comparison with `HEAD`, renderer bundle and renderer checks. |
+| `projections check [-p id]` | Validate a projection, running nothing (`--static`): definition, rules and comparator files, renderer bundle. |
+| `projections test [kind] [-p id]` | Run a projection's tests and code: comparator and rule tests, extraction and its audits, comparison with `HEAD`, renderer build and renderer checks. |
 | `projections show [revision] -p <projection>` | Run the extractor and present the extraction. Without a revision, use the working tree. `--json` prints the extraction; `--png FILE` draws it. |
 | `projections compare <base>[..<head>] -p <projection>` | Run the extractor on both revisions, run the comparator and present the comparison. With one revision, compare it with the working tree. |
 | `projections serve --stdio` | The Inspector's backend, which the VS Code extension starts: a live preview of the working tree, a saved document (`--document`), or scenario fixtures (`--fixtures`) when developing renderers and comparators. |

@@ -117,17 +117,17 @@ descriptor. These classes describe reality rather than enforcing it:
 A definition using a built-in extractor can downgrade its determinism class to
 something less reproducible, but never upgrade it.
 
-**Determinism is measured, like flaky tests.** `projections check` runs each
-extraction twice and compares the results. Any difference shows up as a warning
-naming the exact items and fields that drifted, rather than failing outright.
-Passing `--strict-determinism` turns that warning into a failure, which CI uses
-for built-ins (and our own test suite holds every built-in to its declared
-class). The local-vs-CI parity check (`check --parity REV`) measures stability
-across environments the same way, reporting results like "varies between this
-environment and CI on 12% of items". When an extractor knows certain fields
-naturally vary, it can list them in its top-level `volatile` array with
-tolerances so comparators treat drift within tolerance as expected variation
-instead of a real change.
+**Determinism is measured, like flaky tests.** `projections test extractors`
+runs each extraction twice and compares the results. Any difference shows up as
+a warning naming the exact items and fields that drifted, rather than failing
+outright. Passing `--strict-determinism` turns that warning into a failure,
+which CI uses for built-ins (and our own test suite holds every built-in to its
+declared class). The local-vs-CI parity check (`test extractors --parity REV`)
+measures stability across environments the same way, reporting results like
+"varies between this environment and CI on 12% of items". When an extractor
+knows certain fields naturally vary, it can list them in its top-level
+`volatile` array with tolerances so comparators treat drift within tolerance as
+expected variation instead of a real change.
 
 **Unchanged:** comparators remain strictly deterministic. Verifying a saved
 comparison simply reruns the comparator over the recorded extractions without

@@ -153,7 +153,7 @@ endpoints below. For the CLI's side of these contracts, see `docs/runner.md`.
 **Inspector service.** The CLI handles these routes in memory without opening a
 network listener—for the VS Code extension via the `request` method of
 `projections serve --stdio`, and for its own headless commands (`--png` and
-`check`).
+`test`).
 
 <!-- prettier-ignore -->
 | Route | Use |

@@ -212,13 +212,15 @@ used by no projection are an item of their own. The extension activates on
 `workspaceContains:**/*.comparator.test.yaml` (and `.yml`) and starts the
 folder's backend without opening a panel.
 
-- **Checks** are `projections check`'s steps, through the backend's `check`
-  tool: **Definition valid**, **Extraction**, **Determinism**, **Scope** and
-  **Renderer checks** (the renderer's bundle, diff mode, drawing and image), and
-  any other step a run reports (Comparison with HEAD, say), which becomes an
-  item from then on. A projection with a rules file also has **Rules** (the
-  Structural rules step: its rules enforced on the working tree's extraction),
-  which opens the rules file; its findings go in Problems (see
+- **Checks** are the steps of `projections check --static` and then
+  `projections test` without a browser, through the backend's `check` tool
+  (`scope: "static"`) and `test` tool (`browser: false`): **Definition valid**,
+  **Extraction**, **Determinism**, **Scope** and **Renderer checks** (the
+  renderer's bundle and diff mode, and a custom renderer's build), and any other
+  step a run reports (Comparison with HEAD, say), which becomes an item from
+  then on. A projection with a rules file also has **Rules** (the Structural
+  rules step: its rules enforced on the working tree's extraction), which opens
+  the rules file; its findings go in Problems (see
   [Structural rules](#structural-rules)). A failing step fails its test with its
   message; a warning passes, with its message in the run's output; a step the
   run skipped (or didn't report) is skipped.
@@ -341,8 +343,9 @@ without the terminal, and show the person what it found:
 | `#projections_compare` | One projection's comparison of two revisions (default: the suggested ones): steps, each change with its summary, counts, and the comparator's classification (such as API compatibility levels) |
 | `#projections_explore` | The built-in projections that apply here, and why |
 | `#projections_sweep` | Which recent changes each projection showed something on: changed in N of M, the median size, the changes it showed most on |
-| `#projections_check` | `projections check`'s report |
-| `#projections_run_comparator_tests` | Comparator tests, with failures and diffs |
+| `#projections_check` | `projections check`'s report (`scope: "static"` only validates, running nothing) |
+| `#projections_test` | `projections test`'s report, by kind: comparator and rule tests, extraction, renderer checks |
+| `#projections_run_comparator_tests` | Deprecated (use `#projections_test` with `kinds: ["comparators"]`): comparator tests, with failures and diffs |
 | `#projections_describe_part` | A built-in extractor, renderer or the comparator, with a definition template |
 | `#projections_open_projection` | Opens a projection's tab to show the person: on two revisions or a choice (setting the folder's choice, or pinned to the tab) or a renderer scenario, in a comparison mode and with an entity selected |
 | `#projections_current_view` | What the projection tab in front (or shown last) shows: its projection and definition file, choice and resolved Before → After revisions, mode, selection, summary bar counts and changed items, and whether it is out of date or uses the definition's uncommitted edits |
@@ -379,11 +382,11 @@ the tabs, and `projections mcp` answers the same tools, with the same schemas,
 with its viewer (a page an agent drives elsewhere; see
 [The viewer](../../../docs/runner/agent-tools.md#the-viewer)). The other tools
 take what they omit from that tab: `compare`, `open_projection`, `set_part` and
-`screenshot` its projection, `check` its projection rather than every one,
-`compare` and `screenshot` without `before` and `after` the revisions it shows
-(its choice, or the pair pinned to it, resolved to commits), and `screenshot`
-its mode, playback position, theme and size. Their results begin by saying where
-the projection and revisions came from:
+`screenshot` its projection, `check` and `test` its projection rather than every
+one, `compare` and `screenshot` without `before` and `after` the revisions it
+shows (its choice, or the pair pinned to it, resolved to commits), and
+`screenshot` its mode, playback position, theme and size. Their results begin by
+saying where the projection and revisions came from:
 `Revisions: caf6ab7e → d698c162, the ones the "CI pipeline" tab shows (Branch changes)`,
 the suggested pair when no tab is open or it shows one revision, or that
 revisions the agent named are not the comparison on screen. `describe_part`

@@ -1,8 +1,8 @@
 # The built-in checks
 
 What each of the built-in renderer checks holds a renderer to, by its ID (the ID
-`projections check --only` takes). [Renderer testing](README.md) covers how to
-run them and the rest of the helpers.
+`projections test renderers --only` takes). [Renderer testing](README.md) covers
+how to run them and the rest of the helpers.
 
 - `neutral-endpoints`: In animated mode, at progress 0 and 1, every entity is
   painted as in an unchanged comparison of that revision. Parts marked

@@ -215,9 +215,9 @@ exact same frame through any transform, zoom, or animation:
 
 **The contract.** The unit (or its marked SVG edge) must be the element that
 paints the item's visible edge. The built-in `rings` check—run by renderer
-testing, `projections check`, the Inspector, and the harness—verifies every unit
-across hover, focus, and selection in both default and diff modes, flagging the
-specific fix whenever any of these break:
+testing, `projections test renderers`, the Inspector, and the harness—verifies
+every unit across hover, focus, and selection in both default and diff modes,
+flagging the specific fix whenever any of these break:
 
 - The visible edge lives on a child inside a bare wrapper (move `data-entity-id`
   or `data-projections-unit` onto that child).

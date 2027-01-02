@@ -27,5 +27,5 @@ that an ambiguous pairing is left alone. In a repository whose projection uses
 the comparator, with the test file beside it:
 
 ```sh
-projections check -p <id> --no-render   # runs the cases, among the projection's checks
+projections test comparators -p <id>   # runs the cases
 ```

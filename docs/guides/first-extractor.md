@@ -18,8 +18,8 @@ commit always produces the same extraction. Read declared or resolved structure
 or live services; sort what you emit; and keep clocks, absolute paths, and tool
 versions out of IDs. Projections won't block a non-deterministic extractor, but
 uncontrolled variation makes every diff noisy. Declare `execution.determinism`
-honestly (`pure`, `environmental`, or `observed`), and `projections check` will
-measure reproducibility by rerunning it; see
+honestly (`pure`, `environmental`, or `observed`), and
+`projections test extractors` will measure reproducibility by rerunning it; see
 [determinism and authority](../models/domain-model/extension-points.md#determinism-and-authority).
 
 In this walkthrough, we'll build an extractor that reads feature flags from
@@ -172,10 +172,10 @@ build or reads installed dependencies.
 `execution.scope` tells Projections which files the extractor reads. It's
 optional, but worth declaring early: `--workspace sparse` checks out only those
 files for non-checked-out revisions, oversized revisions copy just those files,
-edits outside the scope reuse cached extractions, and `projections check`
-verifies your extractor doesn't read anything else. In a large repository, that
-can turn a multi-second comparison into a fraction of a second
-([scopes](../runner/execution.md#scopes)).
+edits outside the scope reuse cached extractions, and
+`projections test extractors` verifies your extractor doesn't read anything
+else. In a large repository, that can turn a multi-second comparison into a
+fraction of a second ([scopes](../runner/execution.md#scopes)).
 
 ## 3. Show the extraction
 
@@ -246,7 +246,7 @@ the contents as added or removed alongside a notice like
 side says the change adds (or removes) it, rather than that it is empty. That
 only applies when a file, folder, or glob is absent; a file that exists but
 fails to read or parse still raises an error. On its own, `projections show`
-notes that there is nothing to display at that revision, and `projections check`
+notes that there is nothing to display at that revision, and `projections test`
 still fails since a missing input at the checked revision indicates a broken
 definition.
 
@@ -312,10 +312,10 @@ position in `location`
 (`{"kind": "file", "source": "flags.yaml", "location": {"line": 12}}`; a
 top-level `line` is rejected). Because the default comparator ignores
 `evidence`, shifting lines won't show up as a change. To help catch noisy fields
-early, `projections check` warns about count-, list-, and line-like `data`
-fields in custom extractor output unless the definition reads them or marks them
-`volatile`, and `projections explore --sweep -p <id> --trust` flags any
-projection that changes on nearly every recent commit.
+early, `projections test extractors` warns about count-, list-, and line-like
+`data` fields in custom extractor output unless the definition reads them or
+marks them `volatile`, and `projections explore --sweep -p <id> --trust` flags
+any projection that changes on nearly every recent commit.
 
 ## 5. Make it correct in place
 
@@ -364,7 +364,7 @@ accurate in both cases:
   extractor script's own path. During a comparison, those point to the
   definition's revision on both sides, so you'd end up comparing a revision to
   itself. Declare the extractor's own code and config in `extractor.sources`;
-  `projections check` warns if it reads anything else there.
+  `projections test extractors` warns if it reads anything else there.
 
 ## 6. Declare its environment (when it needs dependencies)
 

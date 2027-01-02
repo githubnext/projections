@@ -86,7 +86,7 @@ states each ecosystem's verdicts on the API renderer's fixtures. In a repository
 that copies the comparator file to change it, as `comparator.yaml` in the
 projection's folder, copy the tests beside it as `comparator.test.yaml` (with
 their fixtures and [`snapshots`](snapshots)) and run them with
-`projections check -p <id> --no-render`; here, the CLI's tests run them:
+`projections test comparators -p <id>`; here, the CLI's tests run them:
 
 ```sh
 cargo test -p projections-cli --test comparator_tests   # every comparator test file in the repository

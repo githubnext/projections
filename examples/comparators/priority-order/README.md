@@ -28,6 +28,6 @@ and the test file (with its fixtures) into a repository whose projection uses
 it, and:
 
 ```sh
-projections check -p <id> --no-render            # runs the cases, among the projection's checks
-projections check -p <id> --no-render --update   # rewrites the snapshot after an intended change
+projections test comparators -p <id>            # runs the cases
+projections test comparators -p <id> --update   # rewrites the snapshot after an intended change
 ```

@@ -2,9 +2,15 @@
 
 Status: **decided** ([decided](#decided),
 [settled questions](#settled-questions)), and recorded in
-[0121](../../../.decisions/0121-check-validates-test-runs-tests.md). Nothing
-here is implemented. It precedes, and settles the first two open questions of,
-the [extractor testing proposal](extractor-testing.md).
+[0121](../../../.decisions/0121-check-validates-test-runs-tests.md). The first
+release of the [migration](#migration) is implemented (in githubnext/projections
+pull requests #2266, #2280 and #2293), and the later releases are scheduled in
+[`.deprecations.yaml`](../../../.deprecations.yaml) (`check-runs-tests`,
+`check-all`, `mcp-run-comparator-tests`). Under decision 0204 (projections run
+like a test runner, and `--trust` is deprecated), `test` has no trust gating, so
+the trust bullet for `test` below no longer applies. It precedes, and settles
+the first two open questions of, the
+[extractor testing proposal](extractor-testing.md).
 
 When the CLI got `projections check`, it verified a definition, an extraction
 and a renderer. Since then the set has grown: comparator tests, structural rules

@@ -44,7 +44,7 @@ Each scenario entry follows these rules:
   `{"bundle": "<directory>"}` relative to the document, defaulting to the
   document-level `renderer`. Because a bundle is repository code, hosts only
   serve it when it is explicitly named (via `serve --fixtures … --renderer DIR`,
-  or the projection's own bundle during `check`) or when `--trust` is active (a
+  or the projection's own bundle during `test`) or when `--trust` is active (a
   trusted workspace in VS Code). Without trust, the host falls back to the
   built-in renderer for the scenario's schema and displays a notice.
 - `comparator` (allowed on comparisons only) accepts `{"options"}` for the

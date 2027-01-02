@@ -274,6 +274,16 @@ and consumers of the artifact see the status in its manifest, so
 [`projections compare --remote`](#when-ci-hasnt-projected-a-side) says that side
 wasn't produced.
 
+## Testing projections
+
+The Action runs neither `projections check` nor `projections test`. Run them as
+your other tests, in a test job of your own apart from the one that produces the
+artifact, with the [CLI installed](install.md): `projections check --static`
+validates every projection, running nothing, and `projections test` runs their
+tests, extractions and renderer checks. In CI it examines only the commit the
+job checked out, skipping a comparator test's `{revision}` case or `--parity` of
+another commit, saying so; never fetch or extract another commit for it.
+
 ## Permissions
 
 On its own, the step only needs `contents: read`—uploading an artifact needs no

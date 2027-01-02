@@ -47,9 +47,9 @@ is listed in [the built-in checks](checks.md).
 
 Three checks (`adviceChecks`) advise rather than fail. Their findings have
 status `advice`: craft notes to review before showing a renderer to anyone.
-`projections check` reports them as warnings, and the workbench shows them
-separately from failures. They follow the visual craft rules in the authoring
-guide, though a renderer may have good reason to break them.
+`projections test renderers` reports them as warnings, and the workbench shows
+them separately from failures. They follow the visual craft rules in the
+authoring guide, though a renderer may have good reason to break them.
 
 - `chip-density`: Use chips sparingly. Reported when a unit has more than six
   boxed values (excluding change marks, and a route's method pill, the kit's

@@ -84,7 +84,7 @@ and `repo-ask` pull requests, each direction) and in
 every function, expression and branch of the rules, which
 `npm run test:rust:rules-coverage` holds at 100%. Copy the test file beside the
 comparator file, as `comparator.test.yaml` (with fixtures of your own), and
-`projections check -p <id> --no-render` runs it; here:
+`projections test comparators -p <id>` runs it; here:
 
 ```sh
 cargo test -p projections-cli --test comparator_tests   # every comparator test file in the repository

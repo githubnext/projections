@@ -480,23 +480,23 @@ least one commit:
 projections show -p turbo-tasks --trust                    # extract the working tree, as text
 projections show -p turbo-tasks --trust --json             # the saved document, with the extraction at .extraction
 projections show -p turbo-tasks --trust --html tasks.html  # drawn with its renderer, to open in a browser
-projections check -p turbo-tasks --trust         # validate the definition, the extraction and the renderer
-projections check -p turbo-tasks --trust --no-render  # the same, without the renderer checks in a headless browser
+projections check -p turbo-tasks --static        # validate the definition, running nothing
+projections test -p turbo-tasks                  # extract, audit and compare with HEAD, then the renderer checks
 projections compare main..HEAD -p turbo-tasks --trust
 projections compare main..HEAD -p turbo-tasks --trust --focus all --png diff.png  # the whole graph as an image
 ```
 
-`projections check` reruns the extractor to see that it's deterministic, checks
-that it reads only what its scope and sources declare, and warns about `data`
-fields that would make every comparison noisy. A built-in renderer's own checks
-may add warnings (craft notes) about how it drew your extraction; they don't
-fail the check, and they're the renderer's to fix, so look at the drawing and
-change your extraction only if it is what's wrong. `check` also compares `HEAD`
-with your working tree, which shows no changes when you have none: to see a
-comparison of your own, change the configuration and commit it, then
-`projections compare HEAD~1..HEAD -p turbo-tasks --trust`. `projections compare`
-extracts both revisions with one definition and extractor code (the base
-revision's, by default; `--definition head` or
+`projections test extractors` reruns the extractor to see that it's
+deterministic, checks that it reads only what its scope and sources declare, and
+warns about `data` fields that would make every comparison noisy. A built-in
+renderer's own checks may add warnings (craft notes) about how it drew your
+extraction; they don't fail the test, and they're the renderer's to fix, so look
+at the drawing and change your extraction only if it is what's wrong. `test`
+also compares `HEAD` with your working tree, which shows no changes when you
+have none: to see a comparison of your own, change the configuration and commit
+it, then `projections compare HEAD~1..HEAD -p turbo-tasks --trust`.
+`projections compare` extracts both revisions with one definition and extractor
+code (the base revision's, by default; `--definition head` or
 `--definition-revision working-tree` picks another) and shows what changed. A
 revision without `turbo.json` shows its tasks as all added or all removed,
 because the extraction is `absent` there. A comparison's image may open on just

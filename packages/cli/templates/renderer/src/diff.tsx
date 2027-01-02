@@ -31,7 +31,7 @@ export interface CardField {
  * request comment's images) nothing can be pressed, so it draws its `still` form there, what it says as text, or
  * nothing without one, and the layout closes up around it. Wrap a control `Control` can't draw, such as an SVG group,
  * in the SDK's `Interactive` (`@githubnext/projections-sdk/renderer/react`) the same way; the `still-controls` check
- * (`projections check`) finds any control left in a still. `folds={false}` lists every field.
+ * (`projections test renderers`) finds any control left in a still. `folds={false}` lists every field.
  */
 export function CardFields({fields, folds = true}: {fields: readonly CardField[]; folds?: boolean}) {
   const [open, setOpen] = useState(false)

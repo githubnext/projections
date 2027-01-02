@@ -228,7 +228,7 @@ Schema.run { |options| Schema.defaults(options).replace(Schema::STAGE_SCHEMAS, S
 
 `bundle exec` loads the gems the project's `Gemfile` and `Gemfile.lock` name, so
 they're among the extractor's `sources`: a change to either changes the
-definition's digest, and `projections check` copies both.
+definition's digest, and `projections test extractors` copies both.
 
 The [`githubnext-projections-rails` README](../sdk-ruby/rails/README.md)
 describes the core (the readers, the `Dsl` and what a declaration uses), the

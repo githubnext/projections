@@ -9,7 +9,9 @@ namespace GitHubNext.Projections.Extractor;
 /// and leaves this one as it is. A composition is checked as it is composed: an operation that names a stage the
 /// composition doesn't have, or that leaves it two stages with one name, throws an
 /// <see cref="InvalidOperationException"/> saying so, so no stage runs in a composition that isn't what its author
-/// meant.
+/// meant. Its stages may need and give <see cref="Guarantee{TContext}"/>s (decision 0231): a replacement that drops one
+/// the stage it replaces gave throws as it is composed, and <see cref="Check"/>, which a run calls before any stage runs,
+/// throws when a stage needs one no stage before it gives.
 /// </summary>
 /// <typeparam name="TContext">The context the stages share in one run, which the library names.</typeparam>
 public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
@@ -76,16 +78,22 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
         return new Pipeline<TContext>(_stages.InsertRange(at + 1, stages));
     }
 
-    /// <summary>This composition with <paramref name="stage"/> in place of the stage named <paramref name="name"/>.</summary>
+    /// <summary>
+    /// This composition with <paramref name="stage"/> in place of the stage named <paramref name="name"/>. A guarantee
+    /// <paramref name="stage"/> gives without a check keeps every check the replaced stage declared of it, each of which
+    /// must hold.
+    /// </summary>
     /// <param name="name">The stage to replace.</param>
-    /// <param name="stage">The stage to run instead.</param>
+    /// <param name="stage">The stage to run instead, which gives each guarantee the replaced stage gave.</param>
     /// <exception cref="InvalidOperationException">
-    /// The composition has no stage named <paramref name="name"/>, or would have two stages with one name.
+    /// The composition has no stage named <paramref name="name"/>, <paramref name="stage"/> doesn't give a guarantee the
+    /// stage it replaces gave, or the composition would have two stages with one name.
     /// </exception>
     public Pipeline<TContext> Replace(string name, Stage<TContext> stage)
     {
         var at = IndexOf(name, "in place of");
-        return new Pipeline<TContext>(_stages.SetItem(at, stage));
+        ArgumentNullException.ThrowIfNull(stage);
+        return new Pipeline<TContext>(_stages.SetItem(at, stage.Keeping(_stages[at])));
     }
 
     /// <summary>This composition without the stage named <paramref name="name"/>.</summary>
@@ -98,12 +106,42 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
     }
 
     /// <summary>
-    /// Runs each stage over <paramref name="context"/>, in order, waiting for each, and stops at the first that fails.
+    /// Throws, with the SDK contract's words, when a stage needs a guarantee no stage before it gives: the first such
+    /// need, in the order the stages run, naming the first stage after it that gives it, if one does. A run checks it
+    /// before any stage runs.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A stage needs a guarantee no stage before it gives.</exception>
+    public void Check()
+    {
+        for (var at = 0; at < _stages.Length; at++)
+        {
+            var stage = _stages[at];
+            foreach (var need in stage.Needed)
+            {
+                if (_stages.Take(at).Any(earlier => earlier.GivesValue(need)))
+                {
+                    continue;
+                }
+
+                var giver = _stages.Skip(at + 1).FirstOrDefault(later => later.GivesValue(need));
+                throw new InvalidOperationException(Unmet(stage, need, giver));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Checks the composition (<see cref="Check"/>), then runs each stage over <paramref name="context"/>, in order,
+    /// waiting for each, and stops at the first that fails. Once a stage has run, the check of each guarantee it gives
+    /// that carries one runs.
     /// </summary>
     /// <param name="context">The context the stages share.</param>
+    /// <exception cref="InvalidOperationException">
+    /// A stage needs a guarantee no stage before it gives, or a guarantee a stage gives doesn't hold once it has run.
+    /// </exception>
     /// <exception cref="StageFailedException">A stage failed; its exception is the inner exception.</exception>
     public void Run(TContext context)
     {
+        Check();
         foreach (var stage in _stages)
         {
             try
@@ -118,17 +156,25 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
             {
                 throw new StageFailedException(stage.Name, failure);
             }
+
+            stage.Gave(context);
         }
     }
 
     /// <summary>
-    /// Runs each stage over <paramref name="context"/>, in order, awaiting each, and stops at the first that fails.
+    /// Checks the composition (<see cref="Check"/>), then runs each stage over <paramref name="context"/>, in order,
+    /// awaiting each, and stops at the first that fails. Once a stage has run, the check of each guarantee it gives that
+    /// carries one runs.
     /// </summary>
     /// <param name="context">The context the stages share.</param>
     /// <param name="cancellationToken">Cancels the run; each stage that takes a token is given it.</param>
+    /// <exception cref="InvalidOperationException">
+    /// A stage needs a guarantee no stage before it gives, or a guarantee a stage gives doesn't hold once it has run.
+    /// </exception>
     /// <exception cref="StageFailedException">A stage failed; its exception is the inner exception.</exception>
     public async Task RunAsync(TContext context, CancellationToken cancellationToken = default)
     {
+        Check();
         foreach (var stage in _stages)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -140,6 +186,8 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
             {
                 throw new StageFailedException(stage.Name, failure);
             }
+
+            stage.Gave(context);
         }
     }
 
@@ -150,6 +198,20 @@ public sealed class Pipeline<TContext> : IReadOnlyList<Stage<TContext>>
 
     /// <inheritdoc/>
     public override string ToString() => string.Join(Separator, Names);
+
+    /// <summary>
+    /// The SDK contract's words for <paramref name="stage"/>'s <paramref name="need"/>, which no stage before it gives,
+    /// and <paramref name="giver"/>, the first after it that does, if one does.
+    /// </summary>
+    private static string Unmet(Stage<TContext> stage, string need, Stage<TContext>? giver)
+    {
+        if (giver is null)
+        {
+            return Messages.Say(Messages.GuaranteeNotGiven, ("stage", stage.Name), ("guarantee", need));
+        }
+
+        return Messages.Say(Messages.GuaranteeGivenLater, ("stage", stage.Name), ("guarantee", need), ("giver", giver.Name));
+    }
 
     private int IndexOf(string name, string place)
     {

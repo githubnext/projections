@@ -42,6 +42,11 @@
               {"type": "object", "required": ["result"], "properties": {"result": {}}},
               {
                 "type": "object",
+                "required": ["readWritten"],
+                "properties": {"readWritten": {"type": "object", "properties": {}}}
+              },
+              {
+                "type": "object",
                 "required": ["fail"],
                 "properties": {"fail": {"type": "array", "items": {}, "minItems": 1, "maxItems": 2}}
               },

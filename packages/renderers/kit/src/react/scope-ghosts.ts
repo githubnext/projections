@@ -1,11 +1,15 @@
 // What a change of scope takes off the page, drawn leaving: the browser has already removed it when the glide plays, so
-// each block the new view drops is drawn again as a ghost, where the old view had it, fading out (`departureFrames`).
+// each block the new view drops is drawn again as a ghost, where the old view had it, leaving (`departureFrames`): in a
+// list, with its neighbors, shrinking out of the gap they close; elsewhere, fading out.
 // A ghost is the block's own elements, copied, under copies of what it sat in as the old view drew it (`display:
 // contents`, so the page's styles still reach it), among hidden stand-ins for its old siblings, clipped as it was, and
 // each of its own blocks placed where the old view had it, so it looks as it did.
 /* eslint-disable logical/inline-styles -- layout coordinates: each ghost is placed at the pixel position the old view measured. */
-import {departureFrames, type GlideBox} from '../scope-glide.js'
-import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
+import type {GlideBox} from '../scope-glide.js'
+import type {GlideGapPlace} from '../glide-gaps.js'
+import {clipOf, clipTo} from './ghost-clips.js'
+import {ghostFrames, leavesGap, leavesInto, type GhostFrame} from './ghost-frames.js'
+import {drawnScale} from './layout-size.js'
 import {becameHidden, visibleHolder} from './glide-blocks.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
@@ -22,9 +26,24 @@ export interface GhostCapture {
 /** A ghost drawn, and its frames over the change: as `departureFrames`, `x` and `y` from where it was, on screen. */
 export interface Ghost {
   element: Element
-  /** As `departureFrames`, with where its mask is in each, where it is clipped as it moves (`MaskAt`). */
-  frames: {offset: number; x: number; y: number; opacity: number; maskPosition?: string}[]
+  /**
+   * As `departureFrames`, with where its mask is in each, where it is clipped as it moves (`MaskAt`), and, in a list,
+   * the window it shows through as it shrinks out of its gap (`gapClip`).
+   */
+  frames: GhostFrame[]
 }
+
+/**
+ * The block each ghost's original sat in (or the page's root): a ghost still leaving when the next glide starts leaves
+ * again with that block's list (`leaveAgain`).
+ */
+export const copyHolders = new WeakMap<Element, Element>()
+
+/**
+ * The block that clipped each ghost's original (`clipOf`), where one did: a ghost that leaves again keeps its mask with
+ * that block as the next glide moves it (`leaveAgain`).
+ */
+export const copyClips = new WeakMap<Element, Element>()
 
 /** Attributes a ghost doesn't copy: an element's `id` is its own, and a copy isn't focused, announced or selected. */
 const uncopied = new Set(['id', 'tabindex', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-entity-aliases'])
@@ -236,7 +255,7 @@ function copyBlock(
   captured: GhostCapture,
   ground: Ground,
   moves: boolean,
-): [HTMLElement | SVGElement, MaskAt | undefined] | undefined {
+): [HTMLElement | SVGElement, ClipLater | undefined] | undefined {
   const holder = frames.holder(element)
   if (!holder) return undefined
   const ghost = element.cloneNode(true)
@@ -249,10 +268,31 @@ function copyBlock(
   place(ghost, was, ground)
   const clip = clipOf(element, captured)
   if (!clip) return [ghost, undefined]
+  copyClips.set(ghost, clip.holder)
   // How far what made the clip has moved, as the page now draws it: the clip moves with it.
   const [then, now] = [captured.boxes.get(clip.holder), clip.holder.isConnected ? clip.holder.getBoundingClientRect() : undefined]
   const moved = moves && then && now ? {x: now.x - then.x, y: now.y - then.y} : undefined
-  return [ghost, clipTo(ghost, was, clip.box, ground.scale, moves ? (moved ?? {x: 0, y: 0}) : undefined)]
+  return [ghost, {box: clip.box, ...(moves ? {moved: moved ?? {x: 0, y: 0}} : {})}]
+}
+
+/** The clip of what held a ghost's original (`clipOf`), to draw once the ghost is at its size (`clipTo`). */
+interface ClipLater {
+  /** The clip, on screen. */
+  box: GlideBox
+  /** How far what made it moves, where the ghost moves too. */
+  moved?: {x: number; y: number}
+}
+
+/** From a point on screen to one in `ghost`'s own px, from its border box's corner, through its own transform. */
+function localOf(ghost: HTMLElement | SVGElement, ground: Ground): (x: number, y: number) => {x: number; y: number} {
+  const inverse = ownTransform(ghost).inverse()
+  const [left, top] = [Number.parseFloat(ghost.style.left), Number.parseFloat(ghost.style.top)]
+  return (x, y) => {
+    const point = inverse.transformPoint(
+      new DOMPoint((x - ground.origin.x) / ground.scale.x - left, (y - ground.origin.y) / ground.scale.y - top),
+    )
+    return {x: point.x, y: point.y}
+  }
 }
 
 /** `element`'s own transform, about its origin, in its own px: identity when it has none. */
@@ -299,9 +339,10 @@ function placeChildren(ghost: HTMLElement | SVGElement, element: Element, captur
 
 /**
  * Draws each block `captured` had that the new view drops (`departedBlocks`) as a ghost in `layer`: where the old view
- * had it, as present as it was drawn, under copies of what it sat in up to `root`, its own blocks where they were. Each
- * leaves for the fold that now presents it (`folds`, by its `data-entity-id`), where there is one. Returns the ghosts
- * with their frames over `duration`.
+ * had it, as present as it was drawn, under copies of what it sat in up to `root`, its own blocks where they were. In a
+ * list (`gaps`), each leaves with its neighbors, shrinking out of the gap they close; else it leaves for the fold that
+ * now presents it (`folds`, by its `data-entity-id`), where there is one. Returns the ghosts with their frames over
+ * `duration`.
  */
 export function drawGhosts(
   root: Element,
@@ -310,6 +351,7 @@ export function drawGhosts(
   folds: ReadonlyMap<string, GlideBox>,
   duration: number,
   scale: {x: number; y: number},
+  gaps: ReadonlyMap<Element, GlideGapPlace> = new Map(),
 ): Ghost[] {
   const view = root.ownerDocument.defaultView
   const departed = departedBlocks(captured, view ? {width: view.innerWidth, height: view.innerHeight} : undefined)
@@ -323,22 +365,28 @@ export function drawGhosts(
     const was = captured.boxes.get(element)
     if (!was) return []
     const id = element.getAttribute('data-entity-id')
-    const into = id === null ? undefined : folds.get(id)
-    const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, into !== undefined) ?? []
+    const listed = gaps.get(element)
+    const into = leavesInto(id, listed, folds)
+    const moves = [into, listed].some(goes => goes !== undefined)
+    const [ghost, clip] = copyBlock(element, was, holders, captured, ground, moves) ?? []
     if (!ghost) return []
+    const gap = leavesGap(ghost, listed)
+    copyHolders.set(ghost, boxedHolder(captured, element) ?? root)
     placed.push([ghost, was, scale])
     copies.push([ghost, element])
     const presence = captured.opacities.get(element) ?? 1
-    const frames = departureFrames(was, into, duration).map(each => ({
-      ...each,
-      opacity: each.opacity * presence,
-      ...(maskAt ? {maskPosition: maskAt(each.x, each.y, each.mix)} : {}),
-    }))
-    return [{element: ghost, frames}]
+    // Its frames once it is drawn at its size: its window is in its own px, through its own transform.
+    const frames: GhostFrame[] = []
+    return [{element: ghost, frames, clip, leaves: {was, into, gap, duration, presence}}]
   })
   untransform(placed)
+  // Clipped, and its frames, once it is drawn at its size: in its own px, through its own transform.
+  for (const ghost of ghosts) {
+    const maskAt = ghost.clip && clipTo(ghost.element, ghost.clip.box, localOf(ghost.element, ground), ghost.clip.moved)
+    ghost.frames = ghostFrames({...ghost.leaves, maskAt, scale: drawnScale(ghost.element)})
+  }
   // Then each ghost's own blocks, read through its transform as now drawn, and then theirs.
   const children = copies.flatMap(([ghost, element]) => (holdsText(element) ? [] : placeChildren(ghost, element, captured, ground)))
   untransform(children)
-  return ghosts
+  return ghosts.map(({element, frames}) => ({element, frames}))
 }

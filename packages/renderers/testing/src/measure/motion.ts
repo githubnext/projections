@@ -2,6 +2,7 @@
 // `motionStart` and `motionRead`): what the `scope-switch` check reads a view change from.
 import type {MotionFrame} from '../types.js'
 import {motionBand, motionFadingOpacity, motionStillFrames} from '../constants.js'
+import {clipping, type ClipWindow} from './clip-window.js'
 import {ownViewChangeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {shownRoutes} from './routes.js'
@@ -38,7 +39,7 @@ function drawnAs(element: Element, id: string): string {
  * Every item drawn and visible (`data-entity-id`, each of its named drawings apart, see `drawnAs`, and the second of a
  * repeated one keyed `id#1`, and so on) within
  * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`; the keys of those drawn
- * part-transparent, fading in or out (`motionFadingOpacity`); the keys of those inside a picture that moves itself
+ * part-transparent, fading in or out (`motionFadingOpacity`), or through a moving clip (`clipping`); the keys of those inside a picture that moves itself
  * (`ownViewChangeAttribute`); and the labels drawn and visible (`drawnLabels`).
  */
 function drawnItems(
@@ -51,6 +52,7 @@ function drawnItems(
   const drawings: Record<string, string> = {}
   const seen = new Map<string, number>()
   const cache: OpacityCache = new Map()
+  const clips = new Map<Element, ClipWindow | null>()
   const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
   for (const element of document.querySelectorAll('[data-entity-id]')) {
     const entity = element.getAttribute('data-entity-id') ?? ''
@@ -65,7 +67,8 @@ function drawnItems(
     items[key] = [x, y, width, height]
     naming.set(element, key)
     if (id !== entity) drawings[key] = entity
-    if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
+    const box = {left: x, top: y, right: x + width, bottom: y + height}
+    if (effectiveOpacity(element, cache) < motionFadingOpacity || clipping(element, box, clips)) fading.push(key)
     if (element.closest(`[${ownViewChangeAttribute}]`)) own.push(key)
   }
   const unnamed = stillDrawn(named, naming)

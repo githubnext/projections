@@ -340,5 +340,9 @@ class Pipeline(Generic[Analysis, Step]):
                 # The name as written, quoted as the words quote it.
                 _raised[failure] = (str(failure), _message(STAGE_FAILED, stage=json.dumps(stage.name, ensure_ascii=False)))
                 raise failure from error
-            context._record(getattr(stage, "facts", ()))
+            # A library's own context records facts only if it can, as `Context` does.
+            record = getattr(context, "_record", None)
+            facts = getattr(stage, "facts", ())
+            if facts and record is not None:
+                record(facts)
         context.finish()

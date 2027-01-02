@@ -97,6 +97,15 @@ export async function name(wizard: Wizard, folder: vscode.WorkspaceFolder, sugge
   return chosen === undefined ? undefined : {id, title: chosen}
 }
 
+/**
+ * Whether a failure from a CLI older than `init --json`, which gives no code, may have been for want of a language:
+ * its plan left the starter's language to the repository's toolchain. The retry is offered without reading its words.
+ */
+function mayNeedLanguage(plan: Plan, failure: unknown): boolean {
+  const uncoded = failure instanceof CliError && !failure.missing && failure.code === undefined
+  return uncoded && 'language' in plan.extractor && plan.extractor.language === undefined
+}
+
 /** Why `projections init` failed, with what to do: choose a language and create again, or open the existing definition. */
 async function initFailed(
   wizard: Wizard,
@@ -105,7 +114,7 @@ async function initFailed(
   failure: unknown,
 ): Promise<{plan: Plan; prompt: string} | undefined> {
   const kind = failure instanceof CliError && !failure.missing ? initFailure(failure.code) : 'other'
-  if (kind === 'language' && failure instanceof Error) {
+  if ((kind === 'language' || mayNeedLanguage(plan, failure)) && failure instanceof Error) {
     let retried: {plan: Plan; prompt: string} | undefined
     await wizard.error(failure.message, {
       title: 'Choose a Language…',

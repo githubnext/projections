@@ -89,16 +89,24 @@ struct Subject {
 
     /// The anchor `name`, as `anchor` gave it, as a repository-relative path from the project `project`, read by its
     /// text: `.` steps drop and each `..` climbs one folder, out of the project if it must; one that climbs above the
-    /// repository, is rooted once its leading `./` is dropped (`.//a`), or holds a NUL (even in a step a `..` drops), is
-    /// an error.
+    /// repository, is rooted once its leading `./` is dropped (`.//a`), or holds a NUL, is an error. So, on Windows, is
+    /// one whose `..` drops a step with a `:` (`C:/../a`): a drive or a stream, which resolving it would hide.
     static func anchorPath(_ anchor: String, _ name: String, project: String) throws -> String {
-        let path = RepositoryPaths.lexical(project + "/" + name)
-        if name.startsExactly(with: "/") || name.unicodeScalars.contains("\0") || path.isExactly("..")
-            || path.startsExactly(with: "../")
-        {
+        if name.startsExactly(with: "/") || name.unicodeScalars.contains("\0") {
             throw outsideProject(anchor)
         }
-        return path
+        var steps: [String] = []
+        for step in (project + "/" + name).exactSplit(where: { $0 == "/" }) where !step.isEmpty && !step.isExactly(".")
+        {
+            if !step.isExactly("..") {
+                steps.append(step)
+            } else if let last = steps.last, !(ToolPath.windows && last.unicodeScalars.contains(":")) {
+                steps.removeLast()
+            } else {
+                throw outsideProject(anchor)
+            }
+        }
+        return steps.joined(separator: "/")
     }
 
     private static func outsideProject(_ anchor: String) -> ProtocolError {

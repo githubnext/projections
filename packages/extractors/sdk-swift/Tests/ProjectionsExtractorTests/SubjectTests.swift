@@ -163,6 +163,12 @@ import Testing
             #expect(throws: ProtocolError.self, "\(anchor)") { try Subject.anchorPath(anchor, name, project: "") }
         }
         #expect(try Subject.anchorPath("../x", "../x", project: "web") == "x")
+        // On Windows a `..` never drops a drive; elsewhere a `:` is a character of a name.
+        #if os(Windows)
+            #expect(throws: ProtocolError.self) { try Subject.anchorPath("C:/../x", "C:/../x", project: "") }
+        #else
+            #expect(try Subject.anchorPath("C:/../x", "C:/../x", project: "") == "x")
+        #endif
         #expect(try Subject.anchorName("./a/", glob: false) == "a")
         #expect(try Subject.anchorName(".", glob: false) == "")
     }

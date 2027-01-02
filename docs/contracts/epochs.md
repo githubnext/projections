@@ -40,7 +40,8 @@ pair as `{"pairing": "epoch", "before": 1, "after": 2}`; see
 [comparisons](comparisons.md).
 
 The engine also refuses two epochs wherever a comparison is made or checked: the
-default and rules comparators, and `validate-comparison`, which checks every
-comparator's result. The refusal is `epoch-mismatch`, at `/after/epoch`, and
-names the side to extract again with the other's extractor: the one with the
-lower epoch, the older reading, since an extractor's epoch only increases.
+default and rules comparators, `validate-comparison`, which checks every
+comparator's result, and `vary`, which checks that two runs reproduce each
+other. The refusal is `epoch-mismatch`, at `/after/epoch`, and names the side to
+extract again with the other's extractor: the one with the lower epoch, the
+older reading, since an extractor's epoch only increases.

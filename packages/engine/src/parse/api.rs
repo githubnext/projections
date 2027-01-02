@@ -145,10 +145,11 @@ pub fn generated_values(extraction: &Value) -> Vec<Generated> {
 }
 
 /// Compares two extractions of the same revision item by item, by ID, with
-/// no matching: a rerun check. Both are read first.
+/// no matching: a rerun check. Both are read first, and must share an epoch.
 pub fn vary(before: &Value, after: &Value) -> Result<Variation, Failure> {
     let before = read(before, "/before")?;
     let after = read(after, "/after")?;
+    crate::epochs::check(&before, &after)?;
     let equal = canonicalize(&before.to_json())?.0 == canonicalize(&after.to_json())?.0;
     Ok(rerun(&before, &after, equal))
 }

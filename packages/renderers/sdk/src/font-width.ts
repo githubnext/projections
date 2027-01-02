@@ -19,9 +19,12 @@ export interface BundledTextStyle {
 }
 
 const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
-/** A grapheme drawn wide: East Asian Wide or Fullwidth, or an emoji (a pictograph, or one presented as emoji: a keycap). */
+/**
+ * A grapheme drawn wide: East Asian Wide or Fullwidth, or an emoji (a pictograph, a flag's regional indicators, or one
+ * presented as emoji: a keycap).
+ */
 const wide =
-  /[\p{Extended_Pictographic}\uFE0F\u20E3\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u
+  /[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u20E3\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]/u
 const decoded = new Map<string, Int8Array>()
 const digit = /^\d$/u
 
@@ -71,7 +74,8 @@ export function bundledTextWidth(text: string, style: BundledTextStyle): number 
   // Tabular figures are spaced evenly: a digit is never kerned against what is beside it.
   const kerned = (first: string | undefined, second: string) =>
     first === undefined || (tabular && (digit.test(first) || digit.test(second))) ? 0 : kern(matrix, first, second)
-  const units = [...graphemes.segment(text)].map(part => part.segment)
+  // Composed first, so a decomposed accent (`e` and U+0301) measures as the face's own `é`.
+  const units = [...graphemes.segment(text.normalize('NFC'))].map(part => part.segment)
   let total = 0
   let previous: string | undefined
   for (let index = 0; index < units.length; index++) {

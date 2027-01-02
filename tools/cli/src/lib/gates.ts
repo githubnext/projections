@@ -131,6 +131,19 @@ export const gates: Gate[] = [
     fix: 'npm run social-preview',
   },
   {
+    name: 'font-metrics',
+    fast: true,
+    description:
+      "The bundled faces' generated metrics are current, and the renderer SDK measures with them as the fonts shape text (npm run check:font-metrics)",
+    plan: context => {
+      if (!existsSync(join(context.root, 'packages/renderers/sdk/dist/presentation.js'))) {
+        return {skip: 'needs the built renderer SDK: npm run tools -- build packages/renderers/sdk'}
+      }
+      return {commands: [npm('run', '--silent', 'check:font-metrics')]}
+    },
+    fix: 'npm run font-metrics',
+  },
+  {
     name: 'considered',
     fast: true,
     description:

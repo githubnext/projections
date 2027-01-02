@@ -555,9 +555,9 @@ code-unit ID order and serializing with RFC 8785 JSON canonicalization. Omitted
 item `data` becomes `{}`. Evidence, previous IDs, label formats (`labelFormat`
 and `labelParts`), and extraction metadata are excluded, while kind, label,
 data, confidence, relationship endpoints, IDs, normalized `volatile` and
-`presentation` declarations, `missingInputs`, and `presence` (when written) are
-included. Because volatile values are still ordinary data, two runs that differ
-within tolerance produce different digests. Negative zero canonicalizes to zero,
-and object keys and numeric formatting follow RFC 8785 rather than locale
-sorting or host insertion order. The extraction digest is the lowercase SHA-256
-of these UTF-8 bytes.
+`presentation` declarations, `missingInputs`, `presence` (when written), and an
+[`epoch`](epochs.md) other than 1 and `producer` are included. Because volatile
+values are still ordinary data, two runs that differ within tolerance produce
+different digests. Negative zero canonicalizes to zero, and object keys and
+numeric formatting follow RFC 8785 rather than locale sorting or host insertion
+order. The extraction digest is the lowercase SHA-256 of these UTF-8 bytes.

@@ -207,6 +207,16 @@ pub struct Extraction {
     /// The extractor protocol's version.
     #[serde(rename = "protocolVersion")]
     pub protocol_version: i64,
+    /// The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to
+    /// be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports
+    /// them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the
+    /// digest.
+    #[serde(rename = "epoch", default, skip_serializing_if = "Option::is_none")]
+    pub epoch: Option<i64>,
+    /// What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
+    /// or how two extractions compare by it. Part of the digest.
+    #[serde(rename = "producer", default, skip_serializing_if = "Option::is_none")]
+    pub producer: Option<ExtractionProducer>,
     /// The domain schema the extraction follows, such as `graph/v0`.
     #[serde(rename = "schema")]
     pub schema: String,
@@ -262,6 +272,18 @@ pub struct Extraction {
     /// wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
     #[serde(rename = "correspondence", default, skip_serializing_if = "Option::is_none")]
     pub correspondence: Option<BTreeMap<String, Vec<String>>>,
+}
+
+/// What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or
+/// how two extractions compare by it. Part of the digest.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ExtractionProducer {
+    /// The extractor's name, such as its package's.
+    #[serde(rename = "name")]
+    pub name: String,
+    /// The extractor's version, as it declares it.
+    #[serde(rename = "version")]
+    pub version: String,
 }
 
 /// One thing an extraction describes.

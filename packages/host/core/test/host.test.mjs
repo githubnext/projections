@@ -222,6 +222,14 @@ test('comparisons require the engine to pair the extractions, and explain a mism
         error.code === 'definition-mismatch' &&
         error.details[0] === "The definitions are identical, so the content of their extractor's or comparator's declared sources differs.",
     )
+    await assert.rejects(
+      compare({pairing: 'epoch', before: 1, after: 2}),
+      error => error.code === 'epoch-mismatch' && error.details[0] === "Extract the base again with the other side's extractor.",
+    )
+    await assert.rejects(
+      compare({pairing: 'epoch', before: 3, after: 2}),
+      error => error.code === 'epoch-mismatch' && error.details[0] === "Extract the head again with the other side's extractor.",
+    )
   } finally {
     engine.pairing = {pairing: 'same'}
   }

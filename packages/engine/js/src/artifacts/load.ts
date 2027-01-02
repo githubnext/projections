@@ -22,7 +22,8 @@ export const maxArtifactBytes = artifactByteLimit
  * Why `loadArtifact` rejected a saved artifact: oversized or non-string input (`ARTIFACT_SIZE`, `ARTIFACT_INPUT`), an
  * unknown format or invalid envelope (`ARTIFACT_FORMAT`, `ARTIFACT_SCHEMA`), provenance or a digest that does not
  * match (`ARTIFACT_PROVENANCE`, `ARTIFACT_DIGEST`), or a comparison its comparator does not reproduce
- * (`ARTIFACT_PROJECTION`, `ARTIFACT_DEFINITION`, `ARTIFACT_COMPARATOR`, `ARTIFACT_RULES`, `ARTIFACT_COMPARISON`).
+ * (`ARTIFACT_PROJECTION`, `ARTIFACT_DEFINITION`, `ARTIFACT_EPOCH`, `ARTIFACT_COMPARATOR`, `ARTIFACT_RULES`,
+ * `ARTIFACT_COMPARISON`).
  * Engine failures are rethrown as their own `EngineError` instead.
  */
 export class ArtifactError extends Error {
@@ -160,6 +161,13 @@ async function verifyComparison(
   const {pairing} = await engine.pair(value.before, value.after)
   if (pairing === 'projection') {
     throw new ArtifactError('ARTIFACT_PROJECTION', '/after/projection/id', 'A comparison must describe the same projection')
+  }
+  if (pairing === 'epoch') {
+    throw new ArtifactError(
+      'ARTIFACT_EPOCH',
+      '/after/extraction/epoch',
+      'Compared extractions must come from one epoch of their extractor: different epochs read code too differently to compare',
+    )
   }
   if (pairing !== 'same') {
     throw new ArtifactError(

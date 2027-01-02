@@ -572,6 +572,16 @@ public struct Extraction: Codable, Hashable, Sendable {
     /// The extractor protocol's version. Required.
     public var protocolVersion: Int
 
+    /// The extractor's epoch, which it raises when it starts reading code too differently for its old and new output to
+    /// be compared. Two extractions from different epochs of one extractor are never compared: the comparison reports
+    /// them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out. Part of the
+    /// digest.
+    public var epoch: Int?
+
+    /// What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether
+    /// or how two extractions compare by it. Part of the digest.
+    public var producer: ExtractionProducer?
+
     /// The domain schema the extraction follows, such as `graph/v0`. Required.
     public var schema: String
 
@@ -633,6 +643,8 @@ public struct Extraction: Codable, Hashable, Sendable {
     /// An `Extraction` of these fields.
     public init(
         protocolVersion: Int = Contract.protocolVersion,
+        epoch: Int? = nil,
+        producer: ExtractionProducer? = nil,
         schema: String = Contract.defaultSchema,
         vocabularies: [String]? = nil,
         fluency: JSONObject? = nil,
@@ -647,6 +659,8 @@ public struct Extraction: Codable, Hashable, Sendable {
         correspondence: JSONObject? = nil
     ) {
         self.protocolVersion = protocolVersion
+        self.epoch = epoch
+        self.producer = producer
         self.schema = schema
         self.vocabularies = vocabularies
         self.fluency = fluency
@@ -664,6 +678,8 @@ public struct Extraction: Codable, Hashable, Sendable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: AnyCodingKey.self)
         self.protocolVersion = try container.decode(Int.self, forKey: "protocolVersion")
+        self.epoch = try container.decodeIfPresent(Int.self, forKey: "epoch")
+        self.producer = try container.decodeIfPresent(ExtractionProducer.self, forKey: "producer")
         self.schema = try container.decode(String.self, forKey: "schema")
         self.vocabularies = try container.decodeIfPresent([String].self, forKey: "vocabularies")
         self.fluency = try container.decodeIfPresent(JSONObject.self, forKey: "fluency")
@@ -684,6 +700,8 @@ public struct Extraction: Codable, Hashable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: AnyCodingKey.self)
         try container.encode(self.protocolVersion, forKey: "protocolVersion")
+        try container.encodeIfPresent(self.epoch, forKey: "epoch")
+        try container.encodeIfPresent(self.producer, forKey: "producer")
         try container.encode(self.schema, forKey: "schema")
         try container.encodeIfPresent(self.vocabularies, forKey: "vocabularies")
         try container.encodeIfPresent(self.fluency, forKey: "fluency")
@@ -703,6 +721,8 @@ public struct Extraction: Codable, Hashable, Sendable {
 
     private static let fieldNames: Set<String> = [
         "protocolVersion",
+        "epoch",
+        "producer",
         "schema",
         "vocabularies",
         "fluency",
@@ -716,6 +736,45 @@ public struct Extraction: Codable, Hashable, Sendable {
         "metadata",
         "correspondence",
     ]
+}
+
+/// What the extractor says it is: its name and version, as it declares them. Informational: nothing decides whether or
+/// how two extractions compare by it. Part of the digest.
+public struct ExtractionProducer: Codable, Hashable, Sendable {
+    /// The extractor's name, such as its package's. Required.
+    public var name: String
+
+    /// The extractor's version, as it declares it. Required.
+    public var version: String
+
+    /// Fields this release doesn't know, kept so that what is read is written back unchanged.
+    public var unknownFields = JSONObject()
+
+    /// An `ExtractionProducer` of these fields.
+    public init(name: String, version: String) {
+        self.name = name
+        self.version = version
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: AnyCodingKey.self)
+        self.name = try container.decode(String.self, forKey: "name")
+        self.version = try container.decode(String.self, forKey: "version")
+        for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
+            unknownFields[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: AnyCodingKey.self)
+        try container.encode(self.name, forKey: "name")
+        try container.encode(self.version, forKey: "version")
+        for (name, value) in unknownFields where !Self.fieldNames.contains(name) {
+            try container.encode(value, forKey: AnyCodingKey(name))
+        }
+    }
+
+    private static let fieldNames: Set<String> = ["name", "version"]
 }
 
 /// One thing an extraction describes.

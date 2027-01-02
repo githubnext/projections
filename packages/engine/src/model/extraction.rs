@@ -164,6 +164,14 @@ impl Relationship {
     }
 }
 
+/// What an extractor says it is (an extraction's `producer`): its name and
+/// version, as it declares them. Informational: no rule reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Producer {
+    pub name: String,
+    pub version: String,
+}
+
 /// A validated, normalized extraction. Its facts hold by construction:
 /// IDs are unique across both collections and sorted by UTF-16 code units,
 /// every relationship's endpoints are entities of this extraction, identity
@@ -173,6 +181,11 @@ impl Relationship {
 pub struct Extraction {
     /// Always 0, in the form written.
     pub(crate) protocol_version: Number,
+    /// Its extractor's epoch: 1 when it doesn't state one. Two epochs are
+    /// never compared.
+    pub(crate) epoch: u64,
+    /// What its extractor says it is, when it says.
+    pub(crate) producer: Option<Producer>,
     pub(crate) schema: &'static str,
     pub(crate) vocabularies: Vec<&'static str>,
     /// The fluency level it states for each schema and vocabulary it
@@ -196,6 +209,16 @@ pub struct Extraction {
 }
 
 impl Extraction {
+    /// Its extractor's epoch, 1 when it doesn't state one.
+    pub fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    /// What its extractor says it is, when it says.
+    pub fn producer(&self) -> Option<&Producer> {
+        self.producer.as_ref()
+    }
+
     pub fn schema(&self) -> &'static str {
         self.schema
     }

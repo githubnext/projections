@@ -192,6 +192,7 @@ impl Comparator {
                 "Comparisons require the same domain schema",
             ));
         }
+        projections_engine::epochs::check(before, after)?;
         if !options.is_object() {
             return Err(fail("invalid-options", "/options", "Expected an object"));
         }

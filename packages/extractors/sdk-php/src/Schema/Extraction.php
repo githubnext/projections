@@ -16,6 +16,18 @@ final readonly class Extraction implements \JsonSerializable
         /** The extractor protocol's version. Required. */
         public int $protocolVersion = Contract::PROTOCOL_VERSION,
         /**
+         * The extractor's epoch, which it raises when it starts reading code too differently for its old and new output
+         * to be compared. Two extractions from different epochs of one extractor are never compared: the comparison
+         * reports them incommensurate and names the side to extract again. Omitted: epoch 1, which writers leave out.
+         * Part of the digest.
+         */
+        public ?int $epoch = null,
+        /**
+         * What the extractor says it is: its name and version, as it declares them. Informational: nothing decides
+         * whether or how two extractions compare by it. Part of the digest.
+         */
+        public ?ExtractionProducer $producer = null,
+        /**
          * The domain schema the extraction follows, such as `graph/v0`. Required.
          *
          * @var 'graph/v0'|'dag/v0'|'treemap/v0'|'metrics/v0'|'api/v0'|'database/v0'|'architecture/v0'
@@ -117,6 +129,8 @@ final readonly class Extraction implements \JsonSerializable
 
         return new self(
             protocolVersion: Json::int($fields['protocolVersion'] ?? null) ?? Contract::PROTOCOL_VERSION,
+            epoch: Json::int($fields['epoch'] ?? null),
+            producer: Json::record($fields['producer'] ?? null, ExtractionProducer::fromJson(...)),
             schema: Json::string($fields['schema'] ?? null) ?? Contract::DEFAULT_SCHEMA,
             vocabularies: Json::list($fields['vocabularies'] ?? null, Json::string(...)),
             fluency: Json::object($fields['fluency'] ?? null),
@@ -137,6 +151,8 @@ final readonly class Extraction implements \JsonSerializable
     {
         return Json::set([
             'protocolVersion' => $this->protocolVersion,
+            'epoch' => $this->epoch,
+            'producer' => $this->producer,
             'schema' => $this->schema,
             'vocabularies' => $this->vocabularies,
             'fluency' => Json::asObject($this->fluency),

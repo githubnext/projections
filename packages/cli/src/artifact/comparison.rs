@@ -247,6 +247,12 @@ pub fn pairing_mismatch(before: &Value, after: &Value) -> Option<String> {
             return differ(format!("the projection definition itself differs ({})", differing.join(", ")));
         }
         Ok(Pairing::Components) => return differ("the declared sources of the definition's extractor or comparator differ".into()),
+        Ok(Pairing::Epoch { before: old, after: new }) => {
+            return Some(format!(
+                "Compared extractions were read by different epochs of their extractor ({old} and {new}), which read code too differently to compare. Extract the {} side again with the other's extractor",
+                projections_engine::epochs::reextract(old, new)
+            ));
+        }
     }
     if before["extraction"]["schema"] != after["extraction"]["schema"] {
         return Some("Compared extractions must share one domain schema".into());

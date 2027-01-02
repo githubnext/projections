@@ -45,7 +45,7 @@ pub(crate) struct Integrity<'a> {
 
 impl<'a> Integrity<'a> {
     /// Starts checking a comparison of two extractions, which must have the
-    /// same domain schema.
+    /// same domain schema and epoch.
     pub(crate) fn new(before: &'a Extraction, after: &'a Extraction) -> Result<Integrity<'a>, Failure> {
         if before.schema() != after.schema() {
             return Err(fail(
@@ -54,6 +54,7 @@ impl<'a> Integrity<'a> {
                 "Comparisons require the same domain schema",
             ));
         }
+        crate::epochs::check(before, after)?;
         let mut sides = Sides::new();
         for collection in Collection::ALL {
             for (side, extraction) in [(Side::Before, before), (Side::After, after)] {

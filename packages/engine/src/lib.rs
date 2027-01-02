@@ -7,6 +7,7 @@ pub mod change_counts;
 mod comparison;
 pub mod context;
 mod data_rules;
+pub mod epochs;
 pub mod facts;
 #[cfg(all(target_arch = "wasm32", feature = "abi"))]
 mod memory;
@@ -27,7 +28,7 @@ use std::cmp::Ordering;
 pub use change_counts::{ChangeCounts, CountedChange, change_counts};
 pub use data_rules::{DATA_RULES, DataRule, Fact, FactDefault, Field, FieldType, Record, VOCABULARIES};
 pub use model::{
-    Change, Collection, Comparison, Context, Correspondence, Counts, Datum, Entity, Extraction, Fields, Group, ItemRef, Number,
+    Change, Collection, Comparison, Context, Correspondence, Counts, Datum, Entity, Extraction, Fields, Group, ItemRef, Number, Producer,
     Relationship, Reverse, Side, Status, Step, StepKind,
 };
 pub use pairing::{Pairing, extraction_definition, pairing};

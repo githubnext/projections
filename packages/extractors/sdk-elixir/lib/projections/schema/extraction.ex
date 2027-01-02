@@ -6,6 +6,13 @@ defmodule Projections.Schema.Extraction do
   ## Fields
 
   * `:protocol_version` (`"protocolVersion"`, required): The extractor protocol's version.
+  * `:epoch` (`"epoch"`): The extractor's epoch, which it raises when it starts reading code too
+    differently for its old and new output to be compared. Two extractions from different epochs
+    of one extractor are never compared: the comparison reports them incommensurate and names the
+    side to extract again. Omitted: epoch 1, which writers leave out. Part of the digest.
+  * `:producer` (`"producer"`): What the extractor says it is: its name and version, as it
+    declares them. Informational: nothing decides whether or how two extractions compare by it.
+    Part of the digest.
   * `:schema` (`"schema"`, required): The domain schema the extraction follows, such as
     `graph/v0`.
   * `:vocabularies` (`"vocabularies"`): Vocabularies the extraction follows: typed conventions
@@ -52,6 +59,8 @@ defmodule Projections.Schema.Extraction do
   use Projections.Record,
     fields: [
       {:protocol_version, "protocolVersion", :value},
+      {:epoch, "epoch", :value},
+      {:producer, "producer", Projections.Schema.ExtractionProducer},
       {:schema, "schema", :value},
       {:vocabularies, "vocabularies", {:list, :value}},
       {:fluency, "fluency", :value},
@@ -69,6 +78,8 @@ defmodule Projections.Schema.Extraction do
 
   @type t :: %__MODULE__{
           protocol_version: integer() | nil,
+          epoch: integer() | nil,
+          producer: Projections.Schema.ExtractionProducer.t() | nil,
           schema: String.t() | nil,
           vocabularies: [String.t()] | nil,
           fluency: %{optional(String.t()) => integer()} | nil,

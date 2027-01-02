@@ -43,6 +43,7 @@ fn plan_steps(before: &Extraction, after: &Extraction, options: &Options) -> Res
             "Comparisons require the same domain schema",
         ));
     }
+    projections_engine::epochs::check(before, after)?;
     let matched = matching::match_extractions(before, after, &matching::DEFAULT_PASSES)?;
     let steps = order::steps(before, after, &matched, options);
     Ok((matched, steps))

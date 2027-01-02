@@ -37,7 +37,7 @@ mod values;
 pub use claims::claimed;
 pub use constants::{DERIVED, EVIDENCE_KIND, MAX_CALL_DEPTH, MAX_TICKS, SDK_MODULE};
 pub use convert::{fields_to_starlark, item_to_starlark, literal_to_starlark, parsed, to_data, to_json, to_starlark};
-pub use failure::{Code, failure, located};
+pub use failure::{Code, failure, located, stage_failure};
 pub use graph::{DrawnValues, GraphContext, GraphHost, GraphRules, Lookup};
 pub use guarantees::{Declared, Given, declared_by, export_guarantees, guarantee_value, make_stages};
 pub use ids::{DIRECTORY_ADDRESSES, UNNAMESPACED};

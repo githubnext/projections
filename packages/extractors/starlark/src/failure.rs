@@ -79,6 +79,14 @@ pub fn located(message: impl Into<String>, path: &str, span: Option<&FileSpan>, 
     fail(code.summary(path, None), Some(diagnostic))
 }
 
+/// The extraction's failure for what the host finds wrong with the script's stage `stage` once it has run, such as a
+/// guarantee it gives that doesn't hold, in the script at `path`.
+pub fn stage_failure(message: impl Into<String>, path: &str, stage: &str) -> anyhow::Error {
+    let mut diagnostic = Diagnostic::new(message).at(path, None);
+    diagnostic.code = Some(Code::Runtime.as_str().to_owned());
+    fail(Code::Runtime.summary(path, Some(stage)), Some(diagnostic))
+}
+
 /// `code`, unless `error` says it's a syntax error or a limit.
 fn kind_of(error: &starlark::Error, code: Code) -> Code {
     match error.kind() {

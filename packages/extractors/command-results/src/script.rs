@@ -94,7 +94,9 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let (stages, runtime) = compose(script, &BINDING, &options, &inputs)?;
     // A stage after one that captures the outputs reads them, and once one draws them, they're drawn: each is what a
     // stage before it gave, not which stages ran.
-    let made_stages = make_stages(stages, &guarantees(), |stage, given| made(stage, &runtime, window(given), &defined))?;
+    let made_stages = make_stages(stages, &runtime, &guarantees(), |stage, given| {
+        made(stage, &runtime, window(given), &defined)
+    })?;
     let pipeline = Pipeline::from(made_stages);
     let extraction = extract(cx, |_| pipeline);
     for warning in runtime.take_warnings() {

@@ -288,11 +288,12 @@ def skip(context):
     );
     // And it's checked as the built-in's is: one that skips the work breaks the promise.
     let broken = "`acme/languages` gives `code-statistics/guarantee/languages-added-up`, which doesn't hold once it has run";
-    let given = failure(&replaced("[counts.GUARANTEES.LANGUAGES_ADDED_UP]"));
-    assert!(given.contains(broken), "{given}");
+    // It's the script's failure, in that stage.
+    let given = first(&replaced("[counts.GUARANTEES.LANGUAGES_ADDED_UP]"));
+    assert_eq!(given.message, broken);
+    assert_eq!(given.code.as_deref(), Some("script/runtime"));
     // What the built-in's stage gives is what a script reads of it.
-    let copied = failure(&replaced("counts.languages().gives"));
-    assert!(copied.contains(broken), "{copied}");
+    assert_eq!(first(&replaced("counts.languages().gives")).message, broken);
     // A stage that needs the drawn languages goes after the stage that draws them.
     let early = failure(
         r#"load("@projections/code-counts", "counts")

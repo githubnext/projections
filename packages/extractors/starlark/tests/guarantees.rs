@@ -3,8 +3,9 @@
 //! own, with the stages its operations add the script's.
 
 use anyhow::{Result, bail, ensure};
+use projections_extractor_sdk::Failed;
 use projections_extractor_sdk::pipeline::{self, Plain};
-use projections_extractor_starlark::{Binding, Composed, Declared, Script, builtin_stage, compose, make_stages, new_pipeline};
+use projections_extractor_starlark::{Binding, Composed, Declared, Runtime, Script, builtin_stage, compose, make_stages, new_pipeline};
 use serde_json::{Value, json};
 use starlark::environment::GlobalsBuilder;
 use starlark::starlark_module;
@@ -141,32 +142,38 @@ fn checked(spec: &Value, value: &str) -> Guarantee {
     }
 }
 
+/// What `failure` says: a script's failure, its first diagnostic; anything else, itself.
+fn said(failure: &anyhow::Error) -> String {
+    let first = failure.downcast_ref::<Failed>().and_then(|failed| failed.first.as_ref());
+    first.map_or_else(|| format!("{failure:#}"), |diagnostic| diagnostic.message.clone())
+}
+
 /// Where a case failed: composing the script's pipeline, or making and running its stages.
 #[derive(Debug, PartialEq)]
-enum Failed {
+enum Phase {
     Composing,
     Running,
 }
 
 /// The case's answer: the stages' names, as composed or as they ran, or what's wrong and where.
-fn answer(case: &Value) -> Result<Value, (Failed, anyhow::Error)> {
+fn answer(case: &Value) -> Result<Value, (Phase, anyhow::Error)> {
     let script = Script {
         path: "conformance.star".to_owned(),
         source: script(case),
     };
-    let (stages, _runtime) = compose(&script, &BINDING, &json!({}), &json!({})).map_err(|error| (Failed::Composing, error))?;
-    ran(stages).map_err(|error| (Failed::Running, error))
+    let (stages, runtime) = compose(&script, &BINDING, &json!({}), &json!({})).map_err(|error| (Phase::Composing, error))?;
+    ran(stages, &runtime).map_err(|error| (Phase::Running, error))
 }
 
 /// The stages' names, as the built-in makes `stages` and checks or runs them.
-fn ran(stages: Vec<Composed>) -> Result<Value> {
+fn ran(stages: Vec<Composed>, runtime: &Runtime) -> Result<Value> {
     let case = CASE.with_borrow(Clone::clone);
     let specs = BUILTIN.with_borrow(Clone::clone);
     let known: Vec<Guarantee> = specs
         .iter()
         .flat_map(|spec| values(spec, "gives").map(|value| checked(spec, value)))
         .collect();
-    let made = make_stages(stages, &known, |composed, _| {
+    let made = make_stages(stages, runtime, &known, |composed, _| {
         Ok(match composed {
             Composed::Builtin { name: built, .. } => {
                 let Some(spec) = specs.iter().find(|spec| name(spec) == built) else {
@@ -218,12 +225,12 @@ fn a_script_composes_guarantees_as_every_sdk_does() {
                 assert_eq!(&answer, expected, "{id}");
             }
             (_, Some(error), Err((failed, failure))) => {
-                let message = format!("{failure:#}");
+                let message = said(&failure);
                 assert!(message.contains(error.as_str().unwrap()), "{id}: {message}");
                 // What's wrong with the composition is the script's, found as it composes; only a broken promise waits
                 // for its stage to run.
                 let broken = message.contains("doesn't hold once it has run");
-                let expected = if broken { Failed::Running } else { Failed::Composing };
+                let expected = if broken { Phase::Running } else { Phase::Composing };
                 assert_eq!(failed, expected, "{id}: {message}");
             }
             (_, _, answer) => panic!("{id}: {answer:?}"),
@@ -238,15 +245,17 @@ fn a_script_s_stage_keeps_every_check_of_a_guarantee_the_built_in_gives() {
         path: "conformance.star".to_owned(),
         source: "load(\"@projections/conformance\", \"builtin\")\nload(\"@projections/sdk/extractor\", \"stage\")\n\ndef run(context):\n    pass\n\ndef pipeline(options, inputs):\n    return builtin.defaults().after(\"b\", stage(\"mine\", run, gives = [\"p/guarantee/x\"]))\n".to_owned(),
     };
-    let (stages, _runtime) = compose(&script, &BINDING, &json!({}), &json!({})).unwrap();
+    let (stages, runtime) = compose(&script, &BINDING, &json!({}), &json!({})).unwrap();
     // The built-in declares the guarantee twice, the first without a check: each check holds only once `b` is the
     // latest stage to run.
     let x = Guarantee::from_value("p/guarantee/x");
     let known = [x.clone(), x.checked(|ran: &Vec<String>| ran.last().is_some_and(|last| last == "b"))];
-    let made = make_stages(stages, &known, |composed, _| Ok(recording(composed.name()))).unwrap();
+    let made = make_stages(stages, &runtime, &known, |composed, _| Ok(recording(composed.name()))).unwrap();
     let failure = pipeline::Pipeline::from(made).run(&mut Vec::new()).unwrap_err();
-    assert_eq!(
-        failure.to_string(),
-        "`mine` gives `p/guarantee/x`, which doesn't hold once it has run"
-    );
+    // The script's failure, in its stage.
+    let failed = failure.downcast_ref::<Failed>().expect("a script's failure");
+    let first = failed.first.as_ref().expect("a first diagnostic");
+    assert_eq!(first.message, "`mine` gives `p/guarantee/x`, which doesn't hold once it has run");
+    assert_eq!(first.code.as_deref(), Some("script/runtime"));
+    assert!(failed.summary.contains("failed in its stage mine"), "{}", failed.summary);
 }

@@ -117,7 +117,7 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let (stages, runtime) = compose(script, &BINDING, &options_json(&inputs), &inputs)?;
     // What the stages before each have given opens its windows: the latest, which closes what the ones before it read,
     // and each: a pipeline may leave out a stage whose guarantee nothing needs, so a later one isn't proof of an earlier.
-    let made_stages = make_stages(stages, &guarantees(), |stage, given| {
+    let made_stages = make_stages(stages, &runtime, &guarantees(), |stage, given| {
         let ran = Ran::after(given);
         made(stage, &runtime, ran.latest(), ran)
     })?;

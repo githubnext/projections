@@ -2,8 +2,10 @@
 //! `replace` keeps and its stages may need, and the stages a binding makes from a composition, each told what the
 //! stages before it gave.
 
-use crate::script::Composed;
+use crate::failure::stage_failure;
+use crate::script::{Composed, Runtime};
 use anyhow::{Result, anyhow};
+use projections_extractor_sdk::Failed;
 use projections_extractor_sdk::pipeline::{self, Guarantee, Plain, State};
 use starlark::environment::GlobalsBuilder;
 use std::cell::RefCell;
@@ -117,8 +119,9 @@ impl Given {
 /// stage's window follows the guarantees given before it rather than the names of the stages that ran. A script's
 /// stage gives and needs what it declares: a guarantee of the built-in's, each of `known` of its value, with its check, so a script's
 /// stage that gives it, in place of the built-in's or not, is checked as the built-in's is.
-pub fn make_stages<S: State>(
+pub fn make_stages<S: State + 'static>(
     stages: Vec<Composed>,
+    runtime: &Runtime,
     known: &[Guarantee<S>],
     mut make: impl FnMut(Composed, &Given) -> Result<pipeline::Stage<S>>,
 ) -> Result<Vec<pipeline::Stage<S>>> {
@@ -143,9 +146,36 @@ pub fn make_stages<S: State>(
             for value in &needs {
                 stage = stage.needs(&unchecked(value)?);
             }
+            stage = reported(stage, runtime.path())?;
         }
         given.0.extend(stage.given().map(str::to_owned));
         made.push(stage);
     }
     Ok(made)
+}
+
+/// `stage`, a script's, whose failure once its function has run (a guarantee it gives that doesn't hold) is the script's
+/// failure in it, with a `script/runtime` diagnostic; one its function reported already stays as it is. It gives and
+/// needs what `stage` does, whose own checks run.
+fn reported<S: State + 'static>(stage: pipeline::Stage<S>, path: &str) -> Result<pipeline::Stage<S>> {
+    let name = stage.name.clone();
+    let gives: Vec<String> = stage.given().map(str::to_owned).collect();
+    let needs: Vec<String> = stage.needed().map(str::to_owned).collect();
+    let (path, failing) = (path.to_owned(), name.clone());
+    let mut wrapped = pipeline::Stage::<S>::new(&name, move |state| {
+        stage.run(state).map_err(|error| {
+            if error.is::<Failed>() {
+                error
+            } else {
+                stage_failure(format!("{error:#}"), &path, &failing)
+            }
+        })
+    });
+    for value in &gives {
+        wrapped = wrapped.gives(&unchecked(value)?);
+    }
+    for value in &needs {
+        wrapped = wrapped.needs(&unchecked(value)?);
+    }
+    Ok(wrapped)
 }

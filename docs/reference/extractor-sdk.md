@@ -3148,7 +3148,9 @@ stages' names, each documented with what holds once it's given, and names each f
 | Member | Signature | Description |
 |---|---|---|
 | `checked` | `pub fn checked(self, check: impl Fn(&<S as State>::At) -> bool + 'static) -> Self` | This guarantee, checked: once a stage that gives it has run, `check` says whether its promise holds of the state, and the stage fails when it doesn't. Give one where it's cheap and meaningful. Checked again, each check must hold. |
+| `from_value` | `pub fn from_value(value: &str) -> Self` | `Guarantee::try_from_value`, for a value a library names once: one that isn't valid is a bug in it, so it panics, saying why. |
 | `new` | `pub fn new(extractor: &str, name: &str) -> Self` | `Guarantee::try_new`, for a guarantee a library names once: a name that isn't valid is a bug in it, so it panics, saying why. |
+| `try_from_value` | `pub fn try_from_value(value: &str) -> Result<Self>` | The guarantee whose value is `value` (`<extractor>/guarantee/<name>`), without a check: so a library can name its guarantees' values as constants, beside its stages' names. Fails when `value` isn't one. |
 | `try_new` | `pub fn try_new(extractor: &str, name: &str) -> Result<Self>` | The guarantee `name` of the extractor `extractor`, each lowercase words joined by hyphens and starting with a letter (`typescript-public-api`, `internal-stripped`), as a stage's namespace and name are, without a check. Fails, with the SDK contract's words, when one isn't. |
 | `value` | `pub fn value(&self) -> &str` | Its value: `<extractor>/guarantee/<name>`. |
 

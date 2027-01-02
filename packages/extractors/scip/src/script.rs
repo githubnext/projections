@@ -92,7 +92,7 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let (stages, runtime) = compose(script, &BINDING, &options_json(&options), &inputs)?;
     let recorded = DrawnValues::default();
     // A stage before one that gives the drawn graph has no files to read or change.
-    let made_stages = make_stages(stages, &guarantees(), |stage, given| {
+    let made_stages = make_stages(stages, &runtime, &guarantees(), |stage, given| {
         made(stage, &runtime, given.has(GUARANTEE_GRAPH_DRAWN), &recorded, &options)
     })?;
     let pipeline = Pipeline::from(made_stages);

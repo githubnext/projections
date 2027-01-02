@@ -47,7 +47,7 @@ export const files = ['packages/host/*/src/**/*.css']
 
 /**
  * The Stylelint configuration for this repository's own stylesheets: CSS logical properties
- * (.decisions/0094-css-logical-properties.md). Sides, insets, corners, alignment and viewport units are flow-relative
+ * (docs/maintainers/linting.md). Sides, insets, corners, alignment and viewport units are flow-relative
  * (`margin-inline-start`, `inset-block-start`, `text-align: start`, `vb`); box sizes may stay `width` and `height`.
  * `overflow-x` and `overflow-y` stay: `overflow-inline` and `overflow-block` need Chromium 135 and Safari 26, newer than
  * the VS Code the extension supports (1.95, Chromium 128). The directionality lets `--fix` map a physical property to
@@ -88,7 +88,7 @@ if (import.meta.main) {
     const physical = problemsIn(logical.results, root)
     if (physical.length) {
       throw new Error(
-        `Stylesheets use physical properties; use CSS logical ones (.decisions/0094-css-logical-properties.md, node tools/scripts/check-styles.mjs --fix):\n${physical.join('\n')}`,
+        `Stylesheets use physical properties; use CSS logical ones (docs/maintainers/linting.md, node tools/scripts/check-styles.mjs --fix):\n${physical.join('\n')}`,
       )
     }
     console.log(`Styles: ${logical.results.length} stylesheets use CSS logical properties`)

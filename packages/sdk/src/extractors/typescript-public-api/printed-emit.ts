@@ -3,6 +3,7 @@
 import type * as TypeScript from 'typescript'
 import type {Api} from './api.ts'
 import {DECLARATION_EMIT_OPTIONS} from './constants.ts'
+import {revisionHost, type RevisionHost} from './host.ts'
 import {nameOf} from './printed-names.ts'
 
 type Node = TypeScript.Node
@@ -19,6 +20,8 @@ export class Emitter {
   readonly #api: Api
   /** Each program's declaration-emitting twin, created once. */
   readonly #emitting = new Map<TypeScript.Program, TypeScript.Program>()
+  /** The revision host for each program and its twin, created once. */
+  readonly #hosts = new Map<TypeScript.Program, RevisionHost>()
   /** Each source file's emitted declaration file, parsed once. */
   readonly #emitted = new Map<string, TypeScript.SourceFile | undefined>()
   /** Each emitted declaration file's source file. */
@@ -43,21 +46,25 @@ export class Emitter {
 
   /**
    * The file a module specifier in an emitted declaration file names, resolved from that file's source as its program
-   * resolves it: against the files the program loaded, which the analysis may have read from beyond the revision on
-   * disk, and only then against the disk (a `package.json`, say); none when it doesn't resolve.
+   * resolves it, through the program's {@link RevisionHost}: against what the analysis read and the revision's own
+   * files, never the disk beyond them; none when it doesn't resolve.
    */
   resolve(specifier: string, emitted: TypeScript.SourceFile): string | undefined {
     const ts = this.#ts
     const source = this.#sources.get(emitted) ?? emitted
     const program = this.#api.analysis.project.programs.find(candidate => candidate.getSourceFile(source.fileName) === source)
     if (!program) return undefined
-    const host: TypeScript.ModuleResolutionHost = {
-      fileExists: file => program.getSourceFile(file) !== undefined || ts.sys.fileExists(file),
-      readFile: file => program.getSourceFile(file)?.text ?? ts.sys.readFile(file),
-    }
     const options = program.getCompilerOptions()
     const mode = source.impliedNodeFormat
-    return ts.resolveModuleName(specifier, source.fileName, options, host, undefined, undefined, mode).resolvedModule?.resolvedFileName
+    return ts.resolveModuleName(specifier, source.fileName, options, this.#hostFor(program), undefined, undefined, mode).resolvedModule
+      ?.resolvedFileName
+  }
+
+  /** The revision host for programs built over `program`, created once. */
+  #hostFor(program: TypeScript.Program): RevisionHost {
+    let host = this.#hosts.get(program)
+    if (!host) this.#hosts.set(program, (host = revisionHost(this.#api.analysis, program)))
+    return host
   }
 
   /** The statements of `emitted` in the namespaces around `statement`, or none when emit left one out. */
@@ -122,7 +129,8 @@ export class Emitter {
 
   /**
    * A twin of `program` that emits declarations, over the same source files: the project may not emit, or may emit
-   * JavaScript. Emitting writes nothing; the text is read from the callback.
+   * JavaScript. It is built on the program's {@link RevisionHost}, so it reads nothing the analysis and the request
+   * don't allow. Emitting writes nothing; the text is read from the callback.
    */
   #emittingFor(program: TypeScript.Program): TypeScript.Program {
     const existing = this.#emitting.get(program)
@@ -133,17 +141,11 @@ export class Emitter {
     delete options.outDir
     delete options.declarationDir
     delete options.tsBuildInfoFile
-    const base = ts.createCompilerHost(options, true)
-    const host: TypeScript.CompilerHost = {
-      ...base,
-      getSourceFile: (fileName, version, onError, create) =>
-        program.getSourceFile(fileName) ?? base.getSourceFile(fileName, version, onError, create),
-    }
     const references = program.getProjectReferences()
     const emitting = ts.createProgram({
       rootNames: program.getRootFileNames(),
       options,
-      host,
+      host: this.#hostFor(program),
       oldProgram: program,
       ...(references ? {projectReferences: references} : {}),
     })

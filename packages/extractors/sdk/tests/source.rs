@@ -49,6 +49,35 @@ fn objects(root: &Path, tree: &str, scope: Option<Value>) -> Context {
 }
 
 #[test]
+fn git_objects_are_listed_only_when_first_needed() {
+    let (root, tree) = repository();
+    let directory = root.path().join(".git");
+    let repository = json!({"mode": "git-objects", "git": {"directory": directory, "tree": tree}});
+    // Without its Git directory, the context still opens, as nothing has listed the tree yet; a listing then fails.
+    fs::rename(&directory, root.path().join("moved.git")).unwrap();
+    let cx = Context::new("t", request(repository)).unwrap();
+    assert!(cx.files().is_err());
+    // A failed listing isn't kept: once the directory is back, the same context lists the tree.
+    fs::rename(root.path().join("moved.git"), &directory).unwrap();
+    assert_eq!(cx.read_source("a.txt").unwrap(), "alpha");
+    assert_eq!(
+        objects(root.path(), &tree, None).files().unwrap(),
+        [".gitignore", "a.txt", "src/b.json"]
+    );
+}
+
+#[test]
+fn given_files_replace_a_listing_already_made() {
+    let (root, tree) = repository();
+    let cx = objects(root.path(), &tree, None);
+    assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "src/b.json"]);
+    let cx = cx.with_files(vec!["a.txt".to_owned()]);
+    assert!(cx.files_given());
+    assert_eq!(cx.repository_files().unwrap(), ["a.txt"]);
+    assert_eq!(cx.files().unwrap(), ["a.txt"]);
+}
+
+#[test]
 fn git_objects_list_and_read_the_tree_with_nothing_on_disk() {
     let (root, tree) = repository();
     // Changing the working tree changes nothing: the tree is read from objects.
@@ -323,6 +352,26 @@ fn alternative_discovery_globs_anchor_those_the_revision_uses_or_every_one_when_
     let absent = cx.finish(empty()).unwrap();
     assert_eq!(absent["presence"], "absent");
     assert_eq!(absent["missingInputs"], json!(["**/*.prisma", "**/*.yaml"]));
+    // A glob anchor resolves its steps as the glob a built-in selects with does.
+    let cx = checkout(root.path());
+    assert!(cx.subject_matches(".//src/*.json", &files).unwrap());
+    assert!(cx.subject_matches_any(&[".//src/*.json"], &files).unwrap());
+    // A trailing `/` is trimmed from both, so the anchor and the selection agree.
+    assert!(cx.subject_matches("src/*.json/", &files).unwrap());
+    assert!(
+        projections_extractor_sdk::glob("src/*.json/")
+            .unwrap()
+            .is_match(files.iter().find(|file| file.ends_with(".json")).unwrap())
+    );
+    assert!(
+        projections_extractor_sdk::glob(".//src/*.json")
+            .unwrap()
+            .is_match(files.iter().find(|file| file.ends_with(".json")).unwrap())
+    );
+    // An alternative's `..` steps are resolved by their text, as the anchor it records is.
+    let cx = checkout(root.path());
+    assert!(cx.subject_matches_any(&["deploy/../src/*.json", "**/*.prisma"], &files).unwrap());
+    assert_eq!(cx.finish(empty()).unwrap()["presence"], "present");
 }
 
 #[test]
@@ -351,7 +400,7 @@ fn alternative_anchors_outside_the_scope_are_left_out_unless_every_one_is() {
         .to_string();
     assert_eq!(
         error,
-        "The anchor \"/tmp/schema\" isn't within the project; name it relative to the project"
+        "The anchor \"/tmp/schema\" isn't within the repository; name it relative to the project"
     );
 }
 

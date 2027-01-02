@@ -50,7 +50,9 @@ test('the sweep’s progress', () => {
   assert.equal(sweepProgress({status: 'running', changes: [], cells: []}), 'Checking recent commits… 0 of …')
   // Over several projections, a cell per change and projection.
   assert.equal(sweepProgress({status: 'running', changes: [1, 2, 3], cells: [1, 2]}, 2), 'Checking recent commits… 2 of 6')
-  assert.equal(sweepProgress({status: 'cancelled', changes: [1], cells: []}), 'Checking recent commits cancelled')
+  assert.equal(sweepProgress({status: 'canceled', changes: [1], cells: []}), 'Checking recent commits canceled')
+  // A CLI before 0.16 spells it `cancelled`.
+  assert.equal(sweepProgress({status: 'cancelled', changes: [1], cells: []}), 'Checking recent commits canceled')
   assert.equal(sweepProgress({status: 'completed', changes: [1], cells: [1]}), '')
 })
 

@@ -1,4 +1,4 @@
-//! The `kubernetes-resources` built-in's Starlark scripts (**experimental**, decision 0100): the module a script loads,
+//! The `kubernetes-resources` built-in's Starlark scripts (**experimental**, decision 0210): the module a script loads,
 //! `@projections/kubernetes`, and the context its stages get over the [`Cluster`]. With the `scripts` feature.
 //!
 //! The module exports `kubernetes`: the stage names (`kubernetes.WORKLOADS` is [`STAGE_WORKLOADS`], and so on), a
@@ -357,6 +357,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if host.cluster.taken(&id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(drawn) = projections_extractor_starlark::claimed(&fields, built_in_id) {
+            bail!(
+                "{drawn:?} is an ID {} gives what it draws, in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
+                "kubernetes-resources"
+            );
         }
         let mut all = match fields.remove("evidence") {
             Some(Json::Array(items)) => items,
@@ -460,4 +465,13 @@ fn context_methods(builder: &mut MethodsBuilder) {
 fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
     let runtime = host(eval)?.runtime;
     Ok(runtime.evidence(eval))
+}
+
+/// Whether `id` is one `kubernetes-resources` gives what it draws, in any revision: a resource's,
+/// `[group/]Kind:[namespace/]name`. One in a group has a `/` before its first `:`, since a group, a DNS subdomain as
+/// the reader requires, has no `:` (`apps/Deployment:shop/api`); one in the core group is one of Kubernetes' own kinds,
+/// which are capitalized, as the reader also requires (`Service:shop/api`).
+fn built_in_id(id: &str) -> bool {
+    id.split_once(':')
+        .is_some_and(|(kind, _)| kind.contains('/') || kind.starts_with(|c: char| c.is_ascii_uppercase()))
 }

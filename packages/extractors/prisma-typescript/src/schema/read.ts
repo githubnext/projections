@@ -1,13 +1,22 @@
 // The Prisma 5–7 reader: the schema files a definition names (or every `.prisma` file), read together by the
 // project's own Prisma, as prisma-schema selects them, with the spans the scanner finds in them.
-import {lstatSync, readFileSync} from 'node:fs'
 import path from 'node:path'
-import type {Request} from '@githubnext/projections-sdk/extractor'
-import {parseOptions} from '@githubnext/projections-sdk/extractor/options'
-import {Type, type Static} from 'typebox'
+import type {Diagnostic, Request} from '@githubnext/projections-sdk/extractor'
 import {MAX_CONTRACT_BYTES} from '../constants.ts'
+import {PrismaFailure} from '../failure.ts'
+import {prisma8Schemas} from '../locate.ts'
+import {
+  isAbsolutePath,
+  leavesProject,
+  resolvedPath,
+  revisionReader,
+  revisionText,
+  type ReadRevision,
+  type RevisionHas,
+} from '../revision.ts'
 import {parseDatamodel, type Datamodel} from './dmmf.ts'
 import {loadEngine, type SchemaEngine, type SchemaFiles} from './engine.ts'
+import type {SchemaOptions} from './options.ts'
 import {scan, type Spans} from './spans.ts'
 
 /** What the reader reads of a run: the examined revision, the definition's inputs, and where packages are installed. */
@@ -16,6 +25,18 @@ export interface SchemaRequest {
   readonly files: readonly string[]
   readonly inputs: Readonly<Record<string, unknown>>
   readonly checkout?: string | undefined
+  /**
+   * The repository checkout, above which the project's Prisma is never resolved (`locatePrisma`): absent, `checkout`,
+   * else `root`.
+   */
+  readonly checkoutRoot?: string | undefined
+  /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
+  readonly read?: ReadRevision | undefined
+  /**
+   * Whether a path, relative to the project, is the revision's (the SDK request's `exists`): with it, a schema file named
+   * above the project (`../shared/schema.prisma`), within the repository and the scope, is read through `read`.
+   */
+  readonly exists?: RevisionHas | undefined
 }
 
 /** What stages share: the data model the project's Prisma resolved, its provider, its files and their spans. */
@@ -33,28 +54,15 @@ export interface SchemaAnalysis {
 
 /** What the reader reads of an extractor request: from stdin, or from `fixtureRequest` in a test. */
 export function schemaRequest(request: Request): SchemaRequest {
-  return {root: request.root, files: request.files(), inputs: request.inputs, checkout: request.checkout}
-}
-
-/** The Prisma 5–7 reader's options, the definition's `inputs`, as JSON Schema (TypeBox). */
-export const SCHEMA_OPTIONS = Type.Object(
-  {
-    /** A schema file, or a folder of them; otherwise every `.prisma` file. */
-    schema: Type.Optional(Type.String({minLength: 1, description: 'Prisma schema file or folder; otherwise every .prisma file'})),
-    /** Several schema files or folders, read together. */
-    schemas: Type.Optional(
-      Type.Array(Type.String({minLength: 1}), {minItems: 1, description: 'Several schema files or folders, read together'}),
-    ),
-  },
-  {additionalProperties: false},
-)
-
-/** The Prisma 5–7 reader's options, read. */
-export type SchemaOptions = Static<typeof SCHEMA_OPTIONS>
-
-/** The definition's options, parsed once against `SCHEMA_OPTIONS`; an `OptionsError` names each problem. */
-export function schemaOptions(request: SchemaRequest): SchemaOptions {
-  return parseOptions(SCHEMA_OPTIONS, request.inputs)
+  return {
+    root: request.root,
+    files: request.files(),
+    inputs: request.inputs,
+    checkout: request.checkout,
+    checkoutRoot: typeof request.repository.checkout === 'string' && request.repository.checkout ? request.repository.checkout : undefined,
+    read: revisionReader(request),
+    exists: relative => request.exists(relative),
+  }
 }
 
 /** The schema files discovered without `inputs.schema` or `inputs.schemas`. */
@@ -76,13 +84,20 @@ function inside(relative: string): string {
  * (nested ones included), or, with neither input, every `.prisma` file. A named path the revision lacks is left out,
  * and listed in `missing`.
  */
-export function schemaFiles(request: SchemaRequest, options: SchemaOptions = schemaOptions(request)): {files: string[]; missing: string[]} {
+export function schemaFiles(request: SchemaRequest, options: SchemaOptions): {files: string[]; missing: string[]} {
   const named = options.schemas ?? (options.schema === undefined ? undefined : [options.schema])
   if (named === undefined) return {files: request.files.filter(file => file.endsWith('.prisma')).toSorted(), missing: [DISCOVERED]}
   const files: string[] = []
   const missing: string[] = []
   for (const entry of named) {
-    const relative = inside(entry)
+    const above = isAbsolutePath(entry) ? entry : resolvedPath(entry)
+    if (request.exists !== undefined && leavesProject(above)) {
+      // A file above the project, as the built-in's SDK reads one: the request says whether it is the revision's.
+      if (request.exists(above)) files.push(above)
+      else missing.push(entry)
+      continue
+    }
+    const relative = inside(above)
     const prefix = relative === '' ? '' : `${relative}/`
     const folder = request.files.filter(file => file.startsWith(prefix) && file.endsWith('.prisma')).toSorted()
     if (request.files.includes(relative)) files.push(relative)
@@ -94,17 +109,8 @@ export function schemaFiles(request: SchemaRequest, options: SchemaOptions = sch
   return {files: [...new Set(files)], missing}
 }
 
-function readText(root: string, relative: string): string {
-  const file = path.join(root, relative)
-  const stat = lstatSync(file)
-  if (!stat.isFile() || stat.size > MAX_CONTRACT_BYTES) {
-    throw new Error(`${relative} must be a regular file of at most ${MAX_CONTRACT_BYTES} bytes`)
-  }
-  return readFileSync(file, 'utf8')
-}
-
 /** Prisma's validation error, from the engine's JSON, as its message: the file, line and what is wrong. */
-function validationError(error: unknown, label: string): Error {
+function validationError(error: unknown, label: string): PrismaFailure {
   const raw = error instanceof Error ? error.message : String(error)
   let message = raw
   try {
@@ -114,7 +120,29 @@ function validationError(error: unknown, label: string): Error {
   } catch {
     // The engine's message isn't JSON: keep it as it is.
   }
-  return new Error(`Invalid Prisma schema (${label}): ${message.replace(/^error: /u, '')}`, {cause: error})
+  return new PrismaFailure(`The project's ${label} rejects its schema: fix the first error it reports`, firstError(message), {
+    cause: error,
+  })
+}
+
+/** The first error in Prisma's report `message`: its text, at the file and line its first `-->` names. */
+function firstError(message: string): Diagnostic {
+  const [head = message] = message.replace(/^error: /u, '').split('\n', 1)
+  const text = head.replace(/^Error validating: /u, '').trim() || message.trim()
+  const at = location(message)
+  if (at === undefined) return {message: text}
+  else return {message: text, ...at}
+}
+
+/** The file and line of the first `-->  path:line` line in Prisma's report `message`, read without a regular expression. */
+function location(message: string): {path: string; line: number} | undefined {
+  const arrow = message.split('\n').find(line => line.trimStart().startsWith('-->'))
+  if (arrow === undefined) return undefined
+  const where = arrow.trimStart().slice('-->'.length).trim()
+  const colon = where.lastIndexOf(':')
+  const line = Number(where.slice(colon + 1))
+  if (colon <= 0 || !Number.isInteger(line) || line < 1) return undefined
+  else return {path: where.slice(0, colon), line}
 }
 
 /** The datasource's provider, as Prisma's configuration resolves it, else as the schema writes it. */
@@ -127,17 +155,36 @@ function provider(engine: SchemaEngine, files: SchemaFiles, spans: Spans): strin
   return typeof active === 'string' ? active : (spans.provider ?? null)
 }
 
-/** The reader: the revision's schema, read by the project's Prisma, or `undefined` when it has no schema files. */
-export function read(
-  request: SchemaRequest,
-  options: SchemaOptions = schemaOptions(request),
-  given?: SchemaEngine,
-): SchemaAnalysis | undefined {
-  const {files: names} = schemaFiles(request, options)
-  if (!names.length) return undefined
-  const engine = given ?? loadEngine(request.checkout ?? request.root)
+/** The schema files `options` select (`schemaFiles`), read as text. */
+export function readSchemaFiles(request: SchemaRequest, options: SchemaOptions): SchemaFiles {
+  return schemaFiles(request, options).files.map(
+    name => [name, revisionText(request.root, name, MAX_CONTRACT_BYTES, request.read)] as const,
+  )
+}
+
+/**
+ * The reader: the revision's schema, read by the project's Prisma, or `undefined` when it has no schema files.
+ * `options` are the definition's inputs, parsed (`schemaOptions`); `given` is the engine to read with, else the
+ * project's own. A Prisma 8 schema (`// use prisma-8`) is read from its contract instead (`extractProject`).
+ */
+export function read(request: SchemaRequest, options: SchemaOptions, given?: SchemaEngine): SchemaAnalysis | undefined {
+  return readFiles(request, readSchemaFiles(request, options), given)
+}
+
+/** The reader over schema files already read (`readSchemaFiles`): `undefined` when there are none. */
+export function readFiles(request: SchemaRequest, files: SchemaFiles, given?: SchemaEngine): SchemaAnalysis | undefined {
+  if (!files.length) return undefined
+  const [marked] = prisma8Schemas(files)
+  if (marked !== undefined) {
+    throw new Error(
+      `${marked} is a Prisma 8 schema, which this reader doesn't read: read it from the contract Prisma emits from it, with @githubnext/projections-prisma (or extractProject)`,
+    )
+  }
+  // Resolved from the first schema's folder in the checkout, up to the repository checkout: a workspace's own Prisma.
+  const [[first] = ['']] = files
+  const base = request.checkout ?? request.root
+  const engine = given ?? loadEngine(path.join(base, path.dirname(first)), request.checkoutRoot ?? base)
   const started = performance.now()
-  const files: SchemaFiles = names.map(name => [name, readText(request.root, name)] as const)
   const label = `prisma ${engine.version}`
   let datamodel: Datamodel
   try {

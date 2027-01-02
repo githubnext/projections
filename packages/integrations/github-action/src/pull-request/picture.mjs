@@ -1,26 +1,26 @@
 // The comment command's images of one projection (comment.mjs): its stills, or with the compare command's apng its
-// animated images, light switching to dark with the reader's theme. URLs and text are escaped. No dependencies.
+// animated images, light switching to dark with the reader's color mode. URLs and text are escaped. No dependencies.
 import {animationName, imageName} from './lib.mjs'
 
 const attribute = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 /**
- * A projection's images: light, switching to dark with the reader's theme, linked to the full-size light image. With
+ * A projection's images: light, switching to dark with the reader's color mode, linked to the full-size light image. With
  * apng, a changed projection whose animated images were published shows them in place of its stills, and links the
  * still under them: one image a projection keeps the comment short, and a reader that doesn't play animated PNGs (an
  * email client, say) shows an animation's first frame, the before side. A reader who prefers reduced motion sees the
  * light still instead.
  */
 export function picture(projection, images) {
-  const still = theme => images?.[imageName(projection.id, theme)]
+  const still = colorMode => images?.[imageName(projection.id, colorMode)]
   if (!still('light')) return []
-  const animation = theme => images?.[animationName(projection.id, theme)]
+  const animation = colorMode => images?.[animationName(projection.id, colorMode)]
   const animated = Boolean(animation('light') && animation('dark'))
   const url = animated ? animation : still
   const what = projection.status === 'changed' ? 'what this pull request changes' : 'at the head'
   const alt = `${projection.title ?? projection.id}: ${what}${animated ? ', played from before to after and back' : ''}`
-  // A reader who asks for reduced motion gets the light still in every theme. Its query names no colour scheme: GitHub
-  // turns a source whose query names one on or off by the site's theme alone, dropping the rest of the query.
+  // A reader who asks for reduced motion gets the light still in every color mode. Its query names no color scheme: GitHub
+  // turns a source whose query names one on or off by the site's color mode alone, dropping the rest of the query.
   const calm = animated ? `<source media="(prefers-reduced-motion: reduce)" srcset="${attribute(still('light'))}">` : ''
   const dark = url('dark') ? `<source media="(prefers-color-scheme: dark)" srcset="${attribute(url('dark'))}">` : ''
   const lines = [

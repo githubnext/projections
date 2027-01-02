@@ -89,7 +89,10 @@ keeping program output and secrets out of it:
 `return extractor.Extraction{}, extractor.Fail("No flags.txt in the project: add one", nil)`.
 `extractor.RunWith(extractor.SummariesMessages, extract)` designates your
 errors' messages for output instead: keeping program output and secrets out of
-them is then yours, and a failed program still says only how it ended.
+them is then yours, and a failed program still says only how it ended. A summary
+in the SDK's words is also in the failure report as `words`, messages of the
+SDKs' catalog (`packages/extractors/sdk/messages/en.json`), so a viewer can say
+it in their language; one from `Fail`, or with your messages shared, has none.
 
 Run a tool with
 `request.Run(extractor.ToolCommand{Tool: "go", Args: …, Purpose: "Listing the packages"})`:

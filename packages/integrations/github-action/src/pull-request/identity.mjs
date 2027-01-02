@@ -3,9 +3,10 @@
 
 /**
  * The links a comment shows besides the comparison's own: its artifact, its viewers' artifact, and each projection's pull
- * request artifact by ID. The comment records them (comparisonIdentity), so the images step can show the comment again,
+ * request artifact by ID, and why each projection's pull request artifact that wasn't published this time wasn't
+ * (`prArtifactsUnpublished`, by ID). The comment records them (comparisonIdentity), so the images step can show the comment again,
  * with its images, without them.
- * @typedef {{artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>}} CommentLinks
+ * @typedef {{artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, prArtifactsUnpublished?: Record<string, string>}} CommentLinks
  */
 
 /**

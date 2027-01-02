@@ -46,16 +46,16 @@ const inlineSteps = (layout: ToolbarLayout) => layout.rows === 2 && !layout.play
  * `data-focus-id` so focus follows a control that changes form.
  */
 export function useToolbarLayout(toolbar: RefObject<HTMLElement | null>, content: ToolbarContent): ToolbarLayout & {step: number} {
-  const {pickers = false, modes = false, playback = false, centre = false} = content
+  const {pickers = false, modes = false, playback = false, center = false} = content
   const actions = offeredActions(content.actions).join(' ')
   const steps = useMemo(
-    () => toolbarSteps({pickers, modes, playback, centre, actions: actions ? (actions.split(' ') as ToolbarAction[]) : []}),
-    [pickers, modes, playback, centre, actions],
+    () => toolbarSteps({pickers, modes, playback, center, actions: actions ? (actions.split(' ') as ToolbarAction[]) : []}),
+    [pickers, modes, playback, center, actions],
   )
   const key = content.key ?? ''
   // What a second row with the steps inline needs, measured on whichever such step is shown, for every one of them; a
   // new collapse order or content measures it again.
-  const at = `${pickers}|${modes}|${playback}|${centre}|${actions}|${key}`
+  const at = `${pickers}|${modes}|${playback}|${center}|${actions}|${key}`
   const row = useRef<{at: string; need?: number}>({at})
   const {plan, index} = useFitPlan(toolbar, steps, {
     key: width => `${key}|${width < narrowToolbarWidth}`,

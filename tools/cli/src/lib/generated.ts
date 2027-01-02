@@ -210,7 +210,7 @@ export const generators: Generator[] = [
   },
   {
     name: 'host-vscode-notices',
-    description: 'packages/host/vscode-ui/THIRD_PARTY_NOTICES.md, the licences of what the VS Code UI bundles',
+    description: 'packages/host/vscode-ui/THIRD_PARTY_NOTICES.md, the licenses of what the VS Code UI bundles',
     outputs: ['packages/host/vscode-ui/THIRD_PARTY_NOTICES.md'],
     inputs: [
       'packages/host/vscode-ui/package.json',
@@ -270,24 +270,6 @@ export const generators: Generator[] = [
     inputs: ['tools/cli/src/lib/ci-rules.schema.ts', 'tools/cli/src/lib/ci-plan-cases.schema.ts', 'tools/scripts/ci-schemas.mjs'],
     generate: [node('tools/scripts/ci-schemas.mjs')],
     check: {mode: 'script', commands: [node('tools/scripts/ci-schemas.mjs', '--check')]},
-    needs: [],
-    fix: true,
-  },
-  {
-    name: 'decisions-invariants',
-    description:
-      'The invariants list in .decisions/README.md (its generated region), from the kind: invariant decision records beside it; the rest of the file is written by hand',
-    outputs: ['.decisions/README.md'],
-    inputs: [
-      '.decisions/*.md',
-      'tools/cli/src/lib/decision-body.ts',
-      'tools/cli/src/lib/decision-format.ts',
-      'tools/cli/src/lib/decision-records.ts',
-      'tools/cli/src/lib/decisions.ts',
-      'tools/scripts/decisions.mjs',
-    ],
-    generate: [node('tools/scripts/decisions.mjs')],
-    check: {mode: 'script', commands: [node('tools/scripts/decisions.mjs', '--check')]},
     needs: [],
     fix: true,
   },

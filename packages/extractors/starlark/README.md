@@ -5,7 +5,7 @@ description: Starlark scripts that compose a bundled built-in extractor's pipeli
 # Starlark scripts
 
 > **Experimental**
-> ([decision 0117](../../../.decisions/0117-conventions-are-code.md)).
+> ([decision 0210](../../../.decisions/0210-conventions-are-code.md)).
 
 `projections-extractor-starlark` is what every built-in extractor that offers
 [Starlark scripts](../../../docs/guides/starlark-scripts.md) shares, evaluated

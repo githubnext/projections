@@ -47,7 +47,7 @@
   color: var(--projections-color-fg-muted);
 }
 
-/* A governed path: its glob, then its change, centred on the line so an emptied status (highlighting off) moves nothing. */
+/* A governed path: its glob, then its change, centered on the line so an emptied status (highlighting off) moves nothing. */
 .dc-path {
   display: inline-flex;
   flex-wrap: wrap;

@@ -80,6 +80,7 @@ No other properties are allowed.
 | `value` | any |  |  |
 | `members` | array of string |  |  |
 | `message` | string | Yes | Pattern `\S`. At least 1 character. |
+| `words` | array of object |  | What a producer said, as messages of its catalog (`messages/en.json` beside its code), shown in order: hosts word each in the viewer's language, and fall back to the English beside it. Absent where a team wrote the words itself. At least 1 item. At most 4 items. |
 | `evidence` | object | Yes |  |
 | `evidence.entities` | array of string | Yes |  |
 | `evidence.relationships` | array of string | Yes |  |

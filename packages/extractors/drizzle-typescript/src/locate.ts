@@ -5,7 +5,7 @@ import {DrizzleError} from './failure.ts'
 import type {Options} from './options.ts'
 
 const journal = 'meta/_journal.json'
-const configName = /^drizzle\.config\.(?:[mc]?[jt]s|json)$/u
+export const configName = /^drizzle\.config\.(?:[mc]?[jt]s|json)$/u
 
 interface Folder {
   out: string
@@ -22,11 +22,25 @@ export function inputExists(request: Request, path: string, kind: 'config file' 
   }
 }
 
-export async function safePath(root: string, path: string, base = '.'): Promise<string> {
-  const outside = () => new DrizzleError('Use a relative path inside the project with forward slashes.', `${path} is outside the project`)
-  if (posix.isAbsolute(path) || path.includes('\\') || path.includes(':')) throw outside()
+function outside(path: string) {
+  return new DrizzleError('Use a relative path inside the project with forward slashes.', `${path} is outside the project`)
+}
+
+/**
+ * `path`, relative to the project folder `base`, as a project-relative path, read lexically: one that leaves the
+ * project is refused. The snapshot reader reads every file through the SDK's request, which never follows a link, so
+ * this is all it checks, and it needs no files on disk (a commit given as Git objects has none).
+ */
+export function projectPath(path: string, base = '.'): string {
+  if (posix.isAbsolute(path) || path.includes('\\') || path.includes(':')) throw outside(path)
   const name = posix.join(base, path).replace(/\/$/u, '')
-  if (name === '..' || name.startsWith('../')) throw outside()
+  if (name === '..' || name.startsWith('../')) throw outside(path)
+  return name
+}
+
+/** {@link projectPath}, also refused when a link on disk below `root` leads out of the project: for a module Node imports. */
+export async function safePath(root: string, path: string, base = '.'): Promise<string> {
+  const name = projectPath(path, base)
 
   // An absent input can still be below a symlink to another checkout.
   let current = name
@@ -34,7 +48,7 @@ export async function safePath(root: string, path: string, base = '.'): Promise<
     try {
       const target = await realpath(join(root, current))
       const local = relative(await realpath(root), target)
-      if (isAbsolute(local) || local === '..' || local.startsWith(`..${sep}`)) throw outside()
+      if (isAbsolute(local) || local === '..' || local.startsWith(`..${sep}`)) throw outside(path)
       break
     } catch (error) {
       if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error
@@ -64,7 +78,7 @@ function configuredOut(source: string, config: string): string {
   return 'drizzle'
 }
 
-function migrationRoot(file: string, files: Set<string>): string | undefined {
+export function migrationRoot(file: string, files: Set<string>): string | undefined {
   if (file === journal || file.endsWith(`/${journal}`)) return posix.dirname(posix.dirname(file))
   if (!file.endsWith('/snapshot.json')) return undefined
   const folder = posix.dirname(file)
@@ -72,20 +86,19 @@ function migrationRoot(file: string, files: Set<string>): string | undefined {
   return undefined
 }
 
-async function configuredFolders(request: Request, files: Set<string>, options: Options) {
-  const {root} = request
-  if (options.out !== undefined) return new Set([await safePath(root, options.out)])
+function configuredFolders(request: Request, files: Set<string>, options: Options) {
+  if (options.out !== undefined) return new Set([projectPath(options.out)])
 
   const configs = options.config === undefined ? [...files].filter(file => configName.test(posix.basename(file))) : [options.config]
   const folders = new Set<string>()
   for (const path of configs) {
-    const config = await safePath(root, path)
+    const config = projectPath(path)
     if (!files.has(config)) {
       inputExists(request, config, 'config file')
       return {missingInputs: [config]}
     }
     const source = request.readText(config)
-    folders.add(await safePath(root, configuredOut(source, config), posix.dirname(config)))
+    folders.add(projectPath(configuredOut(source, config), posix.dirname(config)))
   }
   return folders
 }
@@ -122,12 +135,12 @@ function missingFolders(request: Request, candidates: Set<string>) {
   return {missingInputs: [...candidates].toSorted()}
 }
 
-export async function locate(request: Request, options: Options): Promise<Folder | {missingInputs: string[]}> {
+export function locate(request: Request, options: Options): Folder | {missingInputs: string[]} {
   const files = new Set(request.files().filter(path => !path.split('/').includes('node_modules')))
   const explicit = options.out !== undefined || options.config !== undefined
   let folder = explicit ? undefined : findFolder(files)
   if (!folder) {
-    const candidates = await configuredFolders(request, files, options)
+    const candidates = configuredFolders(request, files, options)
     if ('missingInputs' in candidates) return candidates
     if (explicit) folder = findFolder(files, candidates)
     if (!folder) return missingFolders(request, candidates)

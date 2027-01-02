@@ -6,11 +6,11 @@ changes as a
 in the pull request's **Artifacts** tab: the page the
 [compare](../compare/README.md) command writes with `pr-artifacts: true`, an
 interactive viewer in GitHub's look that shows the comparison's images and list
-of changes first. Each artifact is named `<prefix>.<projection id>` and tied to
-the compared head commit. It updates them on each run, removes its own once the
-pull request no longer changes their projection, and does nothing for a run the
-pull request has moved on from or one still waiting for its base. It needs only
-`pull-requests: write`.
+of changes first. Each artifact is named after its projection's title
+(`Code breakdown projection`) and tied to the compared head commit. It updates
+them on each run, removes its own once the pull request no longer changes their
+projection, and does nothing for a run the pull request has moved on from or one
+still waiting for its base. It needs only `pull-requests: write`.
 
 It runs in its own job, or as a step beside [comment](../comment/README.md) in
 the comment's job, which has that permission already; give comment its
@@ -36,10 +36,10 @@ which has no write token, and only the job that publishes holds
 
 What it reads from the comparison it still checks: the comparison must be of the
 run that triggered this one, at the head the pull request is still at; names are
-GitHub's characters and this command's prefix; each page must match the SHA-256
-the index lists and fit GitHub's size limit. It updates and removes only
-artifacts its `creator` made with its prefix. GitHub previews each page in a
-sandboxed frame with no network.
+GitHub's characters; each page must match the SHA-256 the index lists and fit
+GitHub's size limit. It updates and removes only artifacts its `creator` made
+under a name it gives a projection in the comparison. GitHub previews each page
+in a sandboxed frame with no network.
 
 Its script is
 [`publish-artifacts.mjs`](../packages/integrations/github-action/src/pull-request/publish-artifacts.mjs).

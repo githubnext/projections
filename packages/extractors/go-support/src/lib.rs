@@ -291,6 +291,7 @@ fn run_go(cx: &Context, command: ToolCommand<'_>, executable: &str, env: BTreeMa
             Some(advice) => error.context(Failed {
                 summary: toolchain::NEWER_GO_NEEDED.to_owned(),
                 first: Some(Diagnostic::new(advice)),
+                words: Vec::new(),
             }),
             None => tool_failure(executable, error),
         })?;

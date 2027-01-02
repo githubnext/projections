@@ -149,7 +149,10 @@ extension ScopeGlob {
                     let inner = held.lazy.flatMap { $0 }.map(\.depth).max() ?? 0
                     let writes = held.contains { branch in !branch.allSatisfy(\.isEmpty) }
                     guard !writes || inner < ScopeGlob.maxAlternatesDepth else { throw Unparsed() }
-                    push(writes ? .alternates(held, depth: inner + 1) : .alternates([], depth: 0))
+                    push(
+                        writes
+                            ? .alternates(held, depth: inner + 1, nesting: ScopeGlob.alternatesNesting(held))
+                            : .alternates([], depth: 0, nesting: 0))
                 case "," where !alternates.isEmpty:
                     branches.append([])
                 case "\\":
@@ -160,7 +163,7 @@ extension ScopeGlob {
                 }
                 character = bump()
             }
-            guard branches.count == 1 else { throw Unparsed() }
+            guard branches.count == 1, !ScopeGlob.nestsTooDeep(branches[0]) else { throw Unparsed() }
             return branches[0]
         }
     }

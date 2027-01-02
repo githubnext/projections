@@ -37,5 +37,5 @@ export function transitionStart(
   padding: Parameters<typeof contentStart>[2],
 ): ReturnType<typeof contentStart> {
   const cards = drawn.map(unit => ({x: unit.x - unit.width / 2, y: unit.y - transition.height / 2, width: unit.width, height: unit.height}))
-  return contentStart([...cards, ...frames], bounds, padding, openingInset, 'centre')
+  return contentStart([...cards, ...frames], bounds, padding, openingInset, 'center')
 }

@@ -154,7 +154,7 @@ fn keys(result: &Value) -> Vec<Value> {
         .iter()
         .map(|violation| {
             let mut keys = violation.clone();
-            for field in ["message", "evidence", "exception", "rejectedBy", "reason"] {
+            for field in ["message", "words", "evidence", "exception", "rejectedBy", "reason"] {
                 keys.as_object_mut().unwrap().remove(field);
             }
             keys
@@ -471,6 +471,26 @@ rules:
     assert_eq!(
         keys(result(&verification, "no-dependency-cycles")),
         vec![json!({"members": ["a", "b", "c"]}), json!({"members": ["d"]})]
+    );
+    // A cycle names its members; an entity related to itself says so.
+    let said: Vec<(&Value, &Value)> = result(&verification, "no-dependency-cycles")["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|violation| (&violation["message"], &violation["words"][0]["id"]))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (
+                &json!("`a`, `b` and `c` form a cycle (no-dependency-cycles)."),
+                &json!("rules.cycle")
+            ),
+            (
+                &json!("`d` relates to itself (no-dependency-cycles)."),
+                &json!("rules.self-relation")
+            ),
+        ]
     );
     assert_eq!(
         keys(result(&verification, "lockstep")),

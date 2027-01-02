@@ -1,0 +1,21 @@
+name: Release provenance
+description: >-
+  Before a post-release job acts on a release tag: its commit is on the default branch or a release/* branch, and the
+  release environment approved a deployment of that tag at that commit (tools/scripts/release-provenance.mjs). It
+  catches release mistakes, not attacks: it runs from the tag's own workflow files, so the environments' protection
+  rules remain what guards a publish. Needs contents: read and deployments: read.
+inputs:
+  tag:
+    description: The release tag, such as v0.4.0
+    required: true
+  token:
+    description: Token that reads the commit, the branches and the release environment's deployments
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TAG: ${{ inputs.tag }}
+      run: node "$GITHUB_ACTION_PATH/../../../tools/scripts/release-provenance.mjs" "$TAG"

@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 
-use crate::runtime::{MAX_BYTES, MAX_FILES, constants::NOTED_PATHS};
+use crate::runtime::{MAX_BYTES, MAX_FILES};
 
 /// Overrides the cap on a revision copied whole, in bytes.
 pub const COPY_LIMIT_VARIABLE: &str = "PROJECTIONS_MAX_COPY_BYTES";
@@ -22,15 +22,6 @@ pub(in crate::runtime) fn copy_limit_text() -> String {
         format!("{} MiB", limit / (1024 * 1024))
     } else {
         format!("{limit} bytes")
-    }
-}
-
-/// The paths a scoped copy holds, as its note names them: the first [`NOTED_PATHS`], then how many more.
-pub(super) fn copied_paths(paths: &[String]) -> String {
-    let named = paths.iter().take(NOTED_PATHS).map(String::as_str).collect::<Vec<_>>().join(", ");
-    match paths.len().saturating_sub(NOTED_PATHS) {
-        0 => named,
-        more => format!("{named} and {more} more"),
     }
 }
 

@@ -12,6 +12,8 @@ import {
   projectionId,
   writerProfile,
 } from './artifact.mjs'
+import {predatesLocale} from './locale.mjs'
+import {noticeTexts} from './notice-texts.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
 import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
@@ -152,7 +154,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
         status: found.every(diagnostic => diagnostic.code === buildOutputsUnavailable) ? 'not-produced' : 'error',
         ...(typeof title === 'string' && title ? {title: truncate(title, 200)} : {}),
         diagnostics: found,
-        ...notices(item.notices),
+        ...notices(noticeTexts(item)),
       })
       continue
     }
@@ -176,7 +178,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
     const path = artifactPath(id, 'extraction')
     place(files, path, bytes)
     const verification = withVerification(id, item, (file, contents) => place(files, file, contents))
-    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...reference, ...notices(item.notices), ...verification})
+    projections.push({id, status: item.status, path, sha256: sha256(bytes), ...reference, ...notices(noticeTexts(item)), ...verification})
   }
   const manifest = {
     format: 'projections.artifact',
@@ -392,7 +394,7 @@ export function summaryMarkdown(manifest, documents, options = {}) {
 
 export const snapshotIndex = 'snapshots.json'
 export const maxSnapshots = 20
-export const snapshotThemes = ['light', 'dark']
+export const snapshotColorModes = ['light', 'dark']
 
 /** The projection IDs the `snapshots` input lists, separated by commas, spaces or newlines. */
 export function snapshotIds(text) {
@@ -408,32 +410,35 @@ export function snapshotIds(text) {
   return ids
 }
 
-/** A snapshot's file name: `<id>.<theme>.png`. */
-export function snapshotName(id, theme) {
-  return `${id}.${theme}.png`
+/** A snapshot's file name: `<id>.<colorMode>.png`. */
+export function snapshotName(id, colorMode) {
+  return `${id}.${colorMode}.png`
 }
 
 /**
- * Draws `id` in every theme (`snapshotThemes`) into `directory`, each image at its `snapshotName`, by calling `run` with
+ * Draws `id` in every color mode (`snapshotColorModes`) into `directory`, each image at its `snapshotName`, by calling `run` with
  * the `show` options that say what to draw where: once with `--color-mode light,dark` (`drawInColorModes`), which lays
- * the image out once and draws it in each theme (writing `--png <id>.png` as each theme's `snapshotName`), or, with a
- * CLI from before that (it refuses the value before doing anything), once for each theme. With `maxWidth` (max-width.mjs's `maxWidthInput`),
+ * the image out once and draws it in each color mode (writing `--png <id>.png` as each color mode's `snapshotName`), or, with a
+ * CLI from before that (it refuses the value before doing anything), once for each color mode. With `maxWidth` (max-width.mjs's `maxWidthInput`),
  * each run caps the image's width with `--max-width`; without it, nothing is passed, so a CLI from before that option
- * draws as it did. Returns each run's `{themes, result}`.
+ * draws as it did. Returns each run's `{colorModes, result}`.
  * @param {string} directory
  * @param {string} id
  * @param {(drawing: string[]) => any} run
  * @param {{maxWidth?: string}} [options]
  */
-export async function drawThemes(directory, id, run, {maxWidth} = {}) {
+export async function drawColorModes(directory, id, run, {maxWidth} = {}) {
   const sizing = maxWidthArguments(maxWidth)
   const draw = async drawing => explainMaxWidth(await run([...drawing, ...sizing]))
-  const both = await drawInColorModes(draw, ['--png', joinPath(directory, `${id}.png`)], snapshotThemes.join(','))
-  if (!predatesBothThemes(both)) return [{themes: snapshotThemes, result: both}]
-  console.log('This CLI draws one theme a run, so each theme is drawn on its own')
+  const both = await drawInColorModes(draw, ['--png', joinPath(directory, `${id}.png`)], snapshotColorModes.join(','))
+  if (!predatesBothColorModes(both)) return [{colorModes: snapshotColorModes, result: both}]
+  console.log('This CLI draws one color mode a run, so each color mode is drawn on its own')
   const runs = []
-  for (const theme of snapshotThemes) {
-    runs.push({themes: [theme], result: await drawInColorModes(draw, ['--png', joinPath(directory, snapshotName(id, theme))], theme)})
+  for (const colorMode of snapshotColorModes) {
+    runs.push({
+      colorModes: [colorMode],
+      result: await drawInColorModes(draw, ['--png', joinPath(directory, snapshotName(id, colorMode))], colorMode),
+    })
   }
   return runs
 }
@@ -457,11 +462,11 @@ export function predatesColorMode(result) {
 }
 
 /**
- * An animated image's file name: `<id>.<theme>.animated.png`. It ends in `.png`, as an animated PNG may, so GitHub
- * serves it as an image, and never names a still (`snapshotName`), whose theme comes last.
+ * An animated image's file name: `<id>.<colorMode>.animated.png`. It ends in `.png`, as an animated PNG may, so GitHub
+ * serves it as an image, and never names a still (`snapshotName`), whose color mode comes last.
  */
-export function animationName(id, theme) {
-  return `${id}.${theme}.animated.png`
+export function animationName(id, colorMode) {
+  return `${id}.${colorMode}.animated.png`
 }
 
 /** Whether a CLI run refused `--apng`, as a CLI from before it (0.7.0) does (see pull-request/animations.mjs's `drawAnimations`). */
@@ -487,17 +492,18 @@ export function predatesRendererBundle(result) {
 
 /**
  * Whether a CLI run refused an option a newer CLI takes, `--color-mode`, `--theme light,dark`, `--apng`,
- * `--no-pr-artifact-art` or `--renderer-bundle`, before doing anything.
+ * `--no-pr-artifact-art`, `--renderer-bundle` or `--locale`, before doing anything.
  */
 export const refusedOption = result =>
+  predatesLocale(result) ||
   predatesColorMode(result) ||
-  predatesBothThemes(result) ||
+  predatesBothColorModes(result) ||
   predatesAnimation(result) ||
   predatesPlainPrArtifact(result) ||
   predatesRendererBundle(result)
 
-/** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
-export function predatesBothThemes(result) {
+/** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawColorModes`). */
+export function predatesBothColorModes(result) {
   return result.status === 2 && /invalid value '[a-z,]+' for '--theme/u.test(String(result.stderr ?? ''))
 }
 

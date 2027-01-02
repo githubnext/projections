@@ -16,11 +16,13 @@ use anyhow::{Context, Result, anyhow, ensure};
 
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
+use pipes::joined_into;
 use program::found_from;
 
 mod failure;
 mod paths;
 mod permitted;
+mod pipes;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
 pub(super) use program::has_directory;
@@ -58,6 +60,10 @@ pub(super) struct Bounds<'a> {
     pub(super) workspace: Option<&'a Path>,
     /// Whether the process is the runner's own (its `git`), found as without `--trust` whatever the run's trust.
     pub(super) own: bool,
+    /// Whether the process is a built-in extractor this runner launches with its own executable
+    /// ([`Runner::executable`]): only then does that executable start by its own path wherever it is, without the check a
+    /// program named by a path gets without trust.
+    pub(super) builtin: bool,
 }
 
 impl Bounds<'_> {
@@ -72,6 +78,7 @@ impl Bounds<'_> {
             result: None,
             workspace: None,
             own: false,
+            builtin: false,
         }
     }
 }
@@ -181,14 +188,22 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called, and any other
         // name without a directory is found on PATH as the run's trust allows ([`Finding`]). The runner's own `git`
         // is found as without trust, even before the checkout's root is known.
-        let excluded: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
+        // Kept out of without trust: the repository, the directory the process runs in and the revision's workspace,
+        // the checkout each is in, and this process's own directory with its checkout when it is in one.
+        let places: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
+        let excluded = program::kept_out(&places);
+        let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let finding = self.finding(&excluded, bounds.own);
         let own = program::own_program(argv, bounds.own, cfg!(windows));
         let launched = crate::python::launch(&own, environment, finding, cwd)?;
         // Named in a failure as written, not as the file found for it (`node` or `git`, never `node.exe`): a bare
         // Python as the interpreter it runs as, as before.
         let shown = program_name(if bounds.own { argv } else { &launched });
-        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
+        // Without trust, a program named by a path runs only outside `excluded`, but for this executable launching a
+        // built-in, which the runner starts by its own path.
+        let executable = self.executable().ok();
+        let from = (!program::launches_itself(bounds.builtin, executable.as_deref(), &launched[0])).then_some(cwd);
+        let found = program::found_bare(&launched, environment, finding, from).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;
@@ -227,7 +242,8 @@ impl Runner {
             None => (bounds.drain, 0),
         };
         let stdout = super::output::read_bounded(Box::new(stdout), bounds.stdout, drain, tail, sender);
-        let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf));
+        let log_access = super::output::LogAccess::default();
+        let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf), log_access.clone());
         let start = Instant::now();
         let mut failure = None;
         let mut timed_out = false;
@@ -266,8 +282,12 @@ impl Runner {
             child.1 = true;
         }
         child.2.drain()?;
-        let mut read = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
-        let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
+        let ended = Instant::now() + super::constants::READER_BOUND;
+        // A pipe still open is the run's failure, unless it already has one, and what its reader kept is lost with it.
+        let mut read = joined_into(stdout, ended, &shown, ("stdout", "Output reader panicked"), &mut failure).unwrap_or_default();
+        let diagnostic = joined_into(stderr, ended, &shown, ("stderr", "Diagnostic reader panicked"), &mut failure).unwrap_or_default();
+        // Past here the run settles its log: a reader it stopped waiting for writes to it no more.
+        log_access.revoke();
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
         let (printed, unpublished) =
@@ -280,7 +300,7 @@ impl Runner {
         if let Some(message) = read.failure {
             failure.get_or_insert(anyhow!(message));
         }
-        if let Err(error) = writer.join().map_err(|_| anyhow!("Input writer panicked"))?
+        if let Some(Err(error)) = joined_into(writer, ended, &shown, ("stdin", "Input writer panicked"), &mut failure)
             && error.kind() != std::io::ErrorKind::BrokenPipe
         {
             failure.get_or_insert(anyhow!(error));
@@ -332,10 +352,11 @@ impl Runner {
         );
         let file = Arc::new(Mutex::new((fs::File::create(log)?, 0u64)));
         // As for an extractor ([`Runner::run_within`]).
-        let excluded: [&Path; 3] = [&self.repo, workspace, cwd];
+        let excluded = program::kept_out(&[&self.repo, workspace, cwd]);
+        let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let finding = self.finding(&excluded, false);
         let launched = crate::python::launch(argv, environment, finding, cwd)?;
-        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
+        let found = program::found_bare(&launched, environment, finding, Some(cwd)).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;
@@ -374,7 +395,7 @@ impl Runner {
                     if keep < count && *written <= log_limit {
                         let _ = log.write_all(b"\n[log truncated]\n");
                     }
-                    *written += count as u64;
+                    *written = written.saturating_add(count as u64);
                 }
             })
         };
@@ -403,8 +424,13 @@ impl Runner {
             child.1 = true;
         }
         child.2.drain()?;
-        let _ = stdout.join();
-        let _ = stderr.join();
+        let ended = Instant::now() + super::constants::READER_BOUND;
+        let shown = program_name(argv);
+        joined_into(stdout, ended, &shown, ("stdout", "Log writer panicked"), &mut failure);
+        joined_into(stderr, ended, &shown, ("stderr", "Log writer panicked"), &mut failure);
+        // A copier it stopped waiting for writes to the log no more: its caller may write the step's failure there, and a
+        // later attempt's log has the same name. Past the limit, a copier writes nothing, not even the truncation note.
+        file.lock().unwrap_or_else(std::sync::PoisonError::into_inner).1 = u64::MAX;
         match failure {
             Some(error) => Err(error),
             None => Ok(status),

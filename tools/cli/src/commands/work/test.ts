@@ -195,6 +195,9 @@ export const EXTRACTOR_CASES = 'extractor-cases'
 /** The target that runs the upgrade test (tools/scripts/upgrade.mjs): the latest release's extractions, compared by this checkout. */
 export const UPGRADE = 'upgrade'
 
+/** The workspace whose formatter the SDK conformance runner says a failure's words with. */
+const RENDERER_SDK = 'packages/renderers/sdk'
+
 /** The workspace whose build is the CLI the end-to-end cases run. */
 const CLI_WORKSPACE = 'packages/cli'
 
@@ -268,12 +271,19 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   if (options.target === SDK_CONFORMANCE) {
     // The extractor SDKs' shared conformance suite: one runner, a driver per SDK (.sdks/).
     // The runner's own tests first, then the runner.
-    const tests = ['node', '--test', 'tools/scripts/sdk-conformance/ratchet.test.mjs', 'tools/scripts/sdk-conformance/filter.test.mjs']
+    const tests = [
+      'node',
+      '--test',
+      'tools/scripts/sdk-conformance/ratchet.test.mjs',
+      'tools/scripts/sdk-conformance/filter.test.mjs',
+      'tools/scripts/sdk-conformance/words.test.mjs',
+    ]
     const argv = ['node', 'tools/scripts/sdk-conformance.mjs', ...(filter === undefined ? [] : ['--filter', filter])]
     return {
       runs: [
         {target: SDK_CONFORMANCE, command: {argv: tests}},
-        {target: SDK_CONFORMANCE, command: {argv}},
+        // The runner says a report's words with the renderer SDK's formatter, built first when it is out of date.
+        {target: SDK_CONFORMANCE, command: {argv}, prepares: RENDERER_SDK},
       ],
       notes,
     }

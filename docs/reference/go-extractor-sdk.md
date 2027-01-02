@@ -318,7 +318,7 @@ runner checks the rest. It doesn't change e.
 func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart)
 ```
 
-Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbors in one format
 joined. A label of one format comes back as that format with no parts, and an empty one as neither.
 
 ### `ReadRequest`
@@ -833,7 +833,7 @@ type Summaries int
 ```
 
 Summaries is what a failure report's summary shares of an error the extractor didn't report with `Fail`
-(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+(.decisions/0216-shared-summaries-hold-authored-words.md). Either way the whole error goes to stderr, the run's log
 the summary points to.
 
 ### `TokenEstimate`

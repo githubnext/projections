@@ -8,18 +8,19 @@ extension ScopeGlob {
         case recursivePrefix
         case recursiveSuffix
         case recursiveZeroOrMore
-        /// Alternatives, and how deeply alternatives that write something nest in them: 0 for one that writes
-        /// nothing, which globset leaves out, and which keeps no branches.
-        case alternates([[Token]], depth: Int)
+        /// Alternatives, how deeply alternatives that write something nest in them, and how deep the runner's
+        /// matcher's regular expression for them nests: 0 for one that writes nothing, which globset leaves out, and
+        /// which keeps no branches.
+        case alternates([[Token]], depth: Int, nesting: Int)
 
         /// How deeply alternatives that write something nest in this token.
         var depth: Int {
-            if case .alternates(_, let depth) = self { depth } else { 0 }
+            if case .alternates(_, let depth, _) = self { depth } else { 0 }
         }
 
         /// Whether it writes nothing: alternatives, each of whose branches does too.
         var isEmpty: Bool {
-            if case .alternates(_, 0) = self { true } else { false }
+            if case .alternates(_, 0, _) = self { true } else { false }
         }
     }
 

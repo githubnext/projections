@@ -58,15 +58,19 @@ async fn working_tree_changes_name_the_projection_parts_that_changed() {
     conforms("definitions", &definitions);
     assert!(definitions.get("setup").is_none());
     // A definition file that doesn't load is listed with where and why, beside the ones that do.
-    fs::write(repo.join(".projections/broken.json"), r#"{"id": "broken", "extractor": 7}"#).unwrap();
+    crate::support::write(
+        repo.join(".projections/broken/projection.json"),
+        r#"{"id": "broken", "extractor": 7}"#,
+    )
+    .unwrap();
     let definitions = fixture
         .request("GET", "/api/definitions?ref=working-tree", fixture.auth(), b"")
         .await
         .json();
     conforms("definitions", &definitions);
-    assert_eq!(definitions["invalid"][0]["path"], ".projections/broken.json");
-    fs::remove_file(repo.join(".projections/broken.json")).unwrap();
-    fs::remove_file(repo.join(".projections/example.json")).unwrap();
+    assert_eq!(definitions["invalid"][0]["path"], ".projections/broken/projection.json");
+    fs::remove_file(repo.join(".projections/broken/projection.json")).unwrap();
+    fs::remove_file(repo.join(".projections/example/projection.json")).unwrap();
     let definitions = fixture
         .request("GET", "/api/definitions?ref=working-tree", fixture.auth(), b"")
         .await
@@ -102,11 +106,11 @@ async fn reported(fixture: &Fixture, since: u64, kind: &str) -> u64 {
 #[tokio::test]
 async fn editing_a_projections_rules_is_a_rules_change() {
     let fixture = Fixture::new(false, false, false).await;
-    let rules = fixture.root.join("repo/.projections/example.rules.yaml");
+    let rules = fixture.root.join("repo/.projections/example/rules.yaml");
     let start = fixture.get("/api/changes?since=0").await.json()["generation"].as_u64().unwrap();
-    fs::write(&rules, "format: projections.rules\nversion: 0\nrules: []\n").unwrap();
+    crate::support::write(&rules, "format: projections.rules\nversion: 0\nrules: []\n").unwrap();
     let since = reported(&fixture, start, "rules:example").await;
     // Editing it in place, which leaves its directory as it was, is one too.
-    fs::write(&rules, "format: projections.rules\nversion: 0\nrules: []\n# edited\n").unwrap();
+    crate::support::write(&rules, "format: projections.rules\nversion: 0\nrules: []\n# edited\n").unwrap();
     reported(&fixture, since, "rules:example").await;
 }

@@ -53,7 +53,7 @@ fn unmet(
             ));
         }
     };
-    let given = path.and_then(|path| jpa_schema_path(path, &directories));
+    let given = path.map(|path| jpa_schema_path(path, &directories));
     match version(&found, given.as_deref()) {
         Some(feature) if feature >= MINIMUM => None,
         Some(feature) => Some(format!(

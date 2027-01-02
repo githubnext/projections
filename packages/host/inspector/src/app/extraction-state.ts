@@ -74,7 +74,8 @@ export function jobOutcome(
       notices: update.notices?.length !== undefined && update.notices.length > 0 ? update.notices : undefined,
     }
   }
-  if (update.status === 'cancelled') return {status: 'cancelled'}
+  // `cancelled` is a CLI's before 0.16 (deprecations: runner-cancelled-status).
+  if (update.status === 'canceled' || update.status === 'cancelled') return {status: 'canceled'}
   const message =
     update.status === 'completed'
       ? 'The extractor completed without an extraction.'

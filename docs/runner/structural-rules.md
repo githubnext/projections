@@ -7,8 +7,7 @@ editors, through `request`, as it does
 answers in offline review or fixtures mode.
 
 - `GET /api/rule-tests` parses each defined projection's rule tests
-  (`rules.test.yaml` beside `rules.yaml`, or the flat layout's
-  `<id>.rules.test.yaml`) without running them:
+  (`rules.test.yaml` beside `rules.yaml`) without running them:
   `{"files": [{"path", "rules", "projections": [id], "cases": [{"id", "name", "index", "location"}], "diagnostics": [...]}], "rules": [{"projection", "path"}]}`.
   `rules` lists every projection's rules file, tested or not, so a test view
   lists a Rules check before it has run. A case's `id` is its name (made unique

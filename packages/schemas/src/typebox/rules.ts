@@ -79,7 +79,7 @@ const relationshipException = {
  */
 export const RulesFileSchema = Type.Unsafe<RulesFile>({
   description:
-    'Structural rules for one projection, in `rules.yaml` in the projection folder, beside its definition (`.github/projections/<id>/rules.yaml`; the deprecated flat layout reads `<id>.rules.yaml`): ' +
+    'Structural rules for one projection, in `rules.yaml` in the projection folder, beside its definition (`.github/projections/<id>/rules.yaml`): ' +
     'named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md.',
   type: 'object',
   additionalProperties: false,

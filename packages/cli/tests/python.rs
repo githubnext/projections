@@ -92,7 +92,7 @@ fn a_python_extractor_imports_the_module_with_nothing_installed() {
     let definition = json!({"id": "teams", "renderer": "graph", "extractor": {"command": ["python3", "extract.py"], "sources": ["extract.py"]},
         "execution": {"environment": ["PYTHONPATH"]}});
     let repo = repository(&[
-        ("api/.github/projections/teams.json", &definition.to_string()),
+        ("api/.github/projections/teams/projection.json", &definition.to_string()),
         ("api/extract.py", EXTRACTOR),
         ("api/teams.txt", "zeta alpha mu\n"),
     ]);

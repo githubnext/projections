@@ -1,7 +1,8 @@
 parts:
   extractors/drizzle-schema:
-    library: [packages/extractors/drizzle]
-    entry: [packages/extractors/drizzle-schema/src/lib.rs]
+    library: ['@githubnext/projections-drizzle', '@githubnext/projections-sdk/extractor']
+    entry: [packages/extractors/drizzle-schema/src/lib.rs, packages/extractors/drizzle-schema/src/run.ts]
+    runtime: packages/extractors/typescript-support
     composition: defaults
-    conformance: packages/extractors/drizzle/tests/extend.rs
+    conformance: packages/extractors/drizzle-typescript/test/extend.test.ts
 pending: []

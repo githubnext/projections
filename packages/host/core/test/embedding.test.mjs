@@ -6,8 +6,7 @@ import {
   createEmbeddingBridge,
   decodeAnchor,
   embeddingLimits,
-  embeddingTheme,
-  embeddingThemeColors,
+  embeddingThemeSeed,
   encodeAnchor,
   parseColor,
   parseEmbedderMessage,
@@ -60,16 +59,9 @@ test('each message of version 1 parses, and the envelope, the type and every fie
   })
   assert.deepEqual(parseEmbedderMessage(envelope('focus', {anchor, id: 'r1'})), {type: 'focus', anchor, id: 'r1'})
   assert.deepEqual(parseEmbedderMessage(envelope('query', {anchors: [anchor]})), {type: 'query', anchors: [anchor]})
-  assert.deepEqual(parseEmbedderMessage(envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': '#0d1117'}})), {
-    type: 'theme',
-    colorMode: 'dark',
-    tokens: {'bgColor-default': '#0d1117'},
-  })
-  assert.deepEqual(parseEmbedderMessage(envelope('theme', {colorMode: 'dark', colors: {background: '#0d1117', focus: '#1f6feb'}})), {
-    type: 'theme',
-    colorMode: 'dark',
-    colors: {background: '#0d1117', focus: '#1f6feb'},
-  })
+  assert.deepEqual(parseEmbedderMessage(envelope('theme', {colorMode: 'dark'})), {type: 'theme', colorMode: 'dark'})
+  const seed = {dark: {background: '#0d1117', focus: '#1f6feb', sans: 'Inter, sans-serif'}, light: {background: '#ffffff'}}
+  assert.deepEqual(parseEmbedderMessage(envelope('theme', {colorMode: 'dark', seed})), {type: 'theme', colorMode: 'dark', seed})
   const refused = [
     null,
     'hello',
@@ -91,15 +83,15 @@ test('each message of version 1 parses, and the envelope, the type and every fie
     envelope('annotations', {items: [{anchor, body: 'a comment'}]}),
     envelope('annotations', {items: [{anchor, label: 'x'.repeat(65)}]}),
     envelope('theme', {colorMode: 'sepia'}),
-    envelope('theme', {colorMode: 'dark', tokens: ['#000']}),
-    // colors takes a theme seed's color keys alone, never beside tokens.
-    envelope('theme', {colorMode: 'dark', colors: {background: '#000', surface: '#111'}}),
-    envelope('theme', {colorMode: 'dark', colors: {background: '#000', sans: 'Inter'}}),
-    envelope('theme', {colorMode: 'dark', colors: {background: 0}}),
-    envelope('theme', {colorMode: 'dark', colors: {background: '#000'}, tokens: {'bgColor-default': '#000'}}),
-    envelope('theme', {colorMode: 'dark', colors: {background: '#000'}, tokens: undefined}),
-    envelope('theme', {colorMode: 'dark', colors: {background: 'x'.repeat(embeddingLimits.themeTokenValueMaxLength + 1)}}),
-    envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': 'x'.repeat(embeddingLimits.themeTokenValueMaxLength + 1)}}),
+    // A theme seed only, with a seed mode's keys alone: never GitHub design token names, nor the former colors.
+    envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': '#000'}}),
+    envelope('theme', {colorMode: 'dark', colors: {background: '#000'}}),
+    envelope('theme', {colorMode: 'dark', seed: {background: '#000'}}),
+    envelope('theme', {colorMode: 'dark', seed: {sepia: {background: '#000'}}}),
+    envelope('theme', {colorMode: 'dark', seed: {dark: {background: '#000', surface: '#111'}}}),
+    envelope('theme', {colorMode: 'dark', seed: {dark: {background: 0}}}),
+    envelope('theme', {colorMode: 'dark', seed: {dark: ['#000']}}),
+    envelope('theme', {colorMode: 'dark', seed: {dark: {background: 'x'.repeat(4097)}}}),
     envelope('hello', {capabilities: Array.from({length: embeddingLimits.capabilitiesMax + 1}, () => 'a')}),
   ]
   for (const data of refused) assert.equal(parseEmbedderMessage(data), undefined, JSON.stringify(data))
@@ -114,25 +106,31 @@ test('every list and map an embedder sends is capped', () => {
   const items = count => many(count).map(item => ({anchor: item}))
   assert.ok(parseEmbedderMessage(envelope('annotations', {items: items(embeddingLimits.annotationsMax)})))
   assert.equal(parseEmbedderMessage(envelope('annotations', {items: items(embeddingLimits.annotationsMax + 1)})), undefined)
-  const tokens = count => Object.fromEntries(Array.from({length: count}, (_, index) => [`t${index}`, '#000']))
-  assert.ok(parseEmbedderMessage(envelope('theme', {colorMode: 'light', tokens: tokens(embeddingLimits.themeTokensMax)})))
-  assert.equal(parseEmbedderMessage(envelope('theme', {colorMode: 'light', tokens: tokens(embeddingLimits.themeTokensMax + 1)})), undefined)
   assert.equal(parseEmbedderMessage(envelope('focus', {anchor: 'a'.repeat(embeddingLimits.anchorMaxLength + 1)})), undefined)
 })
 
-test("a theme takes only colors, by design token names, as the numbers they resolve to; a value that isn't one refuses it whole", () => {
-  assert.deepEqual(embeddingTheme('dark'), {colorMode: 'dark'})
+test("a theme seed's colors become the numbers they resolve to, its font families stay as written, and one that isn't a color refuses it whole", () => {
   assert.deepEqual(
-    embeddingTheme('dark', {
-      '--bgColor-default': ' #0d1117 ',
-      'fgColor-default': 'rgb(240 246 252)',
-      'fgColor-accent': '#4493f8',
-      'shadow-x': 'x',
+    embeddingThemeSeed('dark', {
+      dark: {background: ' #0d1117 ', text: 'rgb(240 246 252)', accent: '#4493f8', sans: 'Inter, sans-serif'},
+      light: {background: '#ffffff'},
     }),
-    {colorMode: 'dark', colors: {background: 'rgb(13 17 23)', text: 'rgb(240 246 252)', accent: 'rgb(68 147 248)'}},
+    {
+      colorMode: 'dark',
+      seed: {
+        light: {background: 'rgb(255 255 255)'},
+        dark: {background: 'rgb(13 17 23)', text: 'rgb(240 246 252)', accent: 'rgb(68 147 248)', sans: 'Inter, sans-serif'},
+      },
+    },
   )
-  // Without its background there is nothing to derive a palette from: only the mode changes.
-  assert.deepEqual(embeddingTheme('light', {'fgColor-default': '#000'}), {colorMode: 'light'})
+  // A seed mode needs its background, and its families must be font lists, as ?theme='s.
+  assert.equal(embeddingThemeSeed('light', {light: {text: '#000'}}), undefined)
+  assert.equal(embeddingThemeSeed('light', {light: {background: '#fff', sans: 'url(x)'}}), undefined)
+  // A mode given as `undefined` is left out.
+  assert.equal(embeddingThemeSeed('dark', {light: undefined, dark: {background: '#000'}})?.seed.dark?.background, 'rgb(0 0 0)')
+  // A key a seed mode doesn't take, or a mode that isn't one, refuses the seed rather than being dropped.
+  assert.equal(embeddingThemeSeed('dark', {dark: {background: '#000', surface: 'invalid'}}), undefined)
+  assert.equal(embeddingThemeSeed('dark', {dark: {background: '#000'}, sepia: {background: '#f4ecd8'}}), undefined)
   // Outside a browser, only the forms parsed here resolve: a named color or oklch() needs the browser.
   for (const value of [
     'url(https://example.com/x.png)',
@@ -142,13 +140,11 @@ test("a theme takes only colors, by design token names, as the numbers they reso
     'red',
     'oklch(0.5 0.1 200)',
   ]) {
-    assert.equal(embeddingTheme('light', {'bgColor-default': value}), undefined, value)
+    assert.equal(embeddingThemeSeed('light', {light: {background: value}}), undefined, value)
   }
-  // A token that isn't a color refuses the theme even when its other spelling, a color, comes after it.
-  assert.equal(embeddingTheme('dark', {'bgColor-default': 'url(x)', '--bgColor-default': '#0d1117'}), undefined)
 })
 
-test('a theme token is one CSS color in any CSS Color 4 form, never a reference, a computation or more than one color', () => {
+test('a seed color is one CSS color in any CSS Color 4 form, never a reference, a computation or more than one color', () => {
   for (const value of [
     '#0d1117',
     'rgb(240 246 252 / 50%)',
@@ -202,11 +198,11 @@ test('a color the browser resolves reaches the theme only as the numbers it reso
     asked.push(value)
     return value.trim().startsWith('oklch(') ? {r: 10, g: 10, b: 10, a: 1} : themeColor(value)
   }
-  assert.deepEqual(embeddingTheme('dark', {'--orca-x': 'var(--y)', 'bgColor-default': 'oklch(0.145 0 0)'}, resolve), {
+  assert.deepEqual(embeddingThemeSeed('dark', {dark: {background: 'oklch(0.145 0 0)', mono: 'Menlo'}}, resolve), {
     colorMode: 'dark',
-    colors: {background: 'rgb(10 10 10)'},
+    seed: {dark: {background: 'rgb(10 10 10)', mono: 'Menlo'}},
   })
-  assert.deepEqual(asked, ['oklch(0.145 0 0)'], 'only the tokens the theme reads are resolved')
+  assert.deepEqual(asked, ['oklch(0.145 0 0)'], 'only colors are resolved, never font families')
   // Without a document, themeColor parses the forms it can and refuses the rest before asking anything.
   assert.deepEqual(themeColor('rgb(10 10 10)', undefined), {r: 10, g: 10, b: 10, a: 1})
   assert.equal(themeColor('oklch(0.145 0 0)', undefined), undefined)
@@ -347,7 +343,7 @@ test('the bridge says nothing until the framing page says hello, and hears only 
     protocol: 'projections-embed',
     version: 1,
     type: 'ready',
-    capabilities: ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-colors'],
+    capabilities: ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-seed'],
     projection: {id: 'deps', title: 'Dependencies'},
     revisions: {after: 'a'.repeat(40)},
   })
@@ -455,10 +451,13 @@ test('annotations and a theme are taken after a hello; an invalid theme is dropp
   assert.equal(heard, 1)
   assert.deepEqual(bridge.annotations.get(), [{target, count: 2, tone: 'attention'}])
   assert.equal(bridge.annotations.get(), bridge.annotations.get())
-  dispatch(envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': '#0d1117'}}))
-  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: 'rgb(13 17 23)'}})
-  dispatch(envelope('theme', {colorMode: 'light', tokens: {'bgColor-default': 'url(x)'}}))
-  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: 'rgb(13 17 23)'}})
+  dispatch(envelope('theme', {colorMode: 'dark', seed: {dark: {background: '#0d1117'}}}))
+  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', seed: {dark: {background: 'rgb(13 17 23)'}}})
+  dispatch(envelope('theme', {colorMode: 'light', seed: {light: {background: 'url(x)'}}}))
+  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', seed: {dark: {background: 'rgb(13 17 23)'}}})
+  // Without a seed, only the color mode changes.
+  dispatch(envelope('theme', {colorMode: 'light'}))
+  assert.deepEqual(bridge.theme.get(), {colorMode: 'light'})
 })
 
 test('an activated marker is reported by the anchors it carries', () => {
@@ -498,30 +497,18 @@ test('messages past the rate cap are dropped, and a page nobody frames never lis
 
 test('a translucent color reaches the seed at the precision it was sent, as the text itself would', () => {
   // rgba(0, 0, 0, 0.5) on white is #808080; rounded to a hex alpha (128/255) it would be #7f7f7f.
-  const theme = embeddingTheme('light', {'bgColor-default': 'rgba(0, 0, 0, 0.5)', 'fgColor-default': 'rgb(0.4 10.6 20)'})
-  assert.deepEqual(theme?.colors, {background: 'rgb(0 0 0 / 0.5)', text: 'rgb(0.4 10.6 20)'})
+  const theme = embeddingThemeSeed('light', {light: {background: 'rgba(0, 0, 0, 0.5)', text: 'rgb(0.4 10.6 20)'}})
+  assert.deepEqual(theme?.seed?.light, {background: 'rgb(0 0 0 / 0.5)', text: 'rgb(0.4 10.6 20)'})
   assert.deepEqual(
-    [theme?.colors?.background, theme?.colors?.text].map(color => parseColor(color)),
+    [theme?.seed?.light?.background, theme?.seed?.light?.text].map(color => parseColor(color)),
     [parseColor('rgba(0, 0, 0, 0.5)'), parseColor('rgb(0.4 10.6 20)')],
   )
 })
 
-test("a theme's colors, keyed as a seed's mode is, resolve as its tokens do", () => {
-  assert.deepEqual(embeddingThemeColors('dark'), {colorMode: 'dark'})
-  assert.deepEqual(
-    embeddingThemeColors('dark', {background: ' #0d1117 ', text: 'rgb(240 246 252)', accent: '#4493f8'}),
-    embeddingTheme('dark', {'bgColor-default': '#0d1117', 'fgColor-default': 'rgb(240 246 252)', 'fgColor-accent': '#4493f8'}),
-  )
-  assert.deepEqual(embeddingThemeColors('light', {text: '#000'}), {colorMode: 'light'})
-  assert.equal(embeddingThemeColors('light', {background: 'var(--x)'}), undefined)
-  // A key the bridge refuses, such as a seed's font family, refuses the theme here too.
-  assert.equal(embeddingThemeColors('dark', {background: '#000', sans: 'Inter'}), undefined)
-})
-
-test('each token is resolved as it comes, though another has the same value', () => {
+test('each color is resolved as it comes, though another has the same value', () => {
   let calls = 0
   const once = value => (++calls === 1 ? parseColor(value) : undefined)
-  assert.equal(embeddingTheme('dark', {'bgColor-default': '#000000', 'fgColor-default': '#000000'}, once), undefined)
+  assert.equal(embeddingThemeSeed('dark', {dark: {background: '#000000', text: '#000000'}}, once), undefined)
   assert.equal(calls, 2)
 })
 
@@ -529,8 +516,8 @@ test('each color a resolver gives is kept as it was then, though the resolver gi
   const shared = {r: 0, g: 0, b: 0, a: 1}
   const reused = value => Object.assign(shared, parseColor(value))
   assert.deepEqual(
-    embeddingTheme('dark', {'bgColor-default': '#000000', 'fgColor-default': '#ffffff'}, reused),
-    embeddingTheme('dark', {'bgColor-default': '#000000', 'fgColor-default': '#ffffff'}),
+    embeddingThemeSeed('dark', {dark: {background: '#000000', text: '#ffffff'}}, reused),
+    embeddingThemeSeed('dark', {dark: {background: '#000000', text: '#ffffff'}}),
   )
 })
 

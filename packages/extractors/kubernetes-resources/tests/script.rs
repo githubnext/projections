@@ -1,4 +1,4 @@
-//! Starlark scripts that compose the built-in (experimental, decision 0100): a team's conventions as a script, the
+//! Starlark scripts that compose the built-in (experimental, decision 0210): a team's conventions as a script, the
 //! conformance test (a script's conventions give exactly the extraction the same convention in Rust does), what a
 //! script can't read, and where its failures point.
 
@@ -247,6 +247,15 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
             "already named",
         ),
         (clash.as_str(), "already named"),
+        // A resource this revision doesn't have, or a previous one, may be one another revision does.
+        (
+            "context.add({'id': 'apps/Deployment:shop/ghost', 'kind': 'resource', 'label': 'ghost'})",
+            "in this revision or another",
+        ),
+        (
+            "context.add({'id': 'team:ghost', 'kind': 'group', 'label': 'ghost', 'previousIds': ['Service:shop/ghost']})",
+            "in this revision or another",
+        ),
     ] {
         let failed = first(&script(body));
         assert_eq!(failed.line, Some(8), "{body}: {}", failed.message);

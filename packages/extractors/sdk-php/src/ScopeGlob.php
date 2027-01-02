@@ -121,17 +121,15 @@ final class ScopeGlob
         return $loop;
     }
 
-    /** Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. */
+    /**
+     * Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their
+     * parser noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
+     */
     private static function isEmpty(array $tokens): bool
     {
         foreach ($tokens as $token) {
-            if ($token[0] !== 'alternates') {
+            if ($token[0] !== 'alternates' || $token[2][0] !== 0) {
                 return false;
-            }
-            foreach ($token[1] as $branch) {
-                if (!self::isEmpty($branch)) {
-                    return false;
-                }
             }
         }
 

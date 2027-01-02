@@ -21,6 +21,8 @@ enum Limits {
     /// The most bytes a failure report holds, whatever the request's `result.maxBytes`: the runner reads no more of
     /// one (docs/contracts/extractor-result.md).
     static let maxReportBytes = 256 * 1024
+    /// The most messages a failure's words have, as the schemas allow one `words` list (`maxWordsMessages`).
+    static let maxFailureWords = 4
     /// The longest type name a failure's summary says.
     static let maxTypeCharacters = 256
     /// What precedes the kept end of a longer output.

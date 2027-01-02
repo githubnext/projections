@@ -734,3 +734,263 @@ fn a_shim_whose_python_is_installed_after_a_launch_runs_on_the_next() {
     std::fs::write(&installed, "").unwrap();
     assert!(launch(&written, &environment, Finding::Trusted, project.path()).is_ok());
 }
+
+/// The denylist applies after the allowlist, so widening the allowlist to every name readmits none of it.
+#[test]
+fn a_probe_never_admits_a_denied_name_whatever_the_allowlist_admits() {
+    let everything = |_: &str| true;
+    for windows in [false, true] {
+        for name in [
+            "BASH_ENV",
+            "SHELLOPTS",
+            "PS4",
+            "PYTHONUSERBASE",
+            "LD_PRELOAD",
+            "LD_32_PRELOAD",
+            "DYLD_INSERT_LIBRARIES",
+        ] {
+            assert!(!super::probe::admits(name, windows, everything), "{name}");
+        }
+        assert!(super::probe::admits("PYENV_VERSION", windows, everything));
+    }
+    // Windows reads names in any case; elsewhere these are other variables.
+    for name in ["PythonPath", "ld_preload", "dyld_library_path"] {
+        assert!(!super::probe::admits(name, true, everything), "{name}");
+        assert!(super::probe::admits(name, false, everything), "{name}");
+    }
+}
+
+/// Of the granted variables, a probe receives only the allowlisted ones, matched in any case on Windows.
+#[test]
+fn a_probe_receives_only_allowlisted_grants() {
+    let checkout = tempfile::tempdir().unwrap();
+    let granted = BTreeMap::from([
+        ("PATH".to_owned(), "/usr/bin".to_owned()),
+        ("uv_python_preference".to_owned(), "only-system".to_owned()),
+        ("PYTHONUSERBASE".to_owned(), "user".to_owned()),
+        ("SHELLOPTS".to_owned(), "xtrace".to_owned()),
+        ("PYENV_HOOK_PATH".to_owned(), "hooks".to_owned()),
+        ("ASDF_DIR".to_owned(), "asdf".to_owned()),
+    ]);
+    let names = |windows: bool| -> Vec<String> { super::probe::environment(&granted, checkout.path(), windows).into_keys().collect() };
+    assert_eq!(names(true), ["PATH", "PYTHONNOUSERSITE", "uv_python_preference"]);
+    assert_eq!(names(false), ["PATH", "PYTHONNOUSERSITE"]);
+}
+
+/// Whether a probe receives `VIRTUAL_ENV` set to `value`, with `HOME` set to `home`, from a command in `checkout`.
+fn receives(checkout: &Path, value: &str, home: Option<&Path>) -> bool {
+    let mut granted = BTreeMap::from([("VIRTUAL_ENV".to_owned(), value.to_owned())]);
+    granted.extend(home.map(|home| ("HOME".to_owned(), home.to_string_lossy().into_owned())));
+    super::probe::environment(&granted, checkout, cfg!(windows)).contains_key("VIRTUAL_ENV")
+}
+
+/// A path is checked in the forms a tool may read it: after a `~`, which stands for the probe's `HOME` on Unix, and
+/// without a `path:` or `file://` before it.
+#[test]
+fn a_probe_checks_a_path_written_with_a_tilde_or_a_scheme() {
+    let (checkout, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::create_dir_all(checkout.path().join(".venv")).unwrap();
+    std::fs::create_dir_all(elsewhere.path().join("venv")).unwrap();
+    // On Unix, `~` stands for the probe's `HOME`; on Windows, none is read
+    // (`a_probe_checks_a_windows_path_written_without_a_drive_or_with_a_scheme`).
+    #[cfg(unix)]
+    {
+        let (parent, name) = (
+            checkout.path().parent().unwrap(),
+            checkout.path().file_name().unwrap().to_string_lossy(),
+        );
+        assert!(!receives(checkout.path(), &format!("~/{name}/.venv"), Some(parent)));
+        assert!(receives(checkout.path(), "~", Some(elsewhere.path())));
+        assert!(receives(checkout.path(), "~/venv", Some(elsewhere.path())));
+        // With no `HOME`, a `~` can't be told apart from the checkout.
+        assert!(!receives(checkout.path(), "~/venv", None));
+        // Another user's home is never looked up.
+        assert!(!receives(checkout.path(), "~someone/venv", Some(elsewhere.path())));
+    }
+    let inside = checkout.path().join(".venv").to_string_lossy().into_owned();
+    assert!(!receives(checkout.path(), &format!("path:{inside}"), None));
+    assert!(!receives(checkout.path(), &format!("file://{inside}"), None));
+    let outside = elsewhere.path().join("venv").to_string_lossy().into_owned();
+    assert!(receives(checkout.path(), &format!("path:{outside}"), None));
+    // A relative path resolves in the probe's fresh directory, unless it climbs out of it, perhaps into the checkout.
+    assert!(receives(checkout.path(), "3.12", None));
+    assert!(receives(checkout.path(), "venv/bin", None));
+    let name = checkout.path().file_name().unwrap().to_string_lossy();
+    assert!(!receives(checkout.path(), &format!("../{name}/.venv"), None));
+    assert!(!receives(checkout.path(), "venv/../..", None));
+}
+
+/// On Windows, the `path:C:\…` and `file:///C:/…` forms are checked, and a path from the top of whichever drive it's
+/// read on (`\x`) or one starting with `~`, which Python reads as `USERPROFILE` rather than `HOME`, is dropped whatever
+/// it names.
+#[cfg(windows)]
+#[test]
+fn a_probe_checks_a_windows_path_written_without_a_drive_or_with_a_scheme() {
+    let (checkout, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::create_dir_all(checkout.path().join(".venv")).unwrap();
+    std::fs::create_dir_all(elsewhere.path().join("venv")).unwrap();
+    let inside = checkout.path().join(".venv").to_string_lossy().into_owned();
+    let outside = elsewhere.path().join("venv").to_string_lossy().into_owned();
+    // `C:\…` without its drive, in the checkout or not.
+    assert!(!receives(checkout.path(), &inside[2..], None));
+    assert!(!receives(checkout.path(), &outside[2..], None));
+    for tilde in ["~", "~\\venv", "~/venv"] {
+        assert!(!receives(checkout.path(), tilde, Some(elsewhere.path())), "{tilde}");
+    }
+    assert!(!receives(checkout.path(), &format!("path:{inside}"), None));
+    assert!(!receives(checkout.path(), &format!("file:///{}", inside.replace('\\', "/")), None));
+    assert!(receives(checkout.path(), &format!("path:{outside}"), None));
+    assert!(receives(checkout.path(), &format!("file:///{}", outside.replace('\\', "/")), None));
+}
+
+/// A value is checked both as one path and as a list: a checkout whose path holds the list separator isn't passed over
+/// as a directory outside it and a relative rest.
+#[cfg(unix)]
+#[test]
+fn a_probe_checks_a_value_as_one_path_and_as_a_list() {
+    let top = tempfile::tempdir().unwrap();
+    let checkout = top.path().join("project:dev");
+    std::fs::create_dir_all(checkout.join(".venv")).unwrap();
+    std::fs::create_dir_all(top.path().join("project")).unwrap();
+    let venv = checkout.join(".venv").to_string_lossy().into_owned();
+    assert!(!receives(&checkout, &venv, None));
+    // A list of selectors, relative either way, is kept.
+    assert!(receives(&checkout, "3.12:3.11", None));
+}
+
+/// A probe never reads a user site, whatever is granted.
+#[test]
+fn a_probe_turns_off_the_user_site_whatever_is_granted() {
+    let checkout = tempfile::tempdir().unwrap();
+    let granted = BTreeMap::from([("PYTHONNOUSERSITE".to_owned(), "0".to_owned())]);
+    for windows in [false, true] {
+        let received = super::probe::environment(&granted, checkout.path(), windows);
+        assert_eq!(received.get("PYTHONNOUSERSITE").map(String::as_str), Some("1"));
+    }
+}
+
+/// A version manager's selector reaches a probe only when the installations it picks are outside the checkout, links
+/// resolved, and it can place them: an outside `PYENV_ROOT` whose `versions/3.12` links to the checkout's `.venv`
+/// doesn't make `PYENV_VERSION=3.12` safe.
+#[cfg(unix)]
+#[test]
+fn a_probe_drops_a_selector_picking_an_installation_linked_into_the_checkout() {
+    let (checkout, manager) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let venv = checkout.path().join(".venv");
+    std::fs::create_dir_all(&venv).unwrap();
+    // Each manager's root, with a real 3.11 and a 3.12 linked into the checkout.
+    let root = |name: &str, installs: &str| {
+        let root = manager.path().join(name);
+        // asdf and mise keep each tool's in a directory of its own.
+        let installs = match installs {
+            "installs" => root.join(installs).join("python"),
+            _ => root.join(installs),
+        };
+        std::fs::create_dir_all(installs.join("3.11")).unwrap();
+        std::os::unix::fs::symlink(&venv, installs.join("3.12")).unwrap();
+        root.to_string_lossy().into_owned()
+    };
+    let (pyenv, asdf, mise) = (root("pyenv", "versions"), root("asdf", "installs"), root("mise", "installs"));
+    let conda = root("conda", "envs");
+    let receives = |granted: &[(&str, &str)], selector: &str| {
+        let granted: BTreeMap<String, String> = granted
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        super::probe::environment(&granted, checkout.path(), false).contains_key(selector)
+    };
+    let pyenv_version = |version| receives(&[("PYENV_ROOT", &pyenv), ("PYENV_VERSION", version)], "PYENV_VERSION");
+    assert!(pyenv_version("3.11"));
+    assert!(pyenv_version("system"));
+    assert!(!pyenv_version("3.12"));
+    assert!(!pyenv_version("3.11:3.12"));
+    // With no root and no `HOME`, nothing places it.
+    assert!(!receives(&[("PYENV_VERSION", "3.11")], "PYENV_VERSION"));
+    assert!(receives(
+        &[("ASDF_DATA_DIR", &asdf), ("ASDF_PYTHON_VERSION", "3.11")],
+        "ASDF_PYTHON_VERSION"
+    ));
+    assert!(!receives(
+        &[("ASDF_DATA_DIR", &asdf), ("ASDF_PYTHON_VERSION", "3.12")],
+        "ASDF_PYTHON_VERSION"
+    ));
+    assert!(receives(
+        &[("MISE_DATA_DIR", &mise), ("MISE_PYTHON_VERSION", "3.11")],
+        "MISE_PYTHON_VERSION"
+    ));
+    assert!(!receives(
+        &[("MISE_DATA_DIR", &mise), ("MISE_PYTHON_VERSION", "3.12")],
+        "MISE_PYTHON_VERSION"
+    ));
+    assert!(!receives(
+        &[("MISE_DATA_DIR", &mise), ("MISE_PYTHON_VERSION", "ref:main")],
+        "MISE_PYTHON_VERSION"
+    ));
+    assert!(receives(
+        &[("CONDA_PREFIX", &conda), ("CONDA_DEFAULT_ENV", "3.11")],
+        "CONDA_DEFAULT_ENV"
+    ));
+    assert!(!receives(
+        &[("CONDA_PREFIX", &conda), ("CONDA_DEFAULT_ENV", "3.12")],
+        "CONDA_DEFAULT_ENV"
+    ));
+    assert!(!receives(&[("CONDA_DEFAULT_ENV", "3.11")], "CONDA_DEFAULT_ENV"));
+    // Another tool's version isn't placed.
+    assert!(!receives(
+        &[("ASDF_DATA_DIR", &asdf), ("ASDF_NODEJS_VERSION", "20")],
+        "ASDF_NODEJS_VERSION"
+    ));
+}
+
+/// An installation outside the checkout whose program links into it doesn't make its selector safe: pyenv runs
+/// `versions/3.13/bin/python`, though `versions/3.13` is outside.
+#[cfg(unix)]
+#[test]
+fn a_probe_drops_a_selector_whose_installations_program_links_into_the_checkout() {
+    let (checkout, pyenv) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let python = checkout.path().join(".venv").join("bin").join("python");
+    std::fs::create_dir_all(python.parent().unwrap()).unwrap();
+    std::fs::write(&python, "").unwrap();
+    let installed = |version: &str| {
+        let bin = pyenv.path().join("versions").join(version).join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        bin.join("python")
+    };
+    std::os::unix::fs::symlink(&python, installed("3.13")).unwrap();
+    std::fs::write(installed("3.11"), "").unwrap();
+    let receives = |version: &str| {
+        let granted = BTreeMap::from([
+            ("PYENV_ROOT".to_owned(), pyenv.path().to_string_lossy().into_owned()),
+            ("PYENV_VERSION".to_owned(), version.to_owned()),
+        ]);
+        super::probe::environment(&granted, checkout.path(), false).contains_key("PYENV_VERSION")
+    };
+    assert!(!receives("3.13"));
+    assert!(receives("3.11"));
+}
+
+/// pyenv takes a version for the latest installation it prefixes (`3.12` for `3.12.6`): every one it may take must be
+/// placed outside the checkout, and there must be one.
+#[cfg(unix)]
+#[test]
+fn a_probe_places_every_installation_a_version_prefix_may_pick() {
+    let (checkout, pyenv) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let venv = checkout.path().join(".venv");
+    std::fs::create_dir_all(&venv).unwrap();
+    let versions = pyenv.path().join("versions");
+    std::fs::create_dir_all(versions.join("3.12.6").join("bin")).unwrap();
+    let receives = |version: &str| {
+        let granted = BTreeMap::from([
+            ("PYENV_ROOT".to_owned(), pyenv.path().to_string_lossy().into_owned()),
+            ("PYENV_VERSION".to_owned(), version.to_owned()),
+        ]);
+        super::probe::environment(&granted, checkout.path(), false).contains_key("PYENV_VERSION")
+    };
+    assert!(receives("3.12"));
+    // A prefix that names nothing installed can't be placed.
+    assert!(!receives("3.13"));
+    std::os::unix::fs::symlink(&venv, versions.join("3.12.7")).unwrap();
+    assert!(!receives("3.12"));
+    // Not a prefix at a version's boundary: `3.1` doesn't pick `3.12.6`.
+    assert!(!receives("3.1"));
+}

@@ -1,6 +1,7 @@
 // The runner's scope globs as `globset` parses them (packages/cli/src/runtime/scope.rs), for ./scope-glob.ts.
 
 import {MAX_ALTERNATES_DEPTH} from './constants.ts'
+import {alternatesWritten, nestsTooDeep} from './scope-glob-nesting.ts'
 import {characterClass, type Parser, star} from './scope-glob-parts.ts'
 import {last, type Token, Unparsed} from './scope-glob-token.ts'
 
@@ -23,7 +24,10 @@ function close(group: Group, parent: Group | undefined): void {
   }
 }
 
-/** `glob`'s tokens, as globset parses them. */
+/**
+ * `glob`'s tokens, as globset parses them. Like the runner's matcher, it refuses a glob whose alternatives nest deeper
+ * than `MAX_ALTERNATES_DEPTH`, or whose regular expression nests deeper than its parser takes.
+ */
 export function parse(glob: string): Token[] {
   const characters = Array.from(glob)
   let index = 0
@@ -56,7 +60,8 @@ export function parse(glob: string): Token[] {
       const closed = groups.pop()
       if (start === undefined || closed === undefined) throw new Unparsed()
       close(closed, groups.at(-1))
-      push({kind: 'alternates', branches: branches.splice(start)})
+      const closedBranches = branches.splice(start)
+      push({kind: 'alternates', branches: closedBranches, written: alternatesWritten(closedBranches)})
     } else if (character === ',' && alternates.length > 0) branches.push([])
     else if (character === '\\') {
       const escaped = bump()
@@ -65,5 +70,7 @@ export function parse(glob: string): Token[] {
     } else push({kind: 'literal', character})
   }
   if (branches.length > 1) throw new Unparsed()
-  return last(branches)
+  const tokens = last(branches)
+  if (nestsTooDeep(tokens)) throw new Unparsed()
+  return tokens
 }

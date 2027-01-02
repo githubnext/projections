@@ -11,7 +11,8 @@ consumers might break.
 - ID: `typescript-public-api`
 - Extraction schema: [`api/v0`](../../reference/schemas/api.md)
 - Drawn by default with: [`api`](../renderers/api.md)
-- Needs `--trust`: No (`none`)
+- Needs `--trust`: When it runs ecosystem tools or repository code
+  (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `tsconfig*.json`, `**/tsconfig*.json`
 
@@ -28,9 +29,10 @@ export stands out immediately. Pair it with the
 [`api-compatibility`](#classify-changes-as-breaking) comparator file to classify
 changes as breaking, additive, or compatible.
 
-It needs no `--trust`: it loads the TypeScript compiler from your checkout and
-type-checks your source files without executing your code, running builds, or
-evaluating config scripts.
+It needs `--trust`: it loads the TypeScript compiler installed in your checkout
+(`node_modules/typescript`), and loading a package installed in the repository
+runs repository code. It then type-checks your source files without running
+them, running builds, or evaluating config scripts.
 
 Because it only inspects exported symbols, applications with no public API won't
 have much to show. For other languages, see
@@ -109,7 +111,7 @@ the command of a generator the package depends on and has the files of
 `codegen` config, or `openapi-generator-cli generate` with generators in
 `openapitools.json`), and for a workspace member with neither, its workspace
 root's. It never reads what a script runs: Projections doesn't parse shell
-command lines (decision record 0033). Without that step, the extraction's
+command lines (decision record 0217). Without that step, the extraction's
 failure says so instead of saying to install dependencies: it names the
 generating step for a known generated client whose generated output isn't there
 (`prisma generate` for `@prisma/client`), and a prepare step for a module the

@@ -7,8 +7,8 @@ Examples:
   projections view show --viewer api -p api        a second page beside the first, showing another projection
   projections view show --port 47470 -p api        start it on a fixed port (refused while it runs on another)
   projections view show --theme '{"light": {"background": "#f7f6f3", "border": "#e4e2dd"}}'
-                                                   a link whose page takes a harness's colors (or --theme theme.json)
-  projections view --port 47470 --theme claude    for Claude Code's Preview pane: a fixed port, Claude's colors
+                                                   a link whose page takes a harness's theme (or --theme theme.json)
+  projections view --port 47470 --theme claude    for Claude Code's Preview pane: a fixed port, the claude theme
   projections view screenshot --page --out view.png  the viewer's page, header and toolbar included
   projections view show --document run/documents/api.json   a saved comparison; its renderer from run/projections
   projections view show --document a.json --projections dir --viewer a   one beside another, its renderer from dir

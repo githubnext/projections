@@ -64,7 +64,9 @@ final class Extractor
             $error = error_get_last();
             if (!$published && $error !== null && ($error['type'] & self::FATAL) !== 0) {
                 try {
-                    $report = Json::encode(self::report(new ExtractorFailedException(Messages::EXTRACTOR_FAILED), self::$running?->warnings() ?? []), JSON_INVALID_UTF8_SUBSTITUTE);
+                    $failed = new ExtractorFailedException(Messages::EXTRACTOR_FAILED);
+                    $words = FailureWords::of([FailureWords::message(FailureWords::EXTRACTOR_FAILED)], $failed->summary);
+                    $report = Json::encode(self::report($failed, self::$running?->warnings() ?? [], $words), JSON_INVALID_UTF8_SUBSTITUTE);
                     Publishing::publish(Publishing::target(self::$running), $report, STDOUT);
                 } catch (\Throwable) {
                     // Neither can take it; the error itself is on stderr.
@@ -138,11 +140,16 @@ final class Extractor
             return 0;
         } catch (\Throwable $error) {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
-            $failure = self::failureIn($error) ?? new ExtractorFailedException(FailureSummary::of($error, $summaries));
+            $failure = self::failureIn($error);
+            $words = null;
+            if ($failure === null) {
+                [$summary, $words] = FailureSummary::withWords($error, $summaries);
+                $failure = new ExtractorFailedException($summary);
+            }
             // The report first, from the SDK's words alone: what logging the error runs (its __toString) is its own code,
             // which mustn't keep the report from being written.
             try {
-                $report = Json::encode(self::report($failure, $request?->warnings() ?? []), JSON_INVALID_UTF8_SUBSTITUTE);
+                $report = Json::encode(self::report($failure, $request?->warnings() ?? [], $words), JSON_INVALID_UTF8_SUBSTITUTE);
                 Publishing::publish(Publishing::target($request), $report, $stdout);
             } catch (\Throwable) {
                 // A stream whose reader has gone can't take the report; stderr still says why.
@@ -201,17 +208,19 @@ final class Extractor
     }
 
     /**
-     * The failure report for `failure` and `warnings`.
+     * The failure report for `failure` and `warnings`, with `words`, its summary as the SDKs' messages, when the summary
+     * is in the SDK's own words (`FailureWords`).
      *
      * @param list<Diagnostic> $warnings
+     * @param list<\stdClass>|null $words
      *
      * @internal
      */
-    public static function report(ExtractorFailedException $failure, array $warnings): \stdClass
+    public static function report(ExtractorFailedException $failure, array $warnings, ?array $words = null): \stdClass
     {
         $report = new \stdClass();
         $report->protocolVersion = Contract::PROTOCOL_VERSION;
-        $report->failure = Json::set(['summary' => $failure->summary, 'first' => $failure->first]);
+        $report->failure = Json::set(['summary' => $failure->summary, 'words' => $words, 'first' => $failure->first]);
         if ($warnings !== []) {
             $report->warnings = $warnings;
         }

@@ -19,7 +19,8 @@ export interface ViewingHost {
 export interface Recent {
   sweep?: Sweep
   thumbnails: Map<string, string | null>
-  theme?: 'light' | 'dark'
+  /** The color mode its thumbnails were drawn in. */
+  colorMode?: 'light' | 'dark'
   hidden: Set<string>
 }
 

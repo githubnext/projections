@@ -403,7 +403,7 @@ fn shown() -> ViewDefaults {
         parts: json!({"extractor": "workspace-dependencies", "comparator": null, "renderer": "graph"}),
         mode: Some("swipe".into()),
         progress: Some(0.5),
-        theme: Some("dark".into()),
+        color_mode: Some("dark".into()),
         width: Some(5000),
         height: Some(600),
         definition_revision: None,
@@ -568,4 +568,16 @@ fn a_swept_projection_names_the_changes_that_added_or_removed_its_subject() {
         text.contains("- ci: changed in 0 of 4; what it describes was added on #2 Change 2, removed on #4 Change 4, absent on 1"),
         "{text}"
     );
+}
+
+#[test]
+fn only_a_screenshot_of_the_shown_projection_without_a_color_mode_takes_the_views() {
+    use crate::view::surface::inherits_color_mode;
+    let view = shown();
+    assert!(inherits_color_mode("screenshot", &json!({}), Some(&view)));
+    assert!(inherits_color_mode("screenshot", &json!({"projection": "map"}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({"projection": "other"}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({"colorMode": "dark"}), Some(&view)));
+    assert!(!inherits_color_mode("compare", &json!({}), Some(&view)));
+    assert!(!inherits_color_mode("screenshot", &json!({}), None));
 }

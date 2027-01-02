@@ -1,4 +1,4 @@
-// The repository's gates, as `npm run check` and CI run them, and a runner that summarises each one.
+// The repository's gates, as `npm run check` and CI run them, and a runner that summarizes each one.
 import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
@@ -7,12 +7,15 @@ import {decisionProblems} from './decisions.ts'
 import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
-import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
+import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, plain, tail, type Problem} from './problems.ts'
+import {crashBacktrace} from './swift-problems.ts'
 import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
-import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
-import {releaseSince} from './release-fragments.ts'
+import {deprecationProblems} from './deprecations.ts'
+import {changelogProblems} from './changelog.ts'
+import {releaseFragmentsPlan} from './release-fragments.ts'
+import {releaseCommitPlan} from './release-commit.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
@@ -66,21 +69,6 @@ function workspaceCommands(context: GateContext, script: string): Plan {
   return units.length
     ? {commands: units.map(unit => npm('run', script, '--workspace', npmName(unit)))}
     : {skip: `no affected workspace has a ${script} script`}
-}
-
-/** A release (the release version differs from the base's) leaves no fragment in changelog.d/; any other change passes. */
-function releaseFragmentsPlan(context: GateContext): Plan {
-  if (!context.base) return {skip: 'no base commit to compare the release version with'}
-  const release = releaseSince(context.root, context.base)
-  if (!release) return {skip: 'not a release: the release version is unchanged'}
-  return {
-    internal: () =>
-      fragmentFiles(context.root).map(file => ({
-        file,
-        line: undefined,
-        message: `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`,
-      })),
-  }
 }
 
 export const gates: Gate[] = [
@@ -163,6 +151,20 @@ export const gates: Gate[] = [
     fix: 'node tools/scripts/check-machines.mjs --update',
   },
   {
+    name: 'workflow-triggers',
+    fast: true,
+    description:
+      'No workflow runs on pull_request_target or workflow_run unless .github/privileged-triggers.yaml lists it with its reason (npm run check:workflow-triggers)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:workflow-triggers')]}),
+  },
+  {
+    name: 'workflow-caches',
+    fast: true,
+    description:
+      'No job that holds credentials restores a cache, and its setup actions set their caching off (npm run check:workflow-caches)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:workflow-caches')]}),
+  },
+  {
     name: 'built-ins',
     fast: true,
     description:
@@ -182,6 +184,13 @@ export const gates: Gate[] = [
     description:
       'Every node a schema marks deprecated is in packages/schemas/removed-in-v1.json, with its v1 replacement and upgrade, and every entry names a node its v0 schema has (npm run check:removed-in-v1)',
     plan: () => ({commands: [npm('run', '--silent', 'check:removed-in-v1')]}),
+  },
+  {
+    name: 'deprecations',
+    fast: true,
+    description:
+      '.deprecations.yaml, the scheduled removals, matches its schema, each entry is removed after it was deprecated and its locations still match, and every deprecation marker in packages/ names an entry, `(deprecations: <id>)` (npm run check:deprecations)',
+    plan: context => ({internal: () => deprecationProblems(context.root)}),
   },
   {
     name: 'tsdoc',
@@ -211,9 +220,8 @@ export const gates: Gate[] = [
     name: 'decisions',
     fast: true,
     description:
-      'Decision records (.decisions/) have valid front matter, unique IDs and supersession named on both sides, and .decisions/README.md lists their invariants (npm run check:decisions); a paths glob that matches nothing is a warning',
+      'Decision records (.decisions/) have valid front matter, unique IDs, supersession named on both sides, a short Decision (at most 2 sentences and 60 words, 200 words in all), and no citation, by name or by a bare ID, of a record that does not exist (npm run check:decisions); a paths glob that matches nothing is a warning',
     plan: context => ({internal: () => decisionProblems(context.root)}),
-    fix: 'node tools/scripts/decisions.mjs',
   },
   {
     name: 'links',
@@ -225,7 +233,7 @@ export const gates: Gate[] = [
     name: 'versions',
     fast: true,
     description:
-      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version (npm run check:versions)',
+      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version, and .deprecations.yaml has nothing due by it (npm run check:versions)',
     plan: context => ({internal: () => versionProblems(context.root).map(({file, line, message}) => ({file, line, message}))}),
     fix: `${TOOLS} version <version>`,
   },
@@ -238,11 +246,19 @@ export const gates: Gate[] = [
     fix: `${TOOLS} changelog`,
   },
   {
+    name: 'release-commit',
+    fast: true,
+    description:
+      "A release's version commit is exactly what tools version writes at its cut, beyond CHANGELOG.md and the fragments it folded, so it may run the release set (tools/cli/src/lib/release-commit.ts)",
+    plan: context => releaseCommitPlan(context.root, context.base),
+    fix: `${TOOLS} version <version> --at <cut>`,
+  },
+  {
     name: 'release-fragments',
     fast: true,
     description:
       'A change to the release version (a release) leaves no fragment in changelog.d/, so none merged after its bump misses its notes (npm run check:release-fragments)',
-    plan: releaseFragmentsPlan,
+    plan: context => releaseFragmentsPlan(context.root, context.base),
     fix: `${TOOLS} version <version>`,
   },
   {
@@ -428,6 +444,21 @@ export function abbreviate(command: Command, keep = filesShownPerCommand): strin
   return `${display({...command, argv})} … (+${files.length - keep} files)`
 }
 
+/**
+ * What a failed gate shows of its output besides its problems: a crash's backtrace, which its reason alone (a problem)
+ * can't locate, as `tools test` shows it, or, when no problem was found, the output's last lines.
+ */
+function failedTail(problems: readonly Problem[], output: string): {tail?: string[]} {
+  const crashed = crashBacktrace(plain(output))
+  if (crashed) {
+    return {tail: crashed}
+  } else if (!problems.length) {
+    return {tail: tail(output)}
+  } else {
+    return {}
+  }
+}
+
 export async function runGate(
   gate: Gate,
   context: GateContext,
@@ -466,7 +497,7 @@ export async function runGate(
         durationMs: Date.now() - started,
         commands,
         ...bound(problems, options.limit ?? gateProblemLimit),
-        ...(problems.length ? {} : {tail: tail(ran.output)}),
+        ...failedTail(problems, ran.output),
         ...(gate.fix ? {fix: gate.fix} : {}),
         ...(plan.note ? {reason: plan.note} : {}),
         ...waiting,

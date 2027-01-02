@@ -43,10 +43,14 @@ pub fn options(definition: &Value) -> Result<Options> {
     })
 }
 
-/// The package manager `name` names, checked as `inputs.packageManager` is: a nonempty string without NULs. The
-/// workspace stage checks it before anything else, so it fails on every revision as the input does.
+/// The package manager `name` names, checked as `inputs.packageManager` is: one of those the extractor reads
+/// ([`crate::manager::SUPPORTED`]). The workspace stage checks it before anything else, so it fails on every revision
+/// as the input does.
 pub(crate) fn package_manager(name: &str) -> Result<&str> {
     text(&json!(name), "inputs.packageManager").map_err(|error| invalid_package_manager(&error))?;
+    if !crate::manager::SUPPORTED.contains(&name) {
+        return Err(crate::manager::unsupported(name));
+    }
     Ok(name)
 }
 
@@ -63,7 +67,8 @@ fn invalid_package_manager(error: &anyhow::Error) -> anyhow::Error {
 pub(crate) fn workspace_root(root: &str) -> Result<String> {
     let value = json!(root);
     text(&value, "inputs.root")
-        .and_then(repository_path)
+        // A declared path separates its folders with `/` alone, on every system.
+        .and_then(|root| projections_extractor_sdk::declared(root).and_then(|()| repository_path(root)))
         .map_err(|error| invalid_root(&error))
 }
 
@@ -82,4 +87,28 @@ pub(crate) fn before_extracting(definition: &Value) -> (&str, Result<Option<&str
     let root = inputs["root"].as_str().unwrap_or(".");
     let package_manager = inputs.get("packageManager").filter(|value| !value.is_null());
     (root, package_manager.map(|value| text(value, "inputs.packageManager")).transpose())
+}
+
+/// The definition's inputs as a Starlark script's `pipeline(options, inputs)` receives them (experimental): all of them,
+/// the built-in's own and any the script reads for its own settings, untouched.
+#[cfg(feature = "scripts")]
+pub(crate) fn script_inputs(definition: &Value) -> Value {
+    match &definition["inputs"] {
+        Value::Null => serde_json::json!({}),
+        inputs => inputs.clone(),
+    }
+}
+
+/// The [`Options`] a script's stage factory is given, read and checked as the inputs of the same names are, so a
+/// factory fails as the definition would: a `None` is left unset.
+#[cfg(feature = "scripts")]
+pub(crate) fn stage_options(given: &Value) -> Result<Options> {
+    let inputs: serde_json::Map<String, Value> = given
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, value)| !value.is_null())
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    options(&serde_json::json!({ "inputs": inputs }))
 }

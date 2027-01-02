@@ -29,5 +29,11 @@ final class Limits {
     /** A mebibyte, for sizes said to people. */
     static final long MEBIBYTE = 1024 * 1024;
 
+    /** Tenths in one, for a size said in tenths of a mebibyte. */
+    static final long TENTHS = 10;
+
+    /** The most messages a failure's words have, as the schemas allow one {@code words} list. */
+    static final int MAX_WORDS = 4;
+
     private Limits() {}
 }

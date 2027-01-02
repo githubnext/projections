@@ -42,6 +42,10 @@ export const decimalRadix = 10
  * repository, or a full log, fits with room to spare.
  */
 export const gitOutputBytes = 64 * 1024 * 1024
+/** The most output, in bytes, the OSV scan may print as JSON for `tools version`'s advisory listing. */
+export const advisoryListingBytes = 16 * 1024 * 1024
+/** How long `tools version` waits for the OSV scan, in milliseconds, before listing it as failed: two minutes. */
+export const advisoryListingTimeoutMs = 2 * 60 * 1000
 /** The most output, in bytes, `git archive` of the CI planner and its rules may write for `ci replay` (256 MiB). */
 export const plannerArchiveBytes = 1 << 28
 /**
@@ -55,6 +59,11 @@ export const commandNotFoundExitCode = 127
 export const probeTimeoutMs = 20_000
 /** How long a `gh` call by `tools feedback` may run, in milliseconds: it searches issues or files one over the network. */
 export const ghTimeoutMs = 60_000
+/**
+ * How long one paginated `gh api` listing of a commit's CI runs, or of one run's jobs, may take, in milliseconds
+ * (`tools version --at` and the workflow that moves `last-known-good`).
+ */
+export const runLookupTimeoutMs = 120_000
 /** The exit code for a missing prerequisite (`exitCodes.prerequisite`), which the launcher uses when Node won't start. */
 export const prerequisiteExitCode = 3
 /** The linked `projections-tools` launcher's file mode: everyone may read and run it, its owner may write it. */
@@ -121,7 +130,7 @@ export const filesShownPerCommand = 4
 
 // Guards (lib/guards.ts)
 
-/** Characters of unexpected JSON an error quotes: enough to recognise it, not a whole file. */
+/** Characters of unexpected JSON an error quotes: enough to recognize it, not a whole file. */
 export const jsonPreviewLength = 120
 
 // Problems (lib/problems.ts)
@@ -149,7 +158,7 @@ export const dotnetTestMessageLines = 3
 
 /** Results `tools docs search` returns (`--limit`). */
 export const docsSearchResults = 8
-/** Lines `tools docs read` prints before summarising the rest by its headings (`--max-lines`). */
+/** Lines `tools docs read` prints before summarizing the rest by its headings (`--max-lines`). */
 export const docsReadMaxLines = 200
 /** The deepest heading level `tools docs read` lists for the part of a document it didn't print. */
 export const summaryHeadingLevel = 3
@@ -240,7 +249,12 @@ export const ciPrices = {
     // earlier bases.
     'public-product (macos-latest, Rust 1/2)': 12.4,
     'public-product (macos-latest, Rust 2/2)': 10.3,
-    'public-product (macos-latest, Node)': 22.4,
+    // The checks and Node parts it ran as one job until 2026-12-31, when a cold Rust cache on a slow runner took that
+    // job past its 90 minutes: each estimated from the phases of the 2026-12-30 nightly's combined job (59 minutes).
+    // The checks: setup 3 and `check:no-test` 21; the Node part: setup 3, the build 12, the suites 34.5 and the Action
+    // end to end 0.5.
+    'public-product (macos-latest, checks)': 24,
+    'public-product (macos-latest, Node)': 50,
     verus: 2,
     windows: 21.1,
     'windows-node': 19.9,
@@ -251,6 +265,8 @@ export const ciPrices = {
     coverage: 1.3,
     'renderer-coverage': rendererCoverageMinutes,
     'actions-lock': 0.2,
+    // zizmor's install from the package feed and its offline audits (2026-12-31, estimated from a local run).
+    'workflow-lint': 0.3,
     // A draft's cheap checks (2026-12-21, estimated): the install, then `tools check --fast`, whose cargo check of a
     // changed crate builds its dependencies' metadata from cold.
     quick: 8,
@@ -363,6 +379,12 @@ export const decisionIdDigits = 4
 export const decisionSummaryLength = 200
 /** Characters of a rejected alternative a problem with it quotes. */
 export const decisionAlternativeShown = 60
+/** Most sentences in a record's Decision section: a decision is stated in one or two (.decisions/0200). */
+export const decisionMostSentences = 2
+/** Most words in a record's Decision section. */
+export const decisionMostWords = 60
+/** Most words in a record's body, its title and every section included; its front matter isn't counted. */
+export const decisionRecordMostWords = 200
 /** Decisions `tools decisions <words…>` lists by default, best first. */
 export const decisionResults = 12
 /** Score for a query word found in a decision's title or ID. */

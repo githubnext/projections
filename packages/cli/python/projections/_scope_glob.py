@@ -14,6 +14,64 @@ _COVERING_ENDINGS = ("/**/*", "/**", "/*")
 # of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
 _MAX_ALTERNATES_DEPTH = 124
 
+# The deepest a glob's regular expression may nest: regex-syntax's limit, which the runner's matcher keeps. It counts a
+# level for each group, alternation, sequence of more than one item, repetition and bracketed class, and for a class's
+# union of more than one member, so a glob within _MAX_ALTERNATES_DEPTH can still nest past it (`{a{a{…},b},b}` does at
+# 84 groups).
+_MAX_EXPRESSION_NESTING = 250
+
+# What the runner's matcher writes for each token whose writing is fixed, as (items, nesting): how many items it adds to
+# the sequence it's in, and how deep the deepest of them nests. `?` is `[^/]`, `*` is `[^/]*`, `**/` is `(?:/?|.*/)`,
+# `/**/` is `(?:/|/.*/)` and a trailing `/**` is `/` then `.*`.
+_WRITTEN = {
+    "any": (1, 1),
+    "zero-or-more": (1, 2),
+    "recursive-prefix": (1, 4),
+    "recursive-zero-or-more": (1, 4),
+    "recursive-suffix": (2, 1),
+}
+
+
+def _utf8_length(character):
+    return len(character.encode("utf-8", "surrogatepass"))
+
+
+def _written(token):
+    """What the runner's matcher writes for `token`, as (items, nesting): see _WRITTEN. A literal is its UTF-8 bytes, a
+    class is bracketed, and a union of its members' bytes when more than one, and alternatives are the nesting their
+    parser noted as it closed them."""
+    kind = token[0]
+    if kind == "literal":
+        return _utf8_length(token[1]), 0
+    if kind == "class":
+        # A range writes its start's bytes and its end's, the last of the one and the first of the other a range.
+        members = sum(_utf8_length(start) if start == end else _utf8_length(start) + _utf8_length(end) - 1 for start, end in token[2])
+        return 1, 1 if members == 1 else 2
+    if kind == "alternates":
+        return token[2]
+    return _WRITTEN[kind]
+
+
+def _sequence_nesting(tokens):
+    """How deep `tokens` nest as the runner's matcher writes them in a sequence, a level more when that holds more than
+    one item; None when they write nothing."""
+    items, nesting = 0, 0
+    for token in tokens:
+        count, depth = _written(token)
+        items, nesting = items + count, max(nesting, depth)
+    if items == 0:
+        return None
+    return nesting + 1 if items > 1 else nesting
+
+
+def _alternates_written(branches):
+    """What the runner's matcher writes for alternatives of `branches`, as (items, nesting): nothing when no branch
+    writes anything, else a group, holding an alternation of those that do when more than one does."""
+    parts = [nesting for nesting in map(_sequence_nesting, branches) if nesting is not None]
+    if not parts:
+        return 0, 0
+    return 1, max(parts) + (1 if len(parts) == 1 else 2)
+
 
 class _Unparsed(Exception):
     """A glob the runner's matcher doesn't compile, which then matches nothing."""
@@ -156,7 +214,7 @@ class _Parser:
                 start = self.alternates.pop()
                 branches = self.branches[start:]
                 del self.branches[start:]
-                self.push(("alternates", branches))
+                self.push(("alternates", branches, _alternates_written(branches)))
             elif character == "," and self.alternates:
                 self.branches.append([])
             elif character == "\\":
@@ -168,6 +226,9 @@ class _Parser:
                 self.push(("literal", character))
             character = self.bump()
         if len(self.branches) > 1:
+            raise _Unparsed()
+        # The whole expression is a sequence, `(?-u)^…$`, a level above its deepest item.
+        if 1 + max((_written(token)[1] for token in self.branches[0]), default=0) > _MAX_EXPRESSION_NESTING:
             raise _Unparsed()
         return self.branches[0]
 
@@ -211,14 +272,9 @@ def _trampoline(steps):
 
 
 def _empty(tokens):
-    # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
-    for token in tokens:
-        if token[0] != "alternates":
-            return False
-        for branch in token[1]:
-            if not (yield _empty(branch)):
-                return False
-    return True
+    # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their
+    # parser noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
+    return all(token[0] == "alternates" and token[2][0] == 0 for token in tokens)
 
 
 class _Automaton:
@@ -253,7 +309,7 @@ class _Automaton:
         if kind == "alternates":
             branches = []
             for branch in token[1]:
-                if not (yield _empty(branch)):
+                if not _empty(branch):
                     branches.append((yield self.sequence(branch, following)))
             return self.add(None, branches) if branches else following
         if kind == "literal":

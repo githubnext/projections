@@ -14,7 +14,7 @@ export type {MassFold, MassFolded, MassFoldOptions, MassStatus} from './mass-fol
 /**
  * Folds every run of `minimum` or more sibling items removed together, or added together, into one card: items of
  * one kind with the same status in the same container (or at the top level, outside any, sharing their neighbours
- * unless not `byNeighbours`) when the container itself stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
+ * unless not `byNeighbors`) when the container itself stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
  * definition's noun (`48 tables removed`). It stands for the items, the parts they contain and the relationships among
  * them; a relationship from one of them to an item that stays is drawn once from the card, for each item, kind and
  * direction. Steps place the card and its links in the first step that changes what they stand for. A fold in `open`
@@ -25,7 +25,9 @@ export function foldMassChanges<X extends Extraction>(model: ComparisonModel<X>,
   const none: MassFolded<X> = {model, folds: new Map(), folded: new Map(), stands: new Map()}
   if (model.mode !== 'comparison') return none
   const tree = containmentOf(model)
-  const folding = foldGroups(model, tree, siblingGroups(model, tree, options.byNeighbours), options)
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled option stays until 0.17.0 (deprecations: renderer-uk-names).
+  const byNeighbors = options.byNeighbors ?? options.byNeighbours
+  const folding = foldGroups(model, tree, siblingGroups(model, tree, byNeighbors), options)
   if (!folding.folds.size) return none
   const kept = foldRelationships(model, folding)
   return foldedModel(model, folding, kept)

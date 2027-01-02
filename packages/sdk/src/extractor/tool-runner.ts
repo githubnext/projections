@@ -1,5 +1,5 @@
 // The SDK's tool runner: a program run from an argument list, never through a shell
-// (.decisions/0033-no-shell-string-parsing.md), with exactly the environment it's given, its stdout bounded and the end of
+// (.decisions/0217-shell-strings-are-never-parsed.md), with exactly the environment it's given, its stdout bounded and the end of
 // its stderr kept, as every SDK runs a tool. The runner supervises the extractor's whole process tree and bounds it by
 // the definition's `execution.timeoutMs`; a tool stays in that tree, so the runner's timeout stops it with the extractor.
 import {spawnSync} from 'node:child_process'
@@ -9,6 +9,7 @@ import {join} from 'node:path'
 import {SHOWN_TOOL_BYTES} from './constants.ts'
 import {MAX_STDERR, MAX_STDOUT} from './constants/contract.generated.ts'
 import {ToolError, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError, oneLine} from './tool-error.ts'
+import {sdkMessage} from './words.ts'
 
 /** What a tool wrote, when it ran to a usable result. */
 export interface ToolOutput {
@@ -110,7 +111,11 @@ function decoded(tool: string, stdout: Uint8Array, purpose: string | undefined):
   try {
     return new TextDecoder('utf-8', {fatal: true}).decode(stdout)
   } catch (error) {
-    throw new ToolError('Extractor tool stdout is not UTF-8', tool, 'Extractor tool stdout is not UTF-8', {purpose, cause: error})
+    throw new ToolError('Extractor tool stdout is not UTF-8', tool, 'Extractor tool stdout is not UTF-8', {
+      purpose,
+      cause: error,
+      said: sdkMessage('sdk.tool-stdout-not-utf8'),
+    })
   }
 }
 

@@ -14,7 +14,7 @@ import type {Row, ViewSubject} from './model.js'
 import {presenceFigures, presenceSentence} from './presence.js'
 import {figureText, summaryToggleTitle} from './summary-words.js'
 import {hostMessages, type HostMessages} from './messages.js'
-export {figureText, summaryDeltaTitle, summaryToggleTitle} from './summary-words.js'
+export {figureText, summaryDeltaCount, summaryDeltaLabel, summaryDeltaTitle, summaryToggleTitle} from './summary-words.js'
 
 /** An extraction kind a summary figure counts; without `collection`, the kind in both. */
 export interface SummaryKind {

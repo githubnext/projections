@@ -1,0 +1,23 @@
+{
+  "files": [
+    "drizzle/meta/_journal.json",
+    "drizzle/meta/0000_snapshot.json",
+    "drizzle/meta/migration.sql",
+    "drizzle/meta/snapshot.json",
+    "drizzle/other/snapshot.json",
+    "drizzle/node_modules/migration.sql",
+    "drizzle/node_modules/snapshot.json",
+    "apps/api/db/20250101000000_init/snapshot.json",
+    "apps/api/db/20250101000000_init/migration.sql",
+    "apps/api/drizzle.config.json",
+    "drizzle.config.ts",
+    "drizzle.config.yaml",
+    "init/migration.sql",
+    "init/snapshot.json",
+    "tests/__snapshots__/snapshot.json",
+    "node_modules/pkg/drizzle/meta/_journal.json",
+    "node_modules/pkg/drizzle.config.ts"
+  ],
+  "migrations": [".", "apps/api/db", "drizzle"],
+  "configs": ["apps/api/drizzle.config.json", "drizzle.config.ts"]
+}

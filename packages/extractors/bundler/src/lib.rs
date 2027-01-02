@@ -38,6 +38,8 @@ mod gemspec;
 mod lockfile;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use gemspec::{Declared, Gemspec, beside as gemspec_beside, graph as gemspec_graph, parse as parse_gemspec};
 pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as parse_lockfile};
@@ -136,9 +138,10 @@ impl<'c> Database<'c> {
             None => beside("Gemfile.lock"),
         };
         // The subject is the lockfile; a gem that tracks none is its gemspec, whose declarations stand in for it.
+        let named = gemspec.is_some();
         if !cx.exists(&path)?
             && let Some(gemspec) = gemspec.map_or_else(|| gemspec::beside(cx, &path), |path| Ok(Some(path)))?
-            && cx.subject_exists(&gemspec)?
+            && gemspec_anchor(cx, &gemspec, named)?
         {
             self.subject = Some(Subject::Gemspec(gemspec));
             return Ok(());
@@ -178,11 +181,14 @@ impl<'c> Database<'c> {
 
     /// The graph stage: the lockfile's graph ([`lockfile_graph`]), or the gemspec's ([`gemspec_graph`]).
     pub fn draw(&mut self) -> Result<()> {
-        let graph = match (&self.subject, &self.lockfile, &self.gemspec) {
+        let mut graph = match (&self.subject, &self.lockfile, &self.gemspec) {
             (Some(Subject::Lockfile(path)), Some(lockfile), _) => lockfile_graph(lockfile, path),
             (Some(Subject::Gemspec(path)), _, Some(gemspec)) => gemspec_graph(gemspec, path),
             _ => return Ok(()),
         };
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.metadata.extend(graph.metadata);
@@ -466,6 +472,18 @@ pub fn lockfile_graph(lockfile: &Lockfile, path: &str) -> Graph {
         metadata: object(json!({"lockfile": path, "unresolved": unresolved, "limitations": limitations})),
         gems: gems.into_iter().map(|gem| (gem.id, gem.first)).collect(),
     }
+}
+
+/// Whether the gemspec `path`, the subject's anchor, exists, recorded as the subject's: as a declared path when
+/// `inputs.gemspec` names it (`named`), else as the file beside the lockfile the revision lists, whose name may hold a
+/// `\` where the system allows one.
+fn gemspec_anchor(cx: &Context, path: &str, named: bool) -> Result<bool> {
+    if named {
+        return cx.subject_exists(path);
+    }
+    let exists = cx.exists(path)?;
+    cx.subject_found(path, exists);
+    Ok(exists)
 }
 
 #[cfg(test)]

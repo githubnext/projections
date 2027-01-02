@@ -234,7 +234,7 @@ test('a TypeScript library: a stageNames object, an exported factory per stage, 
     sdkLibrary,
   )
   assert.deepEqual(findings.factories, [
-    'DEMO.COLUMNS has no exported factory: add a public function that returns the stage (decision 0019)',
+    'DEMO.COLUMNS has no exported factory: add a public function that returns the stage (decision 0209)',
   ])
   assert.deepEqual(
     findings.options.map(problem => problem.split(' reads')[0]),
@@ -262,7 +262,7 @@ test('Go and C# libraries: stage constants, the factories that build them and th
     [`${goLibrary}/options.go`]: 'package demo\n\nfunc Parse(request *extractor.Request) { _ = request.DecodeInputs(&in) }\n',
   }
   const go = stageFindings(repository(goFiles), goLibrary)
-  assert.deepEqual(go.factories, ['StageColumns has no exported factory: add a public function that returns the stage (decision 0019)'])
+  assert.deepEqual(go.factories, ['StageColumns has no exported factory: add a public function that returns the stage (decision 0209)'])
   assert.deepEqual(
     go.options.map(problem => problem.split(' reads')[0]),
     [`${goLibrary}/stages.go:10`],
@@ -286,7 +286,7 @@ test('Go and C# libraries: stage constants, the factories that build them and th
     [`${csharpLibrary}/DemoOptions.cs`]: 'public static class DemoOptions { public static string Of(Request r) => r.Inputs["x"]; }',
   }
   const csharp = stageFindings(repository(csharpFiles), csharpLibrary)
-  assert.deepEqual(csharp.factories, ['StageKeys has no exported factory: add a public function that returns the stage (decision 0019)'])
+  assert.deepEqual(csharp.factories, ['StageKeys has no exported factory: add a public function that returns the stage (decision 0209)'])
   assert.deepEqual(
     csharp.options.map(problem => problem.split(' reads')[0]),
     [`${csharpLibrary}/Demo.cs:9`],
@@ -309,7 +309,7 @@ test('the pending lists are a ratchet: a new violation fails, and a listed libra
   // Added since the base revision, listed twice, or not a built-in's library.
   const added = stagesProblems(violating, declared, {factories: [], options: [crate]}, pendingNone)
   assert.deepEqual(added, [
-    `${stagesFile}: ${crate} was added to options; the list only shrinks, so new code follows .decisions/0019-extractors-are-stage-pipelines.md`,
+    `${stagesFile}: ${crate} was added to options; the list only shrinks, so new code follows .decisions/0209-built-ins-from-public-parts.md`,
   ])
   const stale = stagesProblems(violating, declared, {factories: ['packages/extractors/gone'], options: [crate, crate]})
   assert.ok(
@@ -338,7 +338,7 @@ test('check applies the stage rules when given the pending lists, and its base',
       repo: repository(files),
       context: {},
       ...options,
-    }).filter(problem => problem.includes('decision 0019') || problem.includes(stagesFile))
+    }).filter(problem => problem.includes('decision 0209') || problem.includes(stagesFile))
   assert.deepEqual(run({}), [])
   assert.equal(run({stages: pendingNone}).length, 1)
   assert.deepEqual(run({stages: {factories: [], options: [crate]}, baseStages: {factories: [], options: [crate]}}), [])
@@ -359,7 +359,7 @@ const tablesStage = [
 
 test('a Rust factory counts only if lib.rs reaches it: through pub mods, or a pub use naming it, its module or a glob', () => {
   const factories = files => stageFindings(repository(files), crate).factories
-  const missing = ['STAGE_TABLES has no exported factory: add a public function that returns the stage (decision 0019)']
+  const missing = ['STAGE_TABLES has no exported factory: add a public function that returns the stage (decision 0209)']
   const reached = {
     named: rustLibrary('mod pipeline;\npub use pipeline::{STAGE_TABLES, tables};', {'pipeline.rs': tablesStage}),
     renamed: rustLibrary('mod pipeline;\npub use self::pipeline::{STAGE_TABLES, tables as make_tables};', {'pipeline.rs': tablesStage}),
@@ -405,7 +405,7 @@ test('a TypeScript library is read through its subdirectories, but not its tests
   }
   const findings = stageFindings(repository(files), sdkLibrary)
   assert.deepEqual(findings.factories, [
-    'NESTED.ROWS has no exported factory: add a public function that returns the stage (decision 0019)',
+    'NESTED.ROWS has no exported factory: add a public function that returns the stage (decision 0209)',
   ])
   assert.deepEqual(
     findings.options.map(problem => problem.split(' reads')[0]),
@@ -414,7 +414,7 @@ test('a TypeScript library is read through its subdirectories, but not its tests
 })
 
 test('a TypeScript factory counts only if the public entry exports it, through export-from and export * chains', () => {
-  const columnsMissing = ['DEMO.COLUMNS has no exported factory: add a public function that returns the stage (decision 0019)']
+  const columnsMissing = ['DEMO.COLUMNS has no exported factory: add a public function that returns the stage (decision 0209)']
   const entry = text => stageFindings(repository({...scriptFiles, [`${demo}.ts`]: text}), sdkLibrary).factories
   assert.deepEqual(entry("export {DEMO, tables, defaults} from './demo/pipeline.ts'"), columnsMissing)
   assert.deepEqual(entry("export {DEMO, tables, columns as makeColumns} from './demo/pipeline.ts'"), [])

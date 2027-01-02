@@ -1,6 +1,6 @@
 //! The Swift built-ins' failures, as they report them ([`fail`]): a summary in their own words of what went wrong and
 //! what to do, shared where others read it, and the error itself as the first error's message, which stays in the run's
-//! log (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+//! log (.decisions/0216-shared-summaries-hold-authored-words.md).
 
 use projections_extractor_sdk::{Diagnostic, Failed, fail};
 

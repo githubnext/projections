@@ -1,5 +1,5 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
-import {projectorPalette as shadcnPalette, projectorSurfaces} from '../src/ui/lib/tokens.js'
+import {projectorPalette, projectorSurfaces} from '../src/ui/lib/tokens.js'
 import {closeMenus, inToolbar, openFilter, showAs, story} from './harness.js'
 
 /**
@@ -26,7 +26,7 @@ const resolveColor = (page: Page, color: string) =>
     return resolved
   }, color)
 
-const channels = (name: keyof typeof shadcnPalette, mode: Mode) => shadcnPalette[name][mode === 'dark' ? 1 : 0]
+const channels = (name: keyof typeof projectorPalette, mode: Mode) => projectorPalette[name][mode === 'dark' ? 1 : 0]
 const root = (page: Page, mode: Mode) => page.getByTestId(`${mode}-root`)
 const serif = /(^|,)\s*"?serif"?\s*(,|$)/u
 
@@ -82,7 +82,7 @@ test('the embedding page keeps its own styles', async ({page}) => {
           name => name.startsWith('--pj-') && style.getPropertyValue(name) !== '',
         )
       }),
-    Object.keys(shadcnPalette),
+    Object.keys(projectorPalette),
   )
   expect(leaked).toEqual([])
 
@@ -165,7 +165,7 @@ test('the dark root uses the dark tokens, and both match tokens.ts', async ({pag
           reference.remove()
           return result
         }),
-      {...shadcnPalette, ...projectorSurfaces},
+      {...projectorPalette, ...projectorSurfaces},
     )
     for (const [name, token, reference] of resolved) expect(token, `${mode} --pj-${name}`).toBe(reference)
   }

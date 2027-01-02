@@ -6,7 +6,8 @@ import type {RendererControl} from '@githubnext/projections-renderer-sdk/protoco
 import {comparisonModes, type ComparisonMode} from './modes.js'
 import type {ProjectionController} from './projection/types.js'
 import {isAttributionNotice, subjectAttribution} from './attribution.js'
-import {nothingHiddenTitle} from './scope.js'
+import {nothingHiddenNote} from './scope.js'
+import {hostMessages, type HostMessages} from './messages.js'
 import {zoomControlGroup} from './settings.js'
 
 /** A presentation of the projection: the renderer's, or the host's built-in table or text view. */
@@ -204,13 +205,16 @@ export interface ScopeChoice {
   options: readonly ScopeOption[]
 }
 
-/** What a scope switch offers for the controller's scope and counts. */
-export function scopeChoice(projection: Pick<ProjectionController, 'scope' | 'scopeCounts'>): ScopeChoice {
+/** What a scope switch offers for the controller's scope and counts, its note in the host's `messages` (its English by default). */
+export function scopeChoice(
+  projection: Pick<ProjectionController, 'scope' | 'scopeCounts'>,
+  messages: HostMessages = hostMessages,
+): ScopeChoice {
   const {scope, scopeCounts} = projection
   const scopes: ViewScope[] = scope === 'noise' ? ['changes', 'all', 'noise'] : ['changes', 'all']
   return {
     nothingHidden: !scopeCounts.hidden && scope !== 'noise',
-    noteTitle: `${nothingHiddenTitle} (${scopeCounts.changes.toLocaleString()})`,
+    noteTitle: nothingHiddenNote(scopeCounts.changes, messages),
     options: scopes.map(option => ({
       scope: option,
       label: scopeNames[option].label,

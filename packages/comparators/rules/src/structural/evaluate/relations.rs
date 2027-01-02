@@ -1,66 +1,52 @@
-//! How a generated message says what relates two entities: the relationship kind's verb, as people say it (`depends
-//! on`, `imports`), so a violation reads as a sentence, with what the kind adds (`in development`) after its target.
-//! A kind this table doesn't know is named as it is: `is related to `b` by `calls-into``.
+//! How a generated message says what relates two entities: the catalog's relation messages select their words by the
+//! relationship kind (`depends on`, `imports`, `depends on … in development`), so a violation reads as a sentence. A
+//! kind the catalog doesn't word is named as it is: `is related to `b` by `calls-into``.
 
-use super::code;
-
-/// The relationship kinds built-in extractors write, and how people say them: each kind's verb, and what it adds
-/// after the target.
-const RELATIONS: &[(&str, &str, &str)] = &[
-    ("dependencies", "depends on", ""),
-    ("depends", "depends on", ""),
-    ("depends-on", "depends on", ""),
-    ("depends_on", "depends on", ""),
-    ("dependsOn", "depends on", ""),
-    ("dependency", "depends on", ""),
-    ("requires", "requires", ""),
-    ("devDependencies", "depends on", " in development"),
-    ("dev-dependencies", "depends on", " in development"),
-    ("peerDependencies", "depends on", " as a peer"),
-    ("optionalDependencies", "optionally depends on", ""),
-    ("build-dependencies", "depends on", " to build"),
-    ("imports", "imports", ""),
-    ("import", "imports", ""),
-    ("calls", "calls", ""),
-    ("invokes", "invokes", ""),
-    ("uses", "uses", ""),
-    ("references", "references", ""),
-    ("contains", "contains", ""),
-    ("extends", "extends", ""),
-    ("implements", "implements", ""),
-    ("injects", "injects", ""),
-    ("reads", "reads", ""),
-    ("writes", "writes to", ""),
+/// The relationship kinds built-in extractors write, each with the kind that says its verb plainly: kinds that share
+/// one (`dependencies` and `devDependencies`, "depends on") say it plainly together. The catalog's relation messages
+/// have a variant for each.
+const RELATIONS: &[(&str, &str)] = &[
+    ("dependencies", "dependencies"),
+    ("depends", "dependencies"),
+    ("depends-on", "dependencies"),
+    ("depends_on", "dependencies"),
+    ("dependsOn", "dependencies"),
+    ("dependency", "dependencies"),
+    ("requires", "requires"),
+    ("devDependencies", "dependencies"),
+    ("dev-dependencies", "dependencies"),
+    ("peerDependencies", "dependencies"),
+    ("optionalDependencies", "optionalDependencies"),
+    ("build-dependencies", "dependencies"),
+    ("imports", "imports"),
+    ("import", "imports"),
+    ("calls", "calls"),
+    ("invokes", "invokes"),
+    ("uses", "uses"),
+    ("references", "references"),
+    ("contains", "contains"),
+    ("extends", "extends"),
+    ("implements", "implements"),
+    ("injects", "injects"),
+    ("reads", "reads"),
+    ("writes", "writes"),
 ];
 
-/// A kind's verb and what it adds after the target, when the table knows it.
-fn known(kind: &str) -> Option<(&'static str, &'static str)> {
-    RELATIONS
-        .iter()
-        .find(|(name, _, _)| *name == kind)
-        .map(|(_, verb, qualifier)| (*verb, *qualifier))
+/// The kind that says `kind`'s verb plainly, when the table knows it.
+fn plain(kind: &str) -> Option<&'static str> {
+    RELATIONS.iter().find(|(name, _)| *name == kind).map(|(_, plain)| *plain)
 }
 
-/// `source` related to `target` by the relationships of `kinds` (sorted, distinct), as a clause: `` `a` depends on `b`
-/// `` with what the kind adds after `suffix` (such as ` directly`). Kinds that say the same verb are one; kinds that
-/// say different things, or one this table doesn't know, are named.
-pub(super) fn clause(source: &str, target: &str, kinds: &[&str], suffix: &str) -> String {
-    let relations: Vec<Option<(&str, &str)>> = kinds.iter().map(|kind| known(kind)).collect();
-    let verbs: Vec<&str> = relations.iter().flatten().map(|(verb, _)| *verb).collect();
-    let same = relations.iter().all(Option::is_some) && verbs.windows(2).all(|pair| pair[0] == pair[1]);
-    match (same, verbs.first()) {
-        (true, Some(verb)) => {
-            // Several kinds that share a verb (a dependency in production and in development) say it plainly.
-            let qualifier = match relations.as_slice() {
-                [Some((_, qualifier))] => *qualifier,
-                _ => "",
-            };
-            format!("{source} {verb} {target}{suffix}{qualifier}")
-        }
-        _ => {
-            let named: Vec<String> = kinds.iter().map(|kind| code(kind)).collect();
-            format!("{source} is related to {target}{suffix} by {}", super::and_list(&named))
-        }
+/// The kind a relation message selects its words by (its `kind` argument), for relationships of `kinds` (sorted,
+/// distinct): the only kind, as it is; for several that share a verb (a dependency in production and in
+/// development), the kind that says it plainly; for several that say different things, or one the table doesn't
+/// know, none (`""`), so the message names them all (`kinds`).
+pub(super) fn worded_kind(kinds: &[&str]) -> String {
+    let plains: Vec<Option<&str>> = kinds.iter().map(|kind| plain(kind)).collect();
+    match (kinds, plains.first()) {
+        ([only], _) => (*only).to_owned(),
+        (_, Some(Some(first))) if plains.iter().all(|plain| plain == &Some(*first)) => (*first).to_owned(),
+        _ => String::new(),
     }
 }
 
@@ -75,27 +61,24 @@ pub(super) fn explanation(description: &str) -> String {
 }
 
 #[cfg(test)]
+pub(super) fn kinds() -> impl Iterator<Item = &'static str> {
+    RELATIONS.iter().map(|(kind, _)| *kind)
+}
+
+#[cfg(test)]
 mod tests {
-    use super::{clause, explanation};
+    use super::{explanation, worded_kind};
 
     #[test]
-    fn a_relation_reads_with_its_kinds_verb_or_names_kinds_it_cannot_say() {
-        assert_eq!(clause("`a`", "`b`", &["dependencies"], " directly"), "`a` depends on `b` directly");
-        assert_eq!(
-            clause("`a`", "`b`", &["devDependencies"], " directly"),
-            "`a` depends on `b` directly in development"
-        );
+    fn a_relation_is_worded_by_its_only_kind_or_the_plain_kind_its_kinds_share() {
+        assert_eq!(worded_kind(&["devDependencies"]), "devDependencies");
+        assert_eq!(worded_kind(&["wires"]), "wires");
         // Kinds that share a verb say it once, plainly.
-        assert_eq!(clause("`a`", "`b`", &["dependencies", "devDependencies"], ""), "`a` depends on `b`");
+        assert_eq!(worded_kind(&["dependencies", "devDependencies"]), "dependencies");
+        assert_eq!(worded_kind(&["dev-dependencies", "devDependencies"]), "dependencies");
         // Kinds that say different things, or one without a verb, are named.
-        assert_eq!(
-            clause("`a`", "`b`", &["calls", "imports"], ""),
-            "`a` is related to `b` by `calls` and `imports`"
-        );
-        assert_eq!(
-            clause("`a`", "`b`", &["wires"], " directly"),
-            "`a` is related to `b` directly by `wires`"
-        );
+        assert_eq!(worded_kind(&["calls", "imports"]), "");
+        assert_eq!(worded_kind(&["calls", "wires"]), "");
         assert_eq!(explanation(" Layers "), "Layers.");
         assert_eq!(explanation("Why?"), "Why?");
     }

@@ -8,7 +8,7 @@ import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
-import {prArtifactLinks} from './artifacts.mjs'
+import {prArtifactLinks, unpublishedArtifacts, unpublishedReasons} from './artifacts.mjs'
 import {missingReason} from './base-state.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
 import {comparisonIdentity, shownIdentity} from './identity.mjs'
@@ -207,7 +207,12 @@ function recordedLinks(links) {
   for (const [id, url] of Object.entries(links.prArtifacts ?? {})) {
     if (typeof url === 'string' && new RegExp(`^${escaped(pulls)}\\d+$`, 'u').test(url)) prArtifacts[id] = url
   }
-  return {artifactUrl: artifact(links.artifactUrl), htmlArtifactUrl: artifact(links.htmlArtifactUrl), prArtifacts}
+  return {
+    artifactUrl: artifact(links.artifactUrl),
+    htmlArtifactUrl: artifact(links.htmlArtifactUrl),
+    prArtifacts,
+    prArtifactsUnpublished: unpublishedReasons(links.prArtifactsUnpublished),
+  }
 }
 
 /** `text` matched literally in a regular expression. */
@@ -277,6 +282,7 @@ try {
     artifactUrl: environment.PROJECTIONS_ARTIFACT_URL || undefined,
     htmlArtifactUrl: environment.PROJECTIONS_HTML_ARTIFACT_URL || undefined,
     prArtifacts: prArtifactLinks(environment.PROJECTIONS_PR_ARTIFACTS, {server, repository, number: index.number}),
+    prArtifactsUnpublished: unpublishedArtifacts(environment.PROJECTIONS_PR_ARTIFACTS_UNPUBLISHED),
   }
   const identity = workflowRun ? comparisonIdentity({run: workflowRun, compared: index.head.run, links}) : undefined
   const body = comparisonComment(compared, {images, ...links, runUrl, server, identity})

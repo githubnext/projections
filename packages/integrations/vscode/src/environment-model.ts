@@ -1,6 +1,7 @@
 // The environment and provenance, without VS Code, for tests: preparing a folder's environment through its backend
 // (`POST /api/prepare`, then `GET /api/prepare/:id` until it finishes), the lines its output channel shows, the
 // backend arguments a workspace strategy adds, and the provenance badge an extraction's run earns.
+import {isCanceled} from './canceled.ts'
 import type {Runner} from './runner.js'
 import {noop} from './noop.ts'
 import {msPerSecond, preparePollMs, statusAccepted, statusOk} from './constants.ts'
@@ -8,7 +9,8 @@ import {msPerSecond, preparePollMs, statusAccepted, statusOk} from './constants.
 /** What `POST /api/prepare` and `GET /api/prepare/:id` return. */
 export interface PrepareRun {
   id: string
-  status: 'running' | 'succeeded' | 'failed' | 'cancelled'
+  /** `cancelled` from a CLI before 0.16 (deprecations: runner-cancelled-status). */
+  status: 'running' | 'succeeded' | 'failed' | 'canceled' | 'cancelled'
   revision?: string | null
   events: PrepareEvent[]
   error?: string
@@ -71,7 +73,7 @@ export async function prepareEnvironment(
       const run = response.body as PrepareRun
       for (const event of run.events.slice(shown)) report(eventLine(event))
       shown = run.events.length
-      if (run.status !== 'running') return run
+      if (run.status !== 'running') return isCanceled(run.status) ? {...run, status: 'canceled'} : run
       await new Promise(resolve => {
         setTimeout(resolve, pollMs)
       })

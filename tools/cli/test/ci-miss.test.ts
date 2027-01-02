@@ -33,7 +33,7 @@ test('a job the plan skipped is a likely miss when it passed on the parent commi
     ],
   )
   assert.deepEqual(misses({failed: ['windows']}), [{job: 'windows', verdict: 'no plan'}])
-  // Only a failure on the parent says the job was already broken; a skipped or cancelled one says nothing.
+  // Only a failure on the parent says the job was already broken; a skipped or canceled one says nothing.
   for (const conclusion of ['skipped', 'cancelled']) {
     assert.deepEqual(misses({failed: ['windows'], plan, parent: {windows: conclusion}}), [
       {job: 'windows', verdict: 'skipped, no baseline'},

@@ -62,8 +62,8 @@ Each projection is a folder named for its ID; its rules, a custom comparator and
 a custom renderer go in it too (see
 [a projection's folder](../contracts/definitions.md#a-projections-folder)). A
 repository set up before this layout keeps `service-map.json` and its sibling
-files directly in `.github/projections/`, which still works for one release with
-a warning: `projections migrate` moves them into their folders.
+files directly in `.github/projections/`, which is no longer read:
+`projections migrate` moves them into their folders.
 
 Out of the box, the starter maps your top-level directories so you can verify
 the whole loop before writing custom logic:

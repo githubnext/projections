@@ -1,4 +1,4 @@
-//! An extractor's result file (`.decisions/0070-extractor-result-file.md`): a document published in the file the
+//! An extractor's result file (`docs/contracts/extractor-result.md`): a document published in the file the
 //! request names is the result, and stdout is then only log; one that publishes nothing is read from stdout.
 
 #![cfg(unix)]
@@ -30,8 +30,8 @@ fn repository(script: &str, execution: serde_json::Value) -> tempfile::TempDir {
     };
     git(&["init", "--template=", "--quiet"]);
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/probe.json"),
+    crate::support::write(
+        root.path().join(".projections/probe/projection.json"),
         serde_json::to_vec(&json!({"id": "probe", "renderer": "graph", "execution": execution,
             "extractor": {"command": ["/bin/sh", "-c", format!("{READ} {script}")]}}))
         .unwrap(),

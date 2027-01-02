@@ -39,7 +39,7 @@ import {
 import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
 import {boundaryHeadingWidths} from './boundary-headings.js'
-import {useNeighbourGroups} from './neighbour-groups.js'
+import {useNeighborGroups} from './neighbor-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
 import {cardLabelRuns} from '../../label-runs.js'
@@ -95,7 +95,7 @@ interface Laid {
  * host-driven change emphasis. A dozen or more sibling cards removed (or added)
  * together fold into one card that counts them and opens in place
  * (`foldMassChanges`), as do the Changes scope's neighbour groups
- * (`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
+ * (`useNeighborGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
  * callbacks are held by what they return (`useSettledCallbacks`), so a renderer may pass new functions on every render:
  * only a callback that returns something else lays the graph out again.
  */
@@ -103,7 +103,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
   // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
   const kindLabel = useKindLabel(props.kindLabel)
   const labelRuns = useLabelRuns(props)
-  const grouped = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel, labelRuns})))
+  const grouped = useIdenticalGroups(useMassFolds(useNeighborGroups({...props, kindLabel, labelRuns})))
   const latest = useStillActions(grouped)
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }

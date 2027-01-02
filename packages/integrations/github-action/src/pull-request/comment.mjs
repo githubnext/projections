@@ -2,7 +2,7 @@
 // trusts any of it. Repository text is escaped; the body fits GitHub's limit. No dependencies.
 import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectionId} from '../lib.mjs'
 import {baseState, invalidBaseField} from './base-state.mjs'
-import {invalidPrArtifact} from './artifacts.mjs'
+import {invalidPrArtifact, unpublishedLine} from './artifacts.mjs'
 import {picture} from './picture.mjs'
 import {comparisonRank, invalidRankField, rankLine} from './ranking.mjs'
 import {
@@ -47,7 +47,7 @@ export function checkIndex(index) {
   const fail = why => {
     throw new Error(`The comparison index is invalid: ${why}`)
   }
-  if (index?.format !== 'projections.pull-request-comparison' || index.version !== 0) fail('wrong format')
+  if (index?.format !== 'projections.pull-request-comparison' || index.version !== 1) fail('wrong format')
   if (!/^[\w.-]+\/[\w.-]+$/u.test(index.repository ?? '')) fail('no repository')
   if (!Number.isSafeInteger(index.number) || index.number < 1) fail('no pull request number')
   if (!commitSha.test(index.head?.revision ?? '') || !commitSha.test(index.head?.head ?? '')) fail('no head')
@@ -160,13 +160,24 @@ const tableResult = {
  * artifact's URL (`htmlArtifactUrl`), it links the interactive viewers the index lists. Repository text is escaped;
  * everything fits GitHub's limit.
  * @param {any} index The compare command's index (checkIndex).
- * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact.
+ * With the artifact command's links (`prArtifacts`, by projection ID), each projection links its pull request artifact;
+ * one it couldn't publish this time (`prArtifactsUnpublished`, why by projection ID) says so, and why.
  * With `identity` (comparisonIdentity's line), the comment records the comparison that wrote it after its state.
- * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, runUrl?: string, server?: string, limit?: number, identity?: string}} [options]
+ * @param {{images?: Record<string, string>, artifactUrl?: string, htmlArtifactUrl?: string, prArtifacts?: Record<string, string>, prArtifactsUnpublished?: Record<string, string>, runUrl?: string, server?: string, limit?: number, identity?: string}} [options]
  */
 export function comparisonComment(
   index,
-  {images, artifactUrl, htmlArtifactUrl, prArtifacts, runUrl, server = 'https://github.com', limit = commentLimit, identity} = {},
+  {
+    images,
+    artifactUrl,
+    htmlArtifactUrl,
+    prArtifacts,
+    prArtifactsUnpublished,
+    runUrl,
+    server = 'https://github.com',
+    limit = commentLimit,
+    identity,
+  } = {},
 ) {
   const commit = sha => `[${short(sha)}](${server}/${index.repository}/commit/${sha})`
   const run = id => (id ? ` ([run](${server}/${index.repository}/actions/runs/${id}))` : '')
@@ -222,6 +233,7 @@ export function comparisonComment(
       ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
         ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]
         : []),
+      ...unpublishedLine(prArtifactsUnpublished, projection.id, runUrl),
     ]
     block.push(...quoted(projection.notes))
     const details = projection.text

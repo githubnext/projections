@@ -1,6 +1,15 @@
 # cargo-nextest (https://nexte.st), which CI runs the Rust suites with (`npm run test:rust:nextest`): each test in its
 # own process, in parallel across the workspace's test binaries.
 
+# A test that runs on is stopped, and fails by its name, rather than holding its job until the job's own limit stops
+# it with no test named: on December 31, 2026 one hung for over an hour until `public-product (ubuntu-latest, Rust)`
+# reached its 90 minutes. Sized from every test's longest time in that day's Rust jobs and the two nightlies before it
+# (Linux, macOS and Windows): no test outside the heavy suites below took more than 149 s, so 10 minutes is four times
+# that; a heavy one took at most 544 s, so 30 minutes is three times that, and above the 19 to 21 minutes the long
+# playback took earlier in December (below). The time counts from the test's start, as nextest reports SLOW each period.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 10 }
+
 [test-groups]
 # The .NET suites publish the prebuilt helper and the built-ins' programs once per process, to one directory each: one
 # at a time.
@@ -43,3 +52,20 @@ filter = '''
 | (binary_id(projections-cli::first_party) & test(=every_built_in_extractor_runs_identically_as_a_custom_extractor_command))
 '''
 priority = 50
+
+# The heavy suites: browser snapshots and recordings, every built-in run as a custom extractor, the native toolchain
+# suites and their pinned outputs, the rules comparators against the native default, a page that crashes and is run
+# again, and a viewer restarted on its port. Each is given 30 minutes (see `slow-timeout` above).
+[[profile.default.overrides]]
+filter = '''
+binary_id(projections-cli::snapshot)
+| binary_id(projections-cli::first_party)
+| binary_id(projections-cli::native_tools)
+| binary_id(projections-comparator-rules::default)
+| binary_id(/^projections-extractor-[a-z-]+::output$/)
+| (binary_id(projections-cli) & (
+    test(/^snapshot::recording::/)
+    | test(=check::stage::tests::a_scenario_whose_page_crashes_runs_again_in_fresh_pages)))
+| (binary_id(projections-cli::view) & test(=a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silently_ignored))
+'''
+slow-timeout = { period = "60s", terminate-after = 30 }

@@ -6,7 +6,9 @@ import {addForeignKeys, addManyToMany} from './relations.ts'
 import {addEnums, addTables} from './tables.ts'
 
 import type {ContractJson} from './contract.ts'
-import {contractOptions, read, type ContractRequest, type Options} from './read.ts'
+import type {Options} from './options.ts'
+import {read, type ContractRequest} from './read.ts'
+import {readSnapshot} from './snapshot.ts'
 
 /** A named stage of the package's build. */
 export type ContractStage = Stage<Analysis>
@@ -23,6 +25,8 @@ export const PRISMA = stageNames('prisma', {
   FOREIGN_KEYS: 'foreign-keys',
   /** Adds each many-to-many relation between two tables. */
   MANY_TO_MANY: 'many-to-many',
+  /** Draws documentation tags as data (the Prisma 5–7 reader's `tags()`); not in a default build. */
+  TAGS: 'tags',
 })
 
 /** The extraction's schema. */
@@ -100,11 +104,17 @@ export function absent(options: Options): Extraction {
 }
 
 /**
- * The default entry point: read the revision's contract and build its extraction. `compose` gets the definition's options
- * and returns the pipeline, the default build unless given.
+ * Read the revision's contract (or the snapshot `options.snapshot` names) and build its extraction with
+ * `compose(options)`. `options` are the definition's inputs, parsed (`contractOptions`); `extract` parses them first.
  */
-export async function extract(request: ContractRequest, compose: (options: Options) => Pipeline<Analysis> = defaults): Promise<Extraction> {
-  const options = contractOptions(request)
+export async function extractWith(
+  request: ContractRequest,
+  options: Options,
+  compose: (options: Options) => Pipeline<Analysis> = defaults,
+): Promise<Extraction> {
+  const pipeline = compose(options)
+  if (options.snapshot !== undefined) return readSnapshot(request, options.snapshot)
   const analysis = read(request, options)
-  return analysis === undefined ? absent(options) : build(analysis, compose(options))
+  if (analysis === undefined) return absent(options)
+  else return build(analysis, pipeline)
 }

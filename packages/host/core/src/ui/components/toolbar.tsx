@@ -4,7 +4,7 @@
 // `pj:` classes and `--pj-` tokens the shadcn components use. Radix gives it `role="toolbar"`, one Tab stop and
 // roving focus: arrow keys move between items, Home and End jump to the ends.
 
-import * as React from 'react'
+import type * as React from 'react'
 import * as ToolbarPrimitive from '@radix-ui/react-toolbar'
 import {cn} from '../lib/utils.js'
 

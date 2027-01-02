@@ -30,6 +30,8 @@ mod model;
 mod options;
 mod pipeline;
 mod resolve;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{
     APPROXIMATE, AUTHORITATIVE, DEPENDS_ON, EXTRACTOR, LOCAL, LOCKFILE, LOCKFILE_PATH_SINCE, MANIFEST, METADATA_VERSION, NORMAL, PACKAGE,
@@ -136,6 +138,7 @@ impl<'c> Dependencies<'c> {
     /// The graph stage: each package, with its name, version, source and whether the workspace has it, and each
     /// dependency between two of them, with its name and kinds.
     pub fn draw(&mut self) {
+        let (entities, relationships) = (self.entities.len(), self.relationships.len());
         for package in &self.packages {
             let data =
                 json!({"name": package.name, "version": package.version, "source": package.source, "workspaceMember": package.member});
@@ -151,6 +154,9 @@ impl<'c> Dependencies<'c> {
             edge["data"] = json!({"name": dependency.name, "kinds": dependency.kinds.iter().map(Kind::to_json).collect::<Vec<_>>()});
             self.relationships.push(edge);
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut self.entities[entities..]);
+        projections_extractor_sdk::numbers::mark_data(&mut self.relationships[relationships..]);
     }
 
     /// Adds an entity of `kind`, as the built-in draws them, with what Cargo resolved's confidence. An extension's

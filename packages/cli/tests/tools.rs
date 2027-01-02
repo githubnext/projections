@@ -81,13 +81,13 @@ fn repository(root: &Path) {
         fs::copy(format!("{EXAMPLE}/fixtures/{name}"), root.join("tools/fixtures").join(name)).unwrap();
     }
     fs::write(root.join("tools/priority.comparator.test.yaml"), TESTS).unwrap();
-    fs::write(
-        root.join(".projections/map.json"),
+    crate::support::write(
+        root.join(".projections/map/projection.json"),
         "{\n  \"id\": \"map\",\n  \"title\": \"Repository map\",\n  \"extractor\": \"repository-map\",\n  \"renderer\": \"graph\"\n}\n",
     )
     .unwrap();
-    fs::write(
-        root.join(".projections/deps.json"),
+    crate::support::write(
+        root.join(".projections/deps/projection.json"),
         serde_json::to_vec_pretty(&json!({"id": "deps", "renderer": "graph",
             "extractor": {"command": ["node", "extract.mjs"]},
             "comparator": {"file": "tools/priority.comparator.yaml", "options": {"priority": ["package:@acme/core"]}}}))
@@ -147,9 +147,9 @@ fn directory() -> (tempfile::TempDir, std::path::PathBuf) {
 fn explore_fails_with_why_when_the_definitions_cant_be_read() {
     let (_directory, root) = directory();
     git(&root, &["init", "--template=", "--quiet"]);
-    fs::create_dir_all(root.join("elsewhere")).unwrap();
+    fs::create_dir_all(root.join("elsewhere/schema")).unwrap();
     fs::write(
-        root.join("elsewhere/schema.json"),
+        root.join("elsewhere/schema/projection.json"),
         r#"{"id": "schema", "extractor": "prisma-schema", "renderer": "database"}"#,
     )
     .unwrap();
@@ -164,8 +164,8 @@ fn explore_fails_with_why_when_the_definitions_cant_be_read() {
 
     // Definitions none of which can be read aren't no definitions either: here the only one is a looping symlink.
     fs::remove_file(root.join(".projections")).unwrap();
-    fs::create_dir_all(root.join(".projections")).unwrap();
-    std::os::unix::fs::symlink("schema.json", root.join(".projections/schema.json")).unwrap();
+    fs::create_dir_all(root.join(".projections/schema")).unwrap();
+    std::os::unix::fs::symlink("projection.json", root.join(".projections/schema/projection.json")).unwrap();
     git(&root, &["add", "-A"]);
     git(&root, &["commit", "--quiet", "-m", "Loop"]);
     let error = explore::candidates(&crate::support::runner(root.clone(), false), &root).unwrap_err();
@@ -307,8 +307,8 @@ async fn a_bookmark_saved_before_its_projection_compares_as_the_viewer_shows_it(
     let (_directory, root) = directory();
     repository(&root);
     // Written after both of the bookmark's revisions, and not committed.
-    fs::write(
-        root.join(".projections/late.json"),
+    crate::support::write(
+        root.join(".projections/late/projection.json"),
         r#"{"id": "late", "extractor": "repository-map", "renderer": "graph"}"#,
     )
     .unwrap();
@@ -348,7 +348,7 @@ async fn a_bookmark_saved_before_its_projection_compares_as_the_viewer_shows_it(
 async fn writes_preview_then_confirm_and_refuse_a_stale_preview() {
     let (_directory, root) = directory();
     repository(&root);
-    let definition = root.join(".projections/map.json");
+    let definition = root.join(".projections/map/projection.json");
 
     // Without trust, previews work and writes are refused.
     let untrusted = service(&root, false, false).await;
@@ -385,7 +385,7 @@ async fn writes_preview_then_confirm_and_refuse_a_stale_preview() {
     assert!(other.error && other.text.starts_with("Not written"), "{}", other.text);
     assert!(fs::read_to_string(&definition).unwrap().contains("\"graph\""));
     // The file changed since the preview: refused.
-    fs::write(
+    crate::support::write(
         &definition,
         fs::read_to_string(&definition).unwrap().replace("Repository map", "Map"),
     )

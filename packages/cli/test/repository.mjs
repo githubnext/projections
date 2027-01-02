@@ -1,11 +1,26 @@
 import {execFileSync} from 'node:child_process'
-import {cp, mkdtemp, rm} from 'node:fs/promises'
+import {appendFile, copyFile, cp, mkdir, mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {after} from 'node:test'
 import {fileURLToPath} from 'node:url'
 
 const examples = fileURLToPath(new URL('../../../examples/polyglot/', import.meta.url))
+/** This workspace's Prisma, whose schema engine prisma-schema reads a Prisma 5–7 schema with. */
+const prisma = fileURLToPath(new URL('../../../node_modules/prisma/', import.meta.url))
+
+/**
+ * Installs the project's Prisma in the repository at `root`, as `npm ci` would for prisma-schema: the workspace's
+ * schema engine and its manifest, in `node_modules`, which Git ignores there.
+ */
+export async function installPrisma(root) {
+  for (const file of ['package.json', 'build/prisma_schema_build_bg.wasm']) {
+    await mkdir(path.dirname(path.join(root, 'node_modules/prisma', file)), {recursive: true})
+    await copyFile(path.join(prisma, file), path.join(root, 'node_modules/prisma', file))
+  }
+  await mkdir(path.join(root, '.git/info'), {recursive: true})
+  await appendFile(path.join(root, '.git/info/exclude'), 'node_modules\n')
+}
 
 /** Runs Git in `root` without hooks. */
 export const git = (root, ...args) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], {cwd: root, encoding: 'utf8'})

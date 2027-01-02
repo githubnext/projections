@@ -274,7 +274,7 @@ export const VolatileSchema = define(
 /**
  * The JSON Schema of a `Presentation` declaration, the extraction schema's `$defs/presentation`: a whole top-level
  * `data` field the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
- * fields a comparison judges, optionally for some kinds of one collection (decision 0074).
+ * fields a comparison judges, optionally for some kinds of one collection (decision 0211).
  */
 export const PresentationSchema = define(
   document,
@@ -347,7 +347,8 @@ export const ExtractionSchema = define(
           maxItems: maxMissingInputs,
           uniqueItems: true,
           description:
-            "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest.",
+            "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. " +
+            "The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version.",
         }),
       ),
       presence: Type.Optional(

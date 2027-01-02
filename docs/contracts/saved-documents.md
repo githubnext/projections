@@ -16,7 +16,9 @@ extraction in a saved document with `format: "projections.extraction"` and
     "extractor": {"id": "...", "version": "...", "release": "0.4.0"},
     "definition": {}, "definitionDigest": "sha256:<hex>",
     "configuration": {"declared": ["rewrite.yml"], "files": [{"path": "rewrite.yml", "sha256": "<hex>"}]},
-    "reproducibility": "local", "limitations": [], "toolchain": {},
+    "reproducibility": "local", "limitations": ["..."],
+    "limitationEntries": [{"message": "...", "words": [{"id": "cli.isolation", "args": {"isolation": "none"}}]}],
+    "toolchain": {},
     "execution": {"source": "local-git-objects", "fidelity": "exact", "tree": "<sha>"},
     "generated": {"values": 128, "reused": 126, "sources": ["local"]}
   },
@@ -31,6 +33,21 @@ built-in extractor's `extractor.version` is its identity version, which changes
 whenever a release changes how it writes IDs (see
 [structural rules](structural-rules.md#identity-versions)); a command extractor
 is `unversioned`.
+
+`limitationEntries` lists what the run left out or relied on, in order: each
+limitation's English (`message`) and, where the CLI wrote it, its words
+(`words`), a message of the CLI's catalog
+([`packages/cli/messages/en.json`](../../packages/cli/messages/en.json)) with
+its arguments, which hosts word in the viewer's language
+([0222](../../.decisions/0222-words-chosen-at-the-edge.md)). A warning the
+extractor reported is the message `cli.extractor-warned`, whose `warning`
+argument is the extractor's own words. `limitations` says the same limitations
+in English alone. It is deprecated for `limitationEntries`
+([replacing a field](../maintainers/schema-publishing.md#replacing-a-field)):
+the CLI writes both, and a reader prefers the entries, reading `limitations`
+only in an extraction saved before Projections recorded them. Read what a
+limitation says from its words (its message ID and arguments), never from its
+English.
 
 `revision` names exactly what was extracted. A `commit` revision is clean
 (`dirty: false`) and its `ref` is its full commit, never a branch, tag or
@@ -289,9 +306,9 @@ When the Action's `snapshots` input is enabled, PNG snapshots are uploaded to a
 separate artifact named `projections-snapshots` (`<artifact-name>-snapshots`),
 never mixed into `projections` (which must contain only the files listed in its
 manifest). Its `snapshots.json` (`format: "projections.snapshots"`,
-`version: 0`) repeats the manifest's `subject` and lists each image as
-`{"id", "theme": "light" | "dark", "path", "sha256", "notes"?}`, alongside any
-`skipped` and `failed` projections. `notes` lists what the CLI noted while
+`version: 1`) repeats the manifest's `subject` and lists each image as
+`{"id", "colorMode": "light" | "dark", "path", "sha256", "notes"?}`, alongside
+any `skipped` and `failed` projections. `notes` lists what the CLI noted while
 drawing the image as `{"severity": "note" | "warning", "message"}`, such as a
 warning that it scaled a wide projection down until its text may be too small to
 read; the run shows each warning too. Snapshot artifacts are purely

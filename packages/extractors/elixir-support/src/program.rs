@@ -1,4 +1,4 @@
-//! Interim (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its Elixir
+//! Interim (`docs/builtins/README.md#interim-bundling`): the bridge from a Rust built-in to its Elixir
 //! extractor, deleted when the Elixir extractors publish to hex.pm and move out of the CLI.
 //!
 //! An Elixir built-in is a program (`packages/extractors/sdk-elixir/cmd/<id>/main.exs`) composing its library's
@@ -57,13 +57,17 @@ const VM_VARIABLES: [&str; 11] = [
     "ext_libs",
 ];
 
+/// `erl` as the `elixir` script runs it: on Windows `elixir.bat` runs `erl.exe` by that name, which is found as it is,
+/// never through `PATHEXT` (an `erl.com` beside it isn't what runs).
+const ERL: &str = if cfg!(windows) { "erl.exe" } else { "erl" };
+
 /// The programs the `elixir` script and `erl` run by name (`elixir.bat` on Windows), and `git`, which the SDK runs to
 /// read a commit from Git objects: the only ones on the program's `PATH`, each found outside the examined repository
 /// ([`launcher::search_path`]).
 const SEARCHED: &[&str] = if cfg!(windows) {
-    &["erl", "reg", "findstr", "git"]
+    &[ERL, "reg", "findstr", "git"]
 } else {
-    &["erl", "dirname", "basename", "readlink", "git"]
+    &[ERL, "dirname", "basename", "readlink", "git"]
 };
 
 /// What runs a program: its arguments are the program and the directories of Elixir it needs (the SDK's `lib` and each

@@ -1,8 +1,10 @@
 //! `values` and `same-value`: a list field's values, and agreement on one value.
 
-use super::{Evaluation, Subject, Violation, and_list, code, value_code};
+use super::words::{VALUE_FORBIDDEN, VALUE_OUTSIDE, VALUES_DIFFER, value_text};
+use super::{Evaluation, Subject, Violation, code};
 use crate::structural::model::*;
 use crate::structural::read::sorted;
+use projections_engine::messages::Message;
 use serde_json::{Value, json};
 
 impl Subject<'_> {
@@ -43,28 +45,21 @@ impl Subject<'_> {
                 reported = true;
                 let id = self.entity_id(index).to_owned();
                 let keys = json!({"entity": id, "field": field.text, "value": value});
-                let message = match mode {
-                    ValuesMode::NoneOf(listed) => format!(
-                        "{} has {} in `{}`, one of {} ({}).",
-                        code(self.entity_name(index)),
-                        value_code(&value),
-                        field.text,
-                        and_list(&listed.iter().map(value_code).collect::<Vec<_>>()),
-                        rule.id
-                    ),
-                    ValuesMode::SubsetOf(listed) => format!(
-                        "{} has {} in `{}`, outside {} ({}).",
-                        code(self.entity_name(index)),
-                        value_code(&value),
-                        field.text,
-                        and_list(&listed.iter().map(value_code).collect::<Vec<_>>()),
-                        rule.id
-                    ),
+                let (words_id, listed) = match mode {
+                    ValuesMode::NoneOf(listed) => (VALUE_FORBIDDEN, listed),
+                    ValuesMode::SubsetOf(listed) => (VALUE_OUTSIDE, listed),
                 };
-                let message = self.custom_message(rule, &keys, &[("item", &self.entity_values[index])], message)?;
+                let message = Message::new(words_id)
+                    .arg("entity", self.entity_name(index))
+                    .arg("value", value_text(&value))
+                    .arg("field", field.text.as_str())
+                    .arg("listed", listed.iter().map(value_text).collect::<Vec<_>>())
+                    .arg("rule", rule.id.as_str());
+                let (message, words) = self.custom_message(rule, &keys, &[("item", &self.entity_values[index])], message)?;
                 evaluation.violations.push(Violation {
                     keys,
                     message,
+                    words,
                     entities: vec![id],
                     relationships: Vec::new(),
                     indexes: Vec::new(),
@@ -95,17 +90,16 @@ impl Subject<'_> {
         let distinct = sorted(values);
         if distinct.len() > 1 {
             let keys = json!({"field": field.text, "value": distinct});
-            let message = format!(
-                "The selected entities hold {} values of `{}`: {} ({}).",
-                distinct.len(),
-                field.text,
-                and_list(&distinct.iter().map(value_code).collect::<Vec<_>>()),
-                rule.id
-            );
-            let message = self.custom_message(rule, &keys, &[], message)?;
+            let message = Message::new(VALUES_DIFFER)
+                .arg("count", distinct.len())
+                .arg("field", field.text.as_str())
+                .arg("values", distinct.iter().map(value_text).collect::<Vec<_>>())
+                .arg("rule", rule.id.as_str());
+            let (message, words) = self.custom_message(rule, &keys, &[], message)?;
             evaluation.violations.push(Violation {
                 keys,
                 message,
+                words,
                 entities,
                 relationships: Vec::new(),
                 indexes: Vec::new(),

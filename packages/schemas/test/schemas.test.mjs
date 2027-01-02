@@ -95,13 +95,14 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'vocabularies/runtime-policy',
     'vocabularies/scenarios',
   ])
-  // Every name has version 0; only the artifact manifest has a later major.
+  // Every name has version 0; only the artifact manifest and the CLI's screenshot output have a later major.
   assert.deepEqual(
     published.filter(({version}) => version > 0),
     [
       {name: 'artifact', version: 1},
       {name: 'artifact', version: 2},
       {name: 'artifact', version: 3},
+      {name: 'cli/screenshot', version: 1},
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
@@ -246,6 +247,11 @@ test('public schemas accept extractions, any-language extractors, component defi
   assert.equal(validate('definition', {...definition, comparator: '.github/projections/deps/comparator.yaml'}), true)
   assert.equal(validate('definition', {...definition, comparator: {file: 'comparator.yml'}}), true)
   assert.equal(validate('extraction-document', document), true)
+  // Its limitations as entries alone, as writers will write them (docs/maintainers/schema-publishing.md#replacing-a-field), but never neither.
+  const {limitations, ...unlisted} = document.provenance
+  const entries = {...unlisted, limitationEntries: limitations.map(message => ({message}))}
+  assert.equal(validate('extraction-document', {...document, provenance: entries}), true)
+  assert.equal(validate('extraction-document', {...document, provenance: unlisted}), false)
   assert.equal(
     validate('extractor-request', {
       protocolVersion: 0,
@@ -962,5 +968,23 @@ test('the rules schema gives each body its own exception keys, and transitive ru
     file([{...rule(never), values: values.values}]),
   ]) {
     assert.equal(validate('rules', invalid), false, JSON.stringify(invalid))
+  }
+})
+
+test("a failed extractor's report carries its SDK's words beside its message, and only messages of that shape", () => {
+  const report = {
+    code: 'EXTRACTOR_FAILED',
+    message: 'Extractor api exited with exit status: 1: Reading the packages failed: npm exited with exit code 1',
+    diagnostics: [],
+  }
+  const failed = words => ({format: 'projections.error', version: 0, error: {...report, ...(words ? {words} : {})}})
+  const words = [
+    {id: 'sdk.purpose-failed', args: {purpose: 'Reading the packages'}},
+    {id: 'sdk.tool-exited', args: {tool: 'npm', code: '1'}},
+  ]
+  assert.equal(validate('cli/error', failed(words)), true)
+  assert.equal(validate('cli/error', failed()), true)
+  for (const wrong of [[], [{id: 'tool-exited', args: {}}], [{id: 'sdk.tool-exited'}], Array.from({length: 5}, () => words[1])]) {
+    assert.equal(validate('cli/error', failed(wrong)), false, JSON.stringify(wrong))
   }
 })

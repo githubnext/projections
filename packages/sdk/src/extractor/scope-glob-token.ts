@@ -8,7 +8,16 @@ export type Token =
   | {kind: 'recursiveSuffix'}
   | {kind: 'recursiveZeroOrMore'}
   | {kind: 'class'; negated: boolean; ranges: [string, string][]}
-  | {kind: 'alternates'; branches: Token[][]}
+  | {kind: 'alternates'; branches: Token[][]; written: Written}
+
+/**
+ * What the runner's matcher writes for a token in its regular expression: how many items it adds to the sequence it's
+ * in, and how deep the deepest of them nests.
+ */
+export interface Written {
+  items: number
+  nesting: number
+}
 
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
 export class Unparsed extends Error {}

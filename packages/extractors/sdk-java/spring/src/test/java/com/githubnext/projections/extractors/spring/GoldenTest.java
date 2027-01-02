@@ -32,6 +32,9 @@ public final class GoldenTest {
     private static final Map<String, String> JAVA_SUMMARY =
             Map.of("untrusted", "The extractor failed with java.lang.IllegalStateException");
 
+    /** The words of each summary {@link #JAVA_SUMMARY} gives, the SDKs' messages that say it. */
+    private static final String JAVA_WORDS = "[{\"id\":\"sdk.extractor-failed-with-type\",\"args\":{\"type\":\"java.lang.IllegalStateException\"}}]";
+
     /**
      * The one accepted difference in an extraction, by case: a snapshot that lists its items out of order. The Rust SDK
      * writes them as the snapshot lists them, the Java SDK's finish in order of ID; the Engine sorts them as it reads
@@ -80,6 +83,7 @@ public final class GoldenTest {
         if (summary != null) {
             assertEqual("The extractor failed", golden.object("failure").string("summary"));
             golden.object("failure").put("summary", JsonString.of(summary));
+            golden.object("failure").put("words", Json.parse(JAVA_WORDS));
         } else if (SORTED_BY_THE_JAVA_SDK.contains(name)) {
             JsonObject sorted = inOrderOfId(golden.deepCopy());
             assertTrue(!CanonicalJson.write(sorted).equals(CanonicalJson.write(golden)), name + "'s golden lists its items out of order");

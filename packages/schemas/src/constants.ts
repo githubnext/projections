@@ -327,6 +327,12 @@ export const maxArtifactProjections = 60
  * renderer, whose output is one self-contained document, or a module and a stylesheet, with its notices.
  */
 export const artifactDocumentsPerProjection = 6
+/**
+ * The largest `embedded_html` pull request artifact body GitHub accepts, in bytes: 1 MiB, measured on 2026-12-31
+ * (1,048,576 bytes are taken, one more gets a 422). GitHub lowered it from at least 16 MiB on 2026-12-30, between 18:54
+ * and 21:57 UTC. The CLI writes a `--pr-artifact` page under it when it can, and the Action publishes none over it.
+ */
+export const maxPullRequestArtifactBytes = mebibyte
 /** The comparator contract's per-file ceiling. */
 export const maxArtifactComparatorBytes = mebibyte
 /**
@@ -397,3 +403,19 @@ export const sdkMaxErrorBytes = 16 * kibibyte
  * letters, digits and underscores, optionally followed by a parenthesized suffix as in Windows' `ProgramFiles(x86)`.
  */
 export const environmentVariableName = String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`
+
+// Producers' structured messages (`words`, decision 0222): a message in a producer's catalog by its ID and arguments,
+// which hosts word in the viewer's language beside the English the producer wrote.
+
+/** The most messages one `words` list shows together, in order. */
+export const maxWordsMessages = 4
+/** The longest message ID (`rules.relation-forbidden`), in characters. */
+export const maxMessageIdLength = 128
+/** The most arguments one message takes. */
+export const maxMessageArguments = 32
+/** The longest argument name, in characters. */
+export const maxMessageArgumentNameLength = 64
+/** The most items a list argument holds: every item of an extraction, the most a list of its names can name. */
+export const maxMessageArgumentItems = maxRelationships
+/** A message ID: its producer, a dot and a kebab-case name (`rules.value-outside`, `engine.duplicate-id`). */
+export const messageIdPattern = String.raw`^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$`

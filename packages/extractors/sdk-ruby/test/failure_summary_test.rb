@@ -19,6 +19,7 @@ class FailureSummaryTest < Minitest::Test
     end
 
     assert_equal "A command exited with exit code 3", Summary.of(error)
+    assert_equal [{"id" => "sdk.command-exited", "args" => {"code" => 3}}], Summary.with_words(error).last
     assert_equal "Cannot fetch: A command exited with exit code 3",
                  Summary.of(raised("Cannot fetch: #{error.message}", error), :messages)
   end

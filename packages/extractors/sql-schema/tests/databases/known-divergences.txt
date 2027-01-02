@@ -6,7 +6,7 @@
 # divergence can hold " | " (a bitwise OR), the reason can't. The test fails on a divergence it doesn't list,
 # and on one it lists that no longer diverges as listed.
 #
-# It's recorded debt (decision 0011): a line records a gap main's model already has, added with the case or
+# It's recorded debt (AGENTS.md): a line records a gap main's model already has, added with the case or
 # generator that first finds it. A change never adds a line for a divergence it introduces; it fixes it. A fix removes
 # its lines.
 

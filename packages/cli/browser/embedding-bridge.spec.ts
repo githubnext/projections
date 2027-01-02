@@ -134,7 +134,7 @@ for (const kind of ['html', 'artifact'] as const) {
     expect(ready).toMatchObject({
       protocol: 'projections-embed',
       version: 1,
-      capabilities: ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-colors'],
+      capabilities: ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-seed'],
       projection: {id: 'deps', title: 'Dependencies'},
     })
     expect(ready?.revisions).toEqual(expect.any(Object))
@@ -170,15 +170,15 @@ for (const kind of ['html', 'artifact'] as const) {
     await marker.click()
     await expect.poll(() => sent(tab, 'annotationActivate')).toContainEqual(expect.objectContaining({anchor, anchors: [anchor]}))
 
-    // A theme recolors the artifact from its colors; a value that isn't a color changes nothing.
-    await send(tab, envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': '#123456', 'fgColor-default': '#fafafa'}}))
+    // A theme seed recolors the artifact; a value that isn't a color changes nothing.
+    await send(tab, envelope('theme', {colorMode: 'dark', seed: {dark: {background: '#123456', text: '#fafafa'}}}))
     const artifact = artifactFrame(tab)
     await expect
       .poll(() => artifact.evaluate(() => document.documentElement.classList.contains('pi-app-theme')), {timeout: 15_000})
       .toBe(true)
     const background = () => artifact.evaluate(() => getComputedStyle(document.querySelector('.pj-root') ?? document.body).backgroundColor)
     await expect.poll(background).toBe('rgb(18, 52, 86)')
-    await send(tab, envelope('theme', {colorMode: 'light', tokens: {'bgColor-default': 'url(https://example.invalid/x.png)'}}))
+    await send(tab, envelope('theme', {colorMode: 'light', seed: {light: {background: 'url(https://example.invalid/x.png)'}}}))
 
     // anchorStatus says which stored anchors are still there, with the digest to compare a comment's against.
     const gone = anchor.replace(/[^.]+$/u, 'package%3Anowhere')
@@ -197,11 +197,12 @@ for (const kind of ['html', 'artifact'] as const) {
       )
     // The theme sent before the query, whose value isn't a color, changed nothing.
     expect(await background()).toBe('rgb(18, 52, 86)')
-    // colors, keyed as a seed's mode is, recolor it as tokens do.
-    await send(tab, envelope('theme', {colorMode: 'dark', colors: {background: '#204060', text: '#fafafa'}}))
+    // A later seed recolors it again; the former tokens are refused whole, changing nothing.
+    await send(tab, envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': '#ff0000'}}))
+    await send(tab, envelope('theme', {colorMode: 'dark', seed: {dark: {background: '#204060', text: '#fafafa'}}}))
     await expect.poll(background).toBe('rgb(32, 64, 96)')
     // A color the browser wouldn't take (no `/` before the alpha) changes nothing, though a lenient reading has numbers.
-    await send(tab, envelope('theme', {colorMode: 'dark', colors: {background: 'rgb(12 34 56 1)'}}))
+    await send(tab, envelope('theme', {colorMode: 'dark', seed: {dark: {background: 'rgb(12 34 56 1)'}}}))
     // The bridge handles messages in order: once the query after it is answered, the theme was handled.
     await send(tab, envelope('query', {anchors: [anchor], id: 'after-malformed'}))
     await expect.poll(async () => (await sent(tab, 'anchorStatus')).some(message => message.id === 'after-malformed')).toBe(true)
@@ -211,16 +212,16 @@ for (const kind of ['html', 'artifact'] as const) {
 }
 
 /**
- * A shadcn-style dark palette as a host exposes it (Orca's `--orca-*` tokens), in `oklch()`, mapped onto the bridge's
- * token names. The accent is a saturated blue outside sRGB.
+ * A dark seed mode as a host's design system exposes its colors (Orca's `--orca-*` variables), in `oklch()`. The accent
+ * is a saturated blue outside sRGB.
  */
-const oklchPalette = {
-  'bgColor-default': 'oklch(0.145 0 0)',
-  'fgColor-default': 'oklch(0.985 0 0)',
-  'fgColor-muted': 'oklch(0.708 0 0)',
-  'borderColor-default': 'oklch(0.269 0 0)',
-  'fgColor-accent': 'oklch(0.488 0.243 264.376)',
-  'focus-outlineColor': 'oklch(0.556 0 0)',
+const oklchMode = {
+  background: 'oklch(0.145 0 0)',
+  text: 'oklch(0.985 0 0)',
+  muted: 'oklch(0.708 0 0)',
+  border: 'oklch(0.269 0 0)',
+  accent: 'oklch(0.488 0.243 264.376)',
+  focus: 'oklch(0.556 0 0)',
 }
 
 test('a theme in oklch() recolors the artifact from the sRGB colors the browser resolves, never from the text sent', async ({
@@ -231,7 +232,7 @@ test('a theme in oklch() recolors the artifact from the sRGB colors the browser 
   await expect(renderer(tab).locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
   await send(tab, envelope('hello'))
   await expect.poll(() => sent(tab, 'ready'), {timeout: 15_000}).toHaveLength(1)
-  await send(tab, envelope('theme', {colorMode: 'dark', tokens: oklchPalette}))
+  await send(tab, envelope('theme', {colorMode: 'dark', seed: {dark: oklchMode}}))
   const artifact = artifactFrame(tab)
   await expect
     .poll(() => artifact.evaluate(() => document.documentElement.classList.contains('pi-app-theme')), {timeout: 15_000})
@@ -277,12 +278,12 @@ test('a theme in oklch() recolors the artifact from the sRGB colors the browser 
     context.fillRect(0, 0, 1, 1)
     const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
     return `rgb(${r} ${g} ${b})`
-  }, oklchPalette['fgColor-accent'])
-  const {'fgColor-accent': _accent, ...withoutAccent} = oklchPalette
-  await send(tab, envelope('theme', {colorMode: 'dark', tokens: {...withoutAccent, 'fgColor-default': '#f0f0f0'}}))
+  }, oklchMode.accent)
+  const {accent: _accent, ...withoutAccent} = oklchMode
+  await send(tab, envelope('theme', {colorMode: 'dark', seed: {dark: {...withoutAccent, text: '#f0f0f0'}}}))
   await expect.poll(() => variable('--pj-foreground')).toBe('#f0f0f0')
   const fallback = await variable('--pj-lens')
-  await send(tab, envelope('theme', {colorMode: 'dark', tokens: {...oklchPalette, 'fgColor-accent': resolved}}))
+  await send(tab, envelope('theme', {colorMode: 'dark', seed: {dark: {...oklchMode, accent: resolved}}}))
   await expect.poll(() => variable('--pj-foreground')).toBe('#fafafa')
   expect(await variable('--pj-lens')).toBe(lens)
   expect(lens).not.toBe(fallback)

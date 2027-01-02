@@ -1,6 +1,12 @@
 //! A tool's stdout over the limit it was held to, and what raises that limit.
 
 use super::MAX_STDOUT;
+use crate::words::{TOOL_OUTPUT_TOO_LARGE, english};
+use projections_engine::messages::Message;
+
+/// The setting of a command that bounds its stdout below the extraction's limit, as this SDK names it
+/// ([`crate::ToolCommand::max_stdout`]).
+const SETTING: &str = "max_stdout";
 
 /// A tool that wrote more to stdout than the extraction may read, or than its command allowed
 /// ([`crate::ToolCommand::max_stdout`]): not a missing or broken tool, so its error says which setting raises the limit.
@@ -17,62 +23,33 @@ pub struct TooMuchOutput {
     pub extraction_limit: Option<usize>,
 }
 
-impl std::fmt::Display for TooMuchOutput {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match (self.written, self.extraction_limit) {
-            (Some(written), Some(extraction)) if written <= extraction => write!(
-                formatter,
-                "{} wrote {written} bytes ({}) to stdout, more than the command's limit of {} bytes ({}), which its \
-                 max_stdout sets: set max_stdout to at least {written} (it may be up to the extraction's limit of \
-                 {extraction} bytes, {})",
-                self.tool,
-                size_text(written),
-                self.limit,
-                size_text(self.limit),
-                size_text(extraction)
-            ),
-            (Some(written), Some(_)) => write!(
-                formatter,
-                "{} wrote {written} bytes ({}) to stdout, more than the command's limit of {} bytes ({}), which its \
-                 max_stdout sets: set max_stdout and execution.maxOutputBytes to at least {written} \
-                 (execution.maxOutputBytes may be up to {MAX_STDOUT}, {})",
-                self.tool,
-                size_text(written),
-                self.limit,
-                size_text(self.limit),
-                size_text(MAX_STDOUT)
-            ),
-            (Some(written), None) => write!(
-                formatter,
-                "{} wrote {written} bytes ({}) to stdout, more than the extraction's limit of {} bytes ({}), which \
-                 execution.maxOutputBytes sets: set execution.maxOutputBytes to at least {written} (it may be up to \
-                 {MAX_STDOUT}, {})",
-                self.tool,
-                size_text(written),
-                self.limit,
-                size_text(self.limit),
-                size_text(MAX_STDOUT)
-            ),
-            (None, _) => write!(
-                formatter,
-                "{} wrote more than {MAX_STDOUT} bytes ({}) to stdout, the most execution.maxOutputBytes may allow: \
-                 narrow what the projection extracts (its inputs or execution.scope) or split it into several",
-                self.tool,
-                size_text(MAX_STDOUT)
-            ),
+impl TooMuchOutput {
+    /// What it says, as the SDKs' message: which limit it wrote past (`over`), and which setting raises it.
+    pub(crate) fn message(&self) -> Message {
+        let message = Message::new(TOOL_OUTPUT_TOO_LARGE)
+            .arg("tool", self.tool.as_str())
+            .arg("setting", SETTING)
+            .arg("most", MAX_STDOUT);
+        let Some(written) = self.written else {
+            return message.arg("over", "most");
+        };
+        let over = match self.extraction_limit {
+            Some(extraction) if written <= extraction => "command",
+            Some(_) => "command-and-extraction",
+            None => "extraction",
+        };
+        let message = message.arg("over", over).arg("written", written).arg("limit", self.limit);
+        match self.extraction_limit {
+            Some(extraction) => message.arg("extraction", extraction),
+            None => message,
         }
     }
 }
 
-impl std::error::Error for TooMuchOutput {}
-
-/// `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`.
-fn size_text(bytes: usize) -> String {
-    const MIB: usize = 1024 * 1024;
-    match bytes {
-        _ if bytes >= MIB && bytes.is_multiple_of(MIB) => format!("{} MiB", bytes / MIB),
-        _ if bytes >= MIB => format!("{:.1} MiB", bytes as f64 / MIB as f64),
-        _ if bytes >= 1024 => format!("{} KiB", bytes / 1024),
-        _ => format!("{bytes} bytes"),
+impl std::fmt::Display for TooMuchOutput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&english(&self.message()))
     }
 }
+
+impl std::error::Error for TooMuchOutput {}

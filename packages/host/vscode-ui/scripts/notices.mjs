@@ -1,4 +1,4 @@
-// Writes THIRD_PARTY_NOTICES.md: the licences of the third-party packages the VS Code UI bundles into a browser app
+// Writes THIRD_PARTY_NOTICES.md: the licenses of the third-party packages the VS Code UI bundles into a browser app
 // (VSCode Elements and Lit, MIT and BSD-3-Clause) and the codicons it draws (font and icons CC BY 4.0, code MIT).
 //   node scripts/notices.mjs           writes the file
 //   node scripts/notices.mjs --check   fails when the file is out of date

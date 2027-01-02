@@ -4,7 +4,7 @@
 Run it from anywhere: `python3 tools/scripts/tokens/calibrate.py --estimator <version>`. A version that main already
 has is shipped and never changes, so it refuses one; a recalibration is a new version. It needs network access, and
 never in the product: it makes a virtual environment under target/tokens-calibration/ with the pinned packages in
-requirements.txt (pip honours PIP_INDEX_URL), downloads OpenAI's o200k and cl100k encodings (through tiktoken) and
+requirements.txt (pip honors PIP_INDEX_URL), downloads OpenAI's o200k and cl100k encodings (through tiktoken) and
 Gemma 3's SentencePiece model, the tokenizer Gemini shares (pinned by commit and SHA-256), counts Claude's tokens with
 Anthropic's free count_tokens endpoint (claude.py: it needs an API key, and caches every count), and assembles a corpus
 from this repository's own files (MIT), public-domain books from Project Gutenberg, translations of the Universal

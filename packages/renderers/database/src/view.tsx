@@ -90,7 +90,7 @@ export function DatabaseRenderer(given: RendererProps<typeof accepts>) {
   // Folds stay open, and the schema glides as one opens, while the same document is shown.
   const document = given.filtered === false ? undefined : (given.scope?.all ?? given.model)
   // A schema's tables share one namespace: removed together, they fold whatever their foreign keys reach.
-  const folding = useMassFolds(given, document ?? given.model, {byNeighbours: false})
+  const folding = useMassFolds(given, document ?? given.model, {byNeighbors: false})
   return (
     <FoldAliases value={folding.aliases}>
       <Schema props={folding.props} document={document} />

@@ -27,7 +27,7 @@ import {
 import {WithProjection} from '../../src/controller.js'
 import {sampleRendererDetails} from '../../src/renderer-details.js'
 import {withDefaultFrame} from '../../src/default-frame.js'
-import {themeOf} from '../../src/theme.js'
+import {colorModeOf} from '../../src/color-mode.js'
 import {preparedLoader, sampleAnnotations, scenarioArgTypes, scenarioFixture, type Loaded, type ScenarioArgs} from '../../src/stories.js'
 
 /**
@@ -51,7 +51,7 @@ export const Table: Story = {
   render: (args, {globals, loaded}) => (
     <WithProjection
       prepared={(loaded as Required<Loaded>).prepared}
-      colorMode={themeOf(globals)}
+      colorMode={colorModeOf(globals)}
       options={args.annotations ? {annotations: sampleAnnotations(scenarioFixture(args))} : {}}
     >
       {(p, marks) => (
@@ -87,7 +87,7 @@ export const RendererDetails: Story = {
 export const Text: Story = {
   name: 'TextView',
   render: (args, {globals, loaded}) => (
-    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={themeOf(globals)}>
+    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={colorModeOf(globals)}>
       {(p, marks) => (
         <TextView
           subject={p.subject}
@@ -129,7 +129,7 @@ export const Controls: Story = {
   name: 'RendererControls',
   args: {scenario: 'code-statistics/languages'},
   render: (args, {globals, loaded}) => (
-    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={themeOf(globals)}>
+    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={colorModeOf(globals)}>
       {p => (
         <div className="sb-stack">
           <RendererControls projection={p} />
@@ -146,7 +146,7 @@ export const PlaybackBlock: Story = {
   render: (args, {globals, loaded}) => (
     <WithProjection
       prepared={(loaded as Required<Loaded>).prepared}
-      colorMode={themeOf(globals)}
+      colorMode={colorModeOf(globals)}
       options={{initialMode: 'animated', initialProgress: 0.4}}
     >
       {p => <Playback projection={p} beforeLabel="Before" afterLabel="After" />}
@@ -159,7 +159,7 @@ export const PlayButtonBlock: Story = {
   render: (args, {globals, loaded}) => (
     <WithProjection
       prepared={(loaded as Required<Loaded>).prepared}
-      colorMode={themeOf(globals)}
+      colorMode={colorModeOf(globals)}
       options={{initialMode: 'animated', initialProgress: 0}}
     >
       {p => (
@@ -195,7 +195,7 @@ function ShowAsExample({projection: p}: {projection: ProjectionController}) {
 export const ShowAsBlocks: Story = {
   name: 'ShowAs, ShowAsChip and SettingsMenu with Show as',
   render: (args, {globals, loaded}) => (
-    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={themeOf(globals)}>
+    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={colorModeOf(globals)}>
       {p => <ShowAsExample projection={p} />}
     </WithProjection>
   ),
@@ -242,7 +242,7 @@ function CustomToolbar({projection: p}: {projection: ProjectionController}) {
 export const CustomToolbarComposition: Story = {
   name: 'A custom toolbar around ProjectionStage',
   render: (args, {globals, loaded}) => (
-    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={themeOf(globals)}>
+    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={colorModeOf(globals)}>
       {p => <CustomToolbar projection={p} />}
     </WithProjection>
   ),
@@ -251,7 +251,7 @@ export const CustomToolbarComposition: Story = {
 export const ModeSwitchBlock: Story = {
   name: 'ModeSwitch',
   render: (args, {globals, loaded}) => (
-    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={themeOf(globals)}>
+    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={colorModeOf(globals)}>
       {p => (
         <div className="sb-stack">
           <div className="sb-row">
@@ -289,7 +289,7 @@ export const ToolbarBlocks: Story = {
   // The prebuilt views offer table and text in Settings; `ViewSwitch` remains for custom hosts that want tabs.
   name: 'ZoomControls, ViewSwitch, FilterButton, SettingsMenu, InfoButton and FullscreenButton',
   render: (args, {globals, loaded}) => (
-    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={themeOf(globals)}>
+    <WithProjection prepared={(loaded as Required<Loaded>).prepared} colorMode={colorModeOf(globals)}>
       {p => (
         <div className="sb-stack">
           <Toolbar projection={p} />

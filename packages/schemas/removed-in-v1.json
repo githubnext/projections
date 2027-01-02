@@ -1,61 +1,96 @@
 {
-  "description": "Fields a v0 schema keeps only for compatibility (decisions 0012 and 0093), each with its replacement and how v1's upgrade step handles it. See docs/contracts.md#versioning-and-publishing; tools/scripts/check-removed-in-v1.mjs checks it.",
+  "description": "Fields a v0 schema keeps only for compatibility (decision 0212, docs/maintainers/schema-publishing.md#replacing-a-field), each with its replacement and how v1's upgrade step handles it. See docs/contracts.md#versioning-and-publishing; tools/scripts/check-removed-in-v1.mjs checks it.",
   "removals": [
     {
       "schema": "extraction/v0",
       "pointer": "/$defs/volatile/properties/generated",
       "replacement": "The extraction's top-level `generated` list: a declaration there is a generated value, so it needs no flag.",
       "upgrade": "A volatile declaration with `generated: true` moves to `generated` as `{collection, kinds, path, basis}`. A plain volatile declaration it overlapped loses those kinds (listing the document's other kinds, or going if none remain); an overlap kinds can't separate fails the upgrade, naming both.",
-      "decision": "0083"
+      "decision": "0211"
     },
     {
       "schema": "extraction/v0",
       "pointer": "/$defs/volatile/properties/basis",
       "replacement": "`basis` on a declaration in the extraction's top-level `generated` list.",
       "upgrade": "Moves with its declaration to `generated`.",
-      "decision": "0083"
+      "decision": "0211"
+    },
+    {
+      "schema": "extraction-document/v0",
+      "pointer": "/properties/provenance/properties/limitations",
+      "replacement": "`provenance.limitationEntries`: each limitation's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `limitations` and keeps `limitationEntries`. An older document without entries gets one `{message}` per string of `limitations`, in order.",
+      "decision": "0222"
+    },
+    {
+      "schema": "comparison-document/v0",
+      "pointer": "/properties/notices",
+      "replacement": "`noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. An older document without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
+    },
+    {
+      "schema": "cli/batch/v0",
+      "pointer": "/$defs/result/properties/notices",
+      "replacement": "A result's `noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. Output of an older CLI without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
+    },
+    {
+      "schema": "cli/pull-request/v0",
+      "pointer": "/properties/changedProjections/items/properties/notices",
+      "replacement": "A changed projection's `noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. Output of an older CLI without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
+    },
+    {
+      "schema": "cli/validation/v0",
+      "pointer": "/properties/notices",
+      "replacement": "`noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them.",
+      "upgrade": "Drops `notices` and keeps `noticeEntries`. Output of an older CLI without entries gets one `{message}` per string of `notices`, in order.",
+      "decision": "0222"
     },
     {
       "schema": "comparison/v0",
       "pointer": "/$defs/varied/properties/generated",
       "replacement": "The change's `generated` list, separate from `varied`, which keeps volatile values only.",
       "upgrade": "A `varied` entry with `generated: true` becomes a `generated` entry: `{path, basis: \"equal\"}` when within, `\"changed\"` with `because` when the bases differ, `\"before-only\"` or `\"after-only\"` when the value is on one side.",
-      "decision": "0083"
+      "decision": "0211"
     },
     {
       "schema": "comparison/v0",
       "pointer": "/$defs/varied/properties/because",
       "replacement": "`because` on an entry in the change's `generated` list.",
       "upgrade": "Moves with its entry to `generated`.",
-      "decision": "0083"
+      "decision": "0211"
     },
     {
       "schema": "conventions/v0",
       "pointer": "/$defs/hook",
       "replacement": "A stage in the extractor's own language; conventions are data.",
       "upgrade": "None: built-ins already reject a CEL hook, so a conventions file with one fails to upgrade and names the stage to write.",
-      "decision": "0100"
+      "decision": "0210"
     },
     {
       "schema": "conventions/v0",
       "pointer": "/$defs/namingRule/anyOf/1",
       "replacement": "The naming rule's data form (`prefix`, `suffix`, `case`); anything more is a stage.",
       "upgrade": "None, as for `/$defs/hook`.",
-      "decision": "0100"
+      "decision": "0210"
     },
     {
       "schema": "conventions/v0",
       "pointer": "/$defs/prismaSchemaFields/additionalProperties/anyOf/1",
       "replacement": "A data field read from a documentation tag (`{on, tag}`); anything more is a stage.",
       "upgrade": "None, as for `/$defs/hook`.",
-      "decision": "0100"
+      "decision": "0210"
     },
     {
       "schema": "conventions/v0",
       "pointer": "/$defs/fields/additionalProperties/anyOf/1",
       "replacement": "A data field read from a documentation tag (`{on, tag}`); anything more is a stage.",
       "upgrade": "None, as for `/$defs/hook`.",
-      "decision": "0100"
+      "decision": "0210"
     }
   ]
 }

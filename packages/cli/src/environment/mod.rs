@@ -16,8 +16,10 @@ use std::collections::BTreeSet;
 
 mod run;
 
+pub(crate) use run::PREPARE_VARIABLES;
 pub use run::{
-    Options, PrepareTrustRequired, Records, StepFailure, blobs, checkout_keys, contents, current, error_first, files, keys, prepare, status,
+    Options, PrepareTrustRequired, Records, StepFailure, blobs, checkout_keys, contents, current, error_first, files, keys, prepare,
+    status, step_variables,
 };
 
 /// The environment file's name in a definition directory.

@@ -365,7 +365,7 @@ mod tests {
         git(repo, &["config", "user.name", "Test"]);
         let definition = json!({"id": "flags", "extractor": "repository-map", "renderer": {"source": "r"}});
         std::fs::create_dir_all(repo.join(".projections")).unwrap();
-        std::fs::write(repo.join(".projections/flags.json"), definition.to_string()).unwrap();
+        crate::test_support::write(repo.join(".projections/flags/projection.json"), definition.to_string()).unwrap();
         std::fs::create_dir_all(repo.join("r/src")).unwrap();
         std::fs::write(repo.join("r/src/view.ts"), "export {}").unwrap();
         std::fs::write(repo.join("r/.gitignore"), "out/\n").unwrap();

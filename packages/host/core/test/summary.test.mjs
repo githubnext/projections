@@ -245,6 +245,20 @@ test('a renderer fact is a figure of its own: its count as sent, its icon and to
   assert.match(html, /data-summary-key="fact:note"[\s\S]*?<span[^>]*data-summary-total="3"[^>]*><span class="ph-cap">3 notes<\/span>/u)
 })
 
+test("the bar says its figures in the view's locale: totals, changes and the sentence", () => {
+  const figures = summaryFigures(subject, [
+    {type: 'fact', id: 'tables', count: 1234, noun: {singular: 'table', plural: 'tables'}, added: 1500},
+  ])
+  const bar = locale => renderToStaticMarkup(createElement(SummaryBar, {projection: {...probe({}), summary: figures, locale}}))
+  const german = bar('de-DE')
+  assert.match(german, />1\.234 tables</u)
+  assert.match(german, /1\.500<\/span>/u)
+  assert.match(german, /aria-label="1\.234 tables \+1\.500"/u)
+  // A host message is formatted in the locale its words are in: English words say English numbers.
+  assert.match(german, /pj:sr-only">1,500 added</u)
+  assert.match(bar('en-US'), />1,234 tables</u)
+})
+
 test('a fact carries its changes and a description: the bar draws the changes as a count does, without filters', () => {
   const figures = summaryFigures(subject, [
     {type: 'fact', id: 'rules', count: 1, noun: {singular: 'enforcing rule', plural: 'enforcing rules'}, added: 1},
@@ -503,4 +517,62 @@ test("a comparison pair offers the definition's catalogs its after side records,
   const flows = {es: {'/title': 'Flujos'}}
   assert.deepEqual(offered([saved('a', {es: {'/title': 'Antes'}}), saved('b', flows)]), flows)
   assert.equal(offered([saved('a', flows), saved('b')]), undefined)
+})
+
+test("a change count's accessible name is one host message: its count, noun and change together", async () => {
+  const {summaryDeltaCount, summaryDeltaLabel, resolveHostMessages} = await import('../dist/index.js')
+  const tables = {noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}], added: 3, removed: 1, modified: 1234}
+  assert.equal(summaryDeltaLabel(tables, 'added'), '3 tables added')
+  assert.equal(summaryDeltaLabel(tables, 'removed'), '1 table removed')
+  assert.equal(summaryDeltaLabel(tables, 'modified'), '1,234 tables modified')
+  // A kind nothing names is written as written, spoken without isolates.
+  assert.equal(summaryDeltaLabel({kinds: [{kind: 'service'}], added: 0, removed: 3, modified: 0}, 'removed'), 'service (3) removed')
+  assert.equal(summaryDeltaCount('added', 2), '2 added')
+  // A catalog words the whole name, agreeing with the noun's form for the count.
+  const polish = resolveHostMessages(undefined, {
+    locale: 'pl',
+    catalogs: {
+      pl: {
+        'summary.delta':
+          '.input {$count :integer}\n.input {$delta :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $delta\nadded {{dodano {$count} {$things}}}\n* {{zmieniono {$count} {$things}}}',
+        'summary.delta-count':
+          '.input {$count :integer}\n.input {$delta :string}\n.match $delta\nadded {{dodano {$count}}}\n* {{{$count}}}',
+      },
+    },
+  })
+  const workflows = {
+    noun: {
+      singular: 'przepływ',
+      plural: 'przepływy',
+      forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'},
+      locale: 'pl',
+    },
+    kinds: [{kind: 'workflow'}],
+    added: 5,
+    removed: 0,
+    modified: 2,
+  }
+  assert.equal(summaryDeltaLabel(workflows, 'added', polish), 'dodano 5 przepływów')
+  assert.equal(summaryDeltaLabel(workflows, 'modified', polish), 'zmieniono 2 przepływy')
+  assert.equal(summaryDeltaCount('added', 2, polish), 'dodano 2')
+})
+
+test("the Changes scope's hidden kinds take their own figure's noun, though two figures count the same kind", async () => {
+  const {hiddenNouns} = await import('../dist/summary-nouns.js')
+  const figure = (key, collection, noun, sourceNoun) => ({type: 'count', key, noun, sourceNoun, kinds: [{collection, kind: 'service'}]})
+  const summary = [
+    figure('services', 'entities', {singular: 'usługa', plural: 'usługi'}, {singular: 'service', plural: 'services'}),
+    figure('calls', 'relationships', {singular: 'wywołanie', plural: 'wywołania'}, {singular: 'call', plural: 'calls'}),
+  ]
+  const hidden = [
+    {noun: {singular: 'service', plural: 'services'}, kind: 'service', figure: 'services', count: 2},
+    {noun: {singular: 'call', plural: 'calls'}, kind: 'service', figure: 'calls', count: 3},
+  ]
+  assert.deepEqual(
+    hiddenNouns(hidden, summary).map(item => [item.noun.plural, item.sourceNoun.plural]),
+    [
+      ['usługi', 'services'],
+      ['wywołania', 'calls'],
+    ],
+  )
 })

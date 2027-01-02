@@ -157,7 +157,12 @@ defmodule Projections.ReadsTest do
         exit(:crashed)
       end)
 
-    assert_receive {:DOWN, ^monitor, :process, ^pid, :crashed}
+    # Its read starts the shared reader's `git cat-file`, which a busy runner (Windows') can take longer to start than
+    # assert_receive's default 100 ms: wait for the process to end, within the test's own timeout.
+    receive do
+      {:DOWN, ^monitor, :process, ^pid, reason} -> assert reason == :crashed
+    end
+
     assert Request.read_text!(shared, "src/a.txt") == "from the tree"
 
     assert_raise ExtractorInputError, ~r/Cannot open/, fn ->

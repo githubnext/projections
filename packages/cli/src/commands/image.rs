@@ -18,11 +18,12 @@ use crate::{
 };
 
 mod color_mode;
+mod locale;
 mod pages;
 mod theme;
 
 pub use color_mode::ColorMode;
-pub use theme::ThemeArgument;
+use locale::locale_argument;
 pub(super) use theme::{screenshot_theme, theme_argument};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -78,20 +79,15 @@ impl Png {
         })
     }
 
-    /// The color modes images draw in, in order: `--color-mode`'s, or the deprecated `--theme`'s; light without either.
+    /// The color modes images draw in, in order: `--color-mode`'s; light without it.
     fn color_modes(&self) -> Vec<ColorMode> {
-        let former = self.former_color_modes();
-        match color_mode::given(&self.color_mode, &former) {
-            [] => vec![ColorMode::Light],
-            modes => modes.to_vec(),
-        }
+        theme::color_modes(&self.color_mode)
     }
 
-    /// The color mode the `--html` page opens in: the one mode `--color-mode` (or the deprecated `--theme`) gives; none
-    /// for both or neither, so the page follows its reader's system.
+    /// The color mode the `--html` page opens in: the one mode `--color-mode` gives; none for both or neither, so the
+    /// page follows its reader's system.
     fn page_color_mode(&self) -> Option<&'static str> {
-        let former = self.former_color_modes();
-        match color_mode::given(&self.color_mode, &former) {
+        match self.color_mode.as_slice() {
             [mode] => Some(mode.name()),
             _ => None,
         }
@@ -144,7 +140,8 @@ impl Png {
     group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("colored").args(["png", "frames", "apng", "html"]).multiple(true)),
-    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true))
+    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true)),
+    group(clap::ArgGroup::new("shared").args(["png", "frames", "apng", "html", "pr_artifact"]).multiple(true))
 )]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
@@ -154,7 +151,7 @@ pub struct Png {
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
     /// Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html
-    /// page in GitHub's look, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
+    /// page in GitHub's theme, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
     /// It shows a loading indicator from its first paint until the view has drawn, and the text summary wherever its
     /// scripts can't run. It leaves custom renderers out
     #[arg(long, value_name = "FILE", conflicts_with = "playback")]
@@ -185,10 +182,15 @@ pub struct Png {
     /// (`./github` for a file named github), `{"light": {"background": …, "border": …}, "dark": {…}}`, as `view --theme`
     /// takes one. The page takes it in the color modes it covers, whichever mode it opens in (see --color-mode), a theme
     /// in its URL's `?theme=` overrides it mode by mode, and a framing page's `theme` message overrides both. A seed's fonts are family names the reader already has: the page loads none. The --pr-artifact page is
-    /// drawn in `github`. `light`, `dark` and `light,dark` are --color-mode's former form, deprecated [default: the
-    /// page's own theme, projector]
+    /// drawn in `github` [default: the page's own theme, projector]
     #[arg(long, value_name = "THEME", value_parser = theme_argument)]
-    pub theme: Vec<ThemeArgument>,
+    pub theme: Option<String>,
+    /// The language images and pages are worded and formatted in, a BCP 47 locale tag (`de`, `pt-BR`): the browser
+    /// draws in it, renderers are told it and a definition's catalogs say their words in it, falling back to English
+    /// for any they don't have. The --html and --pr-artifact pages keep it whoever reads them, and carry only its
+    /// catalogs [default: English (en-US) for images; a page follows its reader's browser]
+    #[arg(long, value_name = "TAG", value_parser = locale_argument, requires = "shared")]
+    pub locale: Option<String>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
@@ -219,7 +221,7 @@ pub struct Png {
     /// Open the image on a comparison's changes or on everything [default: the start of the view, a diff included]
     #[arg(long, value_enum, value_name = "WHAT", requires = "image")]
     pub focus: Option<FocusOn>,
-    /// Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope
+    /// Open the image on one item, by its ID, centered with what it connects to (an unchanged item the Changes scope
     /// leaves out opens on every item, as `--focus all`)
     #[arg(long, value_name = "ID", requires = "image")]
     pub entity: Option<String>,
@@ -322,7 +324,7 @@ pub(super) async fn draw_with(
     let exported = document.clone();
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
-        let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.page_theme().map(str::to_owned));
+        let (repo, trust, theme, locale) = (runner.repo.clone(), runner.trust, png.theme.clone(), png.locale.clone());
         let color_mode = png.page_color_mode();
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
@@ -334,11 +336,12 @@ pub(super) async fn draw_with(
             withhold: None,
             theme: theme.clone(),
             color_mode,
+            locale: locale.clone(),
             target,
         }
     };
     if let Some(path) = &png.html {
-        export_html(path, export(html_export::Target::File))?;
+        export_html(path, html_export::export(&export(html_export::Target::File))?)?;
     }
     if let Some(path) = &png.pr_artifact {
         let page = |withhold: Option<String>| html_export::Request {
@@ -348,17 +351,11 @@ pub(super) async fn draw_with(
                 !png.no_pr_artifact_art,
             )))
         };
-        // The page carries its custom renderer unless that would make it larger than GitHub takes: then it draws with
-        // the built-in renderer, and says why.
-        let mut request = page(None);
-        if html_export::carries_custom(&export(html_export::Target::File))? {
-            let size = html_export::export(&request)?.html.len();
-            if size > html_export::MAX_PR_ARTIFACT_BYTES {
-                let reason = html_export::oversize_notice(&request, size)?;
-                request = page(Some(reason));
-            }
+        let (exported, without_custom) = html_export::pr_artifact_page(page)?;
+        let bytes = export_html(path, exported)?;
+        if let Some(warning) = html_export::pr_artifact_warning(path, bytes, without_custom) {
+            eprintln!("projections: warning: {warning}");
         }
-        export_html(path, request)?;
     }
     if png.png.is_none() && !png.plays() {
         return Ok(Drawn::Complete);
@@ -389,7 +386,8 @@ pub(super) async fn draw_with(
         progress: png.progress,
         focus: png.focus(),
         color_mode: png.color_modes()[0].snapshot(),
-        page_theme: png.page_theme().map(str::to_owned),
+        page_theme: png.theme.clone(),
+        locale: png.locale.clone(),
         fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,
@@ -430,8 +428,8 @@ pub(super) async fn draw_with(
     let images = png.images();
     let also: Vec<snapshot::ColorMode> = images[1..].iter().map(|(mode, _)| mode.snapshot()).collect();
     let rendered = snapshot::render_color_modes(request, &also, &browser::Pool::single_use()).await?;
-    // Every theme's image has the first's notices and warnings: only what differs is said again.
-    let (first, _) = rendered.split_first().expect("an image for each theme");
+    // Every color mode's image has the first's notices and warnings: only what differs is said again.
+    let (first, _) = rendered.split_first().expect("an image for each color mode");
     for notice in &first.notices {
         eprintln!("projections: note: {}", crate::render::printable_lines(notice));
     }
@@ -451,10 +449,11 @@ pub(super) async fn draw_with(
     Ok(drawn)
 }
 
-/// Writes the HTML export of `request` to the new file `path`, saying how large it is.
-fn export_html(path: &Path, request: html_export::Request) -> Result<()> {
-    let (notices, bytes) = html_export::write(path, &request)?;
-    for notice in &notices {
+/// Writes the HTML export `exported` to the new file `path`, saying how large it is; returns its size.
+fn export_html(path: &Path, exported: html_export::Exported) -> Result<usize> {
+    crate::create_file(path, &exported.html)?;
+    let bytes = exported.html.len();
+    for notice in &exported.notices {
         eprintln!("projections: note: {}", crate::render::printable_lines(notice));
     }
     if bytes > html_export::LARGE_BYTES {
@@ -465,7 +464,7 @@ fn export_html(path: &Path, request: html_export::Request) -> Result<()> {
         );
     }
     eprintln!("Wrote {} ({})", path.display(), html_export::size(bytes));
-    Ok(())
+    Ok(bytes)
 }
 
 /// Writes recorded frames into the new `directory`: `000.png`, `001.png` … and `frames.json`.

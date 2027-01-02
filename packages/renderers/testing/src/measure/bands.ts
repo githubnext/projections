@@ -31,7 +31,7 @@ export function bandOf(element: Element): {top: number; bottom: number} | undefi
 export const bandMarks = '[role="row"], tr, [data-projections-surface="band"]'
 
 /**
- * Whether a label's words run onto several lines: label-centring measures a label on one line, centred in its height,
+ * Whether a label's words run onto several lines: label-centering measures a label on one line, centred in its height,
  * and leaves a wrapped one, whose first and last lines are this check's to keep from the edges around it.
  */
 export function wraps(element: Element): boolean {

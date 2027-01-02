@@ -408,9 +408,8 @@ The extension bundles the Projections JSON Schemas (`packages/schemas/schemas/`,
 built into `dist/schemas/`), so validation works offline and needs no hosting:
 
 - `contributes.jsonValidation`: `.github/projections/*/projection.json` and
-  `.projections/*/projection.json` (and, for the deprecated flat layout,
-  `.github/projections/*.json` and `.projections/*.json`) against
-  `definition/v0`, and `environment.json` in either against `environment/v0`.
+  `.projections/*/projection.json` against `definition/v0`, and
+  `environment.json` in either against `environment/v0`.
 - `contributes.yamlValidation` (read by the
   [YAML extension](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
   when it is installed): comparator files, `comparator.yaml` in a projection's

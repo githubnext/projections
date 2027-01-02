@@ -12,7 +12,7 @@ import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from './model.js'
 import {foldParts, foldPrefix, partsOf, sides, undeclaredNouns, type KindNounOf, type Side} from './scope-parts.js'
 import {groupRows, openedMembers} from './scope-groups.js'
-import type {NeighbourGroup} from './scope-neighbourhood.js'
+import type {NeighborGroup} from './scope-neighborhood.js'
 
 export {foldPrefix} from './scope-parts.js'
 
@@ -63,7 +63,7 @@ export interface ScopeView extends ChangesScope {
    * Neighbours a subset canvas draws as one card each (`connectingContext`, `MountOptions.scope` `groups`), by the group
    * card's ID: its members for its aliases, and the way `expand` opens it.
    */
-  groups: ReadonlyMap<string, NeighbourGroup>
+  groups: ReadonlyMap<string, NeighborGroup>
   /**
    * Shows these items too, or opens these folds (`isFold`), until the host's scope changes. A canvas lays them out with
    * the rest; an open fold stays, as the way to fold its parts again.
@@ -176,7 +176,7 @@ export function scopedModel<X extends Extraction>(
   shown: ReadonlySet<string>,
   parts: ScopedParts = 'omit',
   open: ReadonlySet<string> = new Set(),
-  groups: ReadonlyMap<string, NeighbourGroup> = new Map(),
+  groups: ReadonlyMap<string, NeighborGroup> = new Map(),
   noun: KindNounOf = undeclaredNouns,
 ): ScopedModel<X> {
   // An open neighbour group's members are drawn, in their containers, like what the scope shows (`openedMembers`).

@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -175,7 +174,11 @@ final class ToolRunner {
         if (bytes >= Limits.MEBIBYTE && bytes % Limits.MEBIBYTE == 0) {
             return bytes / Limits.MEBIBYTE + " MiB";
         } else if (bytes >= Limits.MEBIBYTE) {
-            return String.format(Locale.ROOT, "%.1f MiB", bytes / (double) Limits.MEBIBYTE);
+            // In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a double's
+            // approximation.
+            long tenths = bytes / Limits.MEBIBYTE * Limits.TENTHS
+                    + (bytes % Limits.MEBIBYTE * Limits.TENTHS + Limits.MEBIBYTE / 2) / Limits.MEBIBYTE;
+            return tenths / Limits.TENTHS + "." + tenths % Limits.TENTHS + " MiB";
         } else if (bytes >= Limits.KIBIBYTE) {
             return bytes / Limits.KIBIBYTE + " KiB";
         } else {

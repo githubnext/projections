@@ -218,6 +218,39 @@ public sealed class ToolOutputTooLargeException : ToolException
     internal const string Unnamed = "A tool wrote more to stdout than the extraction may read";
 
     /// <summary>
+    /// What <see cref="Described"/> says, as the SDKs' message: which limit <paramref name="tool" /> wrote past
+    /// (<c>over</c>), and which setting raises it.
+    /// </summary>
+    internal static FailureMessage Worded(string tool, int limit, long? written, int? extractionLimit)
+    {
+        var args = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["tool"] = tool,
+            ["setting"] = FailureMessage.OutputSetting,
+            ["most"] = (long)Contract.MaxStdout,
+        };
+        if (written is not { } bytes)
+        {
+            args["over"] = "most";
+        }
+        else if (extractionLimit is { } extraction)
+        {
+            args["over"] = bytes <= extraction ? "command" : "command-and-extraction";
+            args["written"] = bytes;
+            args["limit"] = (long)limit;
+            args["extraction"] = (long)extraction;
+        }
+        else
+        {
+            args["over"] = "extraction";
+            args["written"] = bytes;
+            args["limit"] = (long)limit;
+        }
+
+        return new FailureMessage(FailureMessage.ToolOutputTooLarge, args);
+    }
+
+    /// <summary>
     /// What <paramref name="tool" /> writing <paramref name="written" /> bytes, over <paramref name="limit" />, says: the
     /// command's own <see cref="ToolCommand.MaxStdout" /> when that was the limit, below <paramref name="extractionLimit" />,
     /// else the definition's <c>execution.maxOutputBytes</c>.

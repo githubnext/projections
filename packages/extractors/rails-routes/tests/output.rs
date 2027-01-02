@@ -1,9 +1,17 @@
-//! rails-routes' output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and input,
-//! byte for byte, so a change to how it is built can prove its output unchanged.
+//! rails-routes' output, pinned: the extraction (or failure) and the diagnostics it writes for each case of
+//! `tests/fixtures/corpus/cases.jsonl`, byte for byte, its repository written out of `corpus/repositories.jsonl`, so a
+//! change to how it is built can prove its output unchanged. The cases and their outputs are a differential corpus:
+//! `tests/fixtures/README.md` says where they came from.
+//!
+//! The goldens are the Rust reader's, which the Ruby program replaced: it runs here with this machine's Ruby 3.3 or
+//! newer, as an extraction does. Its SDK writes the entities in ID order, the order every extraction is read in, so they
+//! are compared in that order; everything else is compared byte for byte. A case with `"dsl"` is an extension's, whose
+//! helpers are Ruby: the library's golden test runs it.
 
 use projections_extractor_rails_routes::collect;
-use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files, spawn_bounded, testing};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -11,16 +19,44 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
-/// Copies the directory `from` to `to`.
-fn copy(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        if entry.file_type().unwrap().is_dir() {
-            copy(&entry.path(), &to.join(entry.file_name()));
-        } else {
-            fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+/// The bytes `text`, standard Base64 with padding, decodes to.
+fn base64(text: &str) -> Vec<u8> {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut bits = 0u32;
+    let mut count = 0;
+    let mut bytes = Vec::new();
+    for byte in text.bytes().filter(|byte| *byte != b'=') {
+        let value = ALPHABET.iter().position(|digit| *digit == byte).expect("a Base64 digit") as u32;
+        bits = (bits << 6) | value;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            bytes.push((bits >> count) as u8);
         }
+    }
+    bytes
+}
+
+/// Each line of the corpus file `name`, as JSON.
+fn lines(name: &str) -> Vec<Value> {
+    fs::read_to_string(fixtures().join("corpus").join(name))
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+/// Writes the corpus repository `files` (each a path and its `text`, or its bytes as `base64`) under `root`.
+fn materialize(files: &Value, root: &Path) {
+    fs::create_dir_all(root).unwrap();
+    for file in files.as_array().unwrap() {
+        let path = root.join(file["path"].as_str().unwrap());
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let bytes = match file["text"].as_str() {
+            Some(text) => text.as_bytes().to_vec(),
+            None => base64(file["base64"].as_str().unwrap()),
+        };
+        fs::write(path, bytes).unwrap();
     }
 }
 
@@ -30,179 +66,101 @@ fn write(root: &Path, path: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// Compares `actual` with the file at `path`, byte for byte, or writes it there with `PROJECTIONS_UPDATE_GOLDEN=1`.
-fn golden(path: &Path, actual: &str) {
-    if std::env::var("PROJECTIONS_UPDATE_GOLDEN").as_deref() == Ok("1") {
-        fs::write(path, actual).unwrap();
-        return;
+/// A context examining `root`, with `inputs`, its files listed, with this process's `PATH`, running tools.
+fn context(root: &Path, inputs: Value) -> Context {
+    let path = std::env::var("PATH").unwrap_or_default();
+    let definition = json!({"id": "routes", "extractor": "rails-routes", "inputs": inputs});
+    testing::context(root, definition)
+        .with_files(repository_files(root).unwrap())
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
+        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+}
+
+/// `extraction` with its entities and relationships in ID order, by UTF-16 code units, as an extraction is read.
+fn ordered(mut extraction: Value) -> Value {
+    for field in ["entities", "relationships"] {
+        if let Some(items) = extraction[field].as_array_mut() {
+            items.sort_by_key(|item| item["id"].as_str().unwrap_or_default().encode_utf16().collect::<Vec<_>>());
+        }
     }
-    let expected =
-        fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}; set PROJECTIONS_UPDATE_GOLDEN=1 to write it", path.display()));
+    extraction
+}
+
+/// What a golden that differs says: the library's golden test writes them.
+const ACCEPT: &str = "to accept, set PROJECTIONS_UPDATE_GOLDEN=1 and run the library's golden test (ruby -S rake test in \
+                      packages/extractors/sdk-ruby/rails)";
+
+/// The output `field` the case `case` holds.
+fn expected<'a>(case: &'a Value, field: &str) -> &'a str {
+    let name = case["name"].as_str().unwrap();
+    case[field].as_str().unwrap_or_else(|| panic!("{name} holds no {field}; {ACCEPT}"))
+}
+
+/// Compares the extraction `actual` with the one the case holds, both with their items in ID order.
+fn extraction(case: &Value, actual: &Value) {
+    let expected: Value = serde_json::from_str(expected(case, "extraction")).unwrap();
+    let expected = format!("{}\n", serde_json::to_string_pretty(&ordered(expected)).unwrap());
+    let actual = format!("{}\n", serde_json::to_string_pretty(&ordered(actual.clone())).unwrap());
     assert!(
         expected == actual,
-        "{} differs from the output; set PROJECTIONS_UPDATE_GOLDEN=1 to accept:\n{actual}",
-        path.display()
+        "{}'s extraction differs from the output; {ACCEPT}:\n{actual}",
+        case["name"].as_str().unwrap_or_default()
     );
 }
 
-/// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json` (or the failure as `<name>.txt`),
-/// and its diagnostics as `<name>.diagnostics.txt` when it has any.
-fn check(name: &str, root: &Path, inputs: Value) {
-    let goldens = fixtures().join("goldens");
-    fs::create_dir_all(&goldens).unwrap();
-    let cx = testing::trusted(root, json!({"id": "routes", "extractor": "rails-routes", "inputs": inputs}));
-    match testing::extract(&cx, collect) {
-        Ok(extraction) => golden(
-            &goldens.join(format!("{name}.json")),
-            &format!("{}\n", serde_json::to_string_pretty(&extraction).unwrap()),
-        ),
-        Err(error) => golden(&goldens.join(format!("{name}.txt")), &format!("{error:#}\n")),
-    }
-    let diagnostics = cx.diagnostics();
-    let file = goldens.join(format!("{name}.diagnostics.txt"));
-    if !diagnostics.is_empty() || file.exists() {
-        golden(&file, &diagnostics);
-    }
+/// Compares `actual` with the output `field` the case holds, byte for byte.
+fn golden(case: &Value, field: &str, actual: &str) {
+    assert!(
+        expected(case, field) == actual,
+        "{}'s {field} differs from the output; {ACCEPT}:\n{actual}",
+        case["name"].as_str().unwrap_or_default()
+    );
 }
 
-/// Routing that exercises what the fixtures don't: gems and Ruby the reader doesn't evaluate, conditions, computed
-/// values, constraint objects and lambdas, nested constrained blocks, `with_options`, concerns, mounts and draws.
-const MIXED: &str = r#"require "sidekiq/web"
+/// The run's log without the whole error the program's SDK writes at its end when it fails, which the Rust built-in
+/// didn't write: the golden log is what the built-in logs.
+fn logged(log: &str) -> String {
+    let end = if log.starts_with("error: ") {
+        Some(0)
+    } else {
+        log.find("\nerror: ").map(|at| at + 1)
+    };
+    log[..end.unwrap_or(log.len())].to_owned()
+}
 
-Rails.application.routes.draw do
-  devise_for :users, controllers: { sessions: "users/sessions" }
-  authenticate :user, ->(user) { user.admin? } do
-    mount Sidekiq::Web => "/sidekiq"
-  end
-  %w[about terms].each do |page|
-    get page, to: "pages##{page}"
-  end
-  get "status/#{ENV["REGION"]}", to: "status#show"
-  if Rails.env.development?
-    mount LetterOpenerWeb::Engine, at: "/letter_opener"
-  end
-  get "/up", to: "rails/health#show", as: :rails_health_check unless ENV["NO_HEALTH"]
-  draw :missing
-  draw :admin
-  resources :photos, only: :index, constraints: ->(request) { request.format == :json }
-  root to: "home#index", protocol: (Rails.application.config.force_ssl ? "https://" : "http://"), as: "root"
-  constraints DOMAINS do
-    get "d", to: "d#show"
-  end
-  get "/old/*rest" => redirect { |params, _| "/new/#{params[:rest]}" }
-  get "x", to: "x#show", as: SOME_NAME
-  constraints subdomain: "api" do
-    resources :reports, only: %i[index show], constraints: { id: /\d+/ } do
-      constraints format: :json do
-        get :preview, on: :member
-      end
-    end
-    namespace :admin, constraints: { ip: /10\./ } do
-      resources :users, only: :index
-    end
-  end
-  concern :commentable do
-    resources :comments, only: %i[index create]
-  end
-  resources :posts, concerns: :commentable, constraints: { id: /\d+/ } do
-    resources :tags, only: :index
-  end
-  concerns :missing_concern
-  with_options controller: "pages" do |pages|
-    pages.get "help", action: :help
-    pages.get "faq", action: :faq, as: :questions
-  end
-  scope ":locale", locale: /en|fr/ do
-    resources :people, path_names: { new: "nouveau" }
-  end
-  direct :homepage do
-    "https://example.com"
-  end
-  match "photos/:id", to: "photos#show", via: %i[get post]
-  get "/~:user" => "users#show", :as => "user"
-  get "/~:user" => "users#legacy"
-end
-"#;
-
-const ADMIN: &str = r#"namespace :admin do
-  resources :audits, only: %i[index show]
-  draw :admin
-end
-"#;
-
-const INFLECTIONS: &str = r#"ActiveSupport::Inflector.inflections(:en) do |inflect|
-  inflect.irregular "person", "people"
-  inflect.uncountable %w[equipment]
-  inflect.acronym "API"
-end
-"#;
+/// Pins what collecting `root` with the case's inputs writes: its extraction, or its failure, and its diagnostics.
+fn check(case: &Value, root: &Path) {
+    let cx = context(root, case["inputs"].clone());
+    match testing::extract(&cx, collect) {
+        Ok(value) => extraction(case, &value),
+        Err(error) => golden(case, "failure", &format!("{error:#}\n")),
+    }
+    let diagnostics = logged(&cx.diagnostics());
+    assert!(
+        case["diagnostics"].as_str().unwrap_or_default() == diagnostics,
+        "{}'s diagnostics differ from the output; {ACCEPT}:\n{diagnostics}",
+        case["name"].as_str().unwrap_or_default()
+    );
+}
 
 #[test]
 fn rails_routes_output_is_pinned() {
+    let repositories: BTreeMap<String, Value> = lines("repositories.jsonl")
+        .into_iter()
+        .map(|repository| (repository["name"].as_str().unwrap().to_owned(), repository["files"].clone()))
+        .collect();
     let scratch = tempfile::tempdir().unwrap();
-    let root = |name: &str| {
+    for case in lines("cases.jsonl") {
+        // An extension's case: its helpers are Ruby, which the library's golden test runs.
+        if case.get("dsl").is_some() {
+            continue;
+        }
+        let name = case["name"].as_str().unwrap();
+        // A repository of its own, so nothing the extraction might write reaches another case.
         let root = scratch.path().join(name);
-        fs::create_dir_all(&root).unwrap();
-        root
-    };
-
-    // Each fixture application at the root.
-    for app in ["storefront", "api"] {
-        let at = root(app);
-        copy(&fixtures().join(app), &at);
-        check(app, &at, json!({}));
+        materialize(&repositories[case["repository"].as_str().unwrap()], &root);
+        check(&case, &root);
     }
-
-    // Several applications, discovered, and one under a test folder that isn't.
-    let monorepo = root("monorepo");
-    copy(&fixtures().join("storefront"), &monorepo.join("web"));
-    copy(&fixtures().join("api"), &monorepo.join("services/api"));
-    write(
-        &monorepo,
-        "spec/dummy/config/routes.rb",
-        "Rails.application.routes.draw do\n  get \"dummy\"\nend\n",
-    );
-    write(&monorepo, "mixed/config/routes.rb", MIXED);
-    write(&monorepo, "mixed/config/routes/admin.rb", ADMIN);
-    write(&monorepo, "mixed/config/initializers/inflections.rb", INFLECTIONS);
-    write(
-        &monorepo,
-        "mixed/config/application.rb",
-        "module Mixed\n  class Application < Rails::Application\n    config.api_only = true\n  end\nend\n",
-    );
-    check("monorepo", &monorepo, json!({}));
-    check("mixed", &monorepo, json!({"routes": "mixed/config/routes.rb"}));
-    check(
-        "selected",
-        &monorepo,
-        json!({"routes": ["web/config/routes.rb", "missing/config/routes.rb", "services/api/config/routes.rb"]}),
-    );
-    check(
-        "inflections",
-        &monorepo,
-        json!({"routes": ["web/config/routes.rb"], "inflections": "mixed/config/initializers/inflections.rb"}),
-    );
-    check("selected-missing", &monorepo, json!({"routes": "missing/config/routes.rb"}));
-    check("selected-none", &monorepo, json!({"routes": []}));
-
-    // A revision without routes, and a routes file that isn't one.
-    let empty = root("empty");
-    write(&empty, "README.md", "No application yet\n");
-    check("absent", &empty, json!({}));
-    let broken = root("broken");
-    write(&broken, "config/routes.rb", "puts \"no routes here\"\n");
-    check("not-routes", &broken, json!({}));
-    write(
-        &broken,
-        "config/initializers/inflections.rb",
-        "ActiveSupport::Inflector.inflections { |i| i.human \"x\", \"y\" }\n",
-    );
-    write(
-        &broken,
-        "config/routes.rb",
-        "Rails.application.routes.draw do\n  resources :people\nend\n",
-    );
-    check("unread-inflection", &broken, json!({}));
 }
 
 #[test]
@@ -213,8 +171,7 @@ fn a_routes_file_that_doesnt_parse_fails_at_its_line() {
         "config/routes.rb",
         "Rails.application.routes.draw do\n  get \"up\", to: \"health#show\"\n",
     );
-    let cx = testing::trusted(directory.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
-    let error = testing::extract(&cx, collect).unwrap_err();
+    let error = testing::extract(&context(directory.path(), json!({})), collect).unwrap_err();
     // Its summary is the built-in's own words; the syntax error is its first error, at the block that isn't closed.
     let failed = Failed::summarized(&error, Summaries::Sdk);
     assert_eq!(

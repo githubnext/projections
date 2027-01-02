@@ -8,7 +8,7 @@ import type {TableMode} from './data-table-page.js'
 
 /**
  * A renderer that draws its items with the kit's `DataTable` in a `Group`, as the kit's guide composes them, passes the
- * label-centring and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
+ * label-centering and frame-edges checks by construction: a cell's text, a code column's identifiers and the pills a
  * changed value or a rename shows are centred on their capitals, a row's status and pills are on whole pixels however
  * tall the row, and the group's edge is drawn as the check allows, in
  * every comparison mode, measured by the checks' own probe, with folds in the table and around a card grid beside it.
@@ -48,7 +48,7 @@ function tablePage() {
 /** A layout unit, the finest step an engine lays boxes out in (WebKit and Blink: 1/64 CSS px). */
 const layoutUnit = 1 / 64
 
-/** The tallest holder the centred-pixels check measures a centred box in, CSS px (its `wholePixelLargest`). */
+/** The tallest holder the centered-pixels check measures a centred box in, CSS px (its `wholePixelLargest`). */
 const centredRoom = 48
 
 /**
@@ -186,10 +186,10 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     const words = await probe('statusText')
     const cut = Array.isArray(words) ? words.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry) : words
     expect(cut, JSON.stringify(mode)).toEqual([])
-    // Each row's status (centred on whole pixels, `pk-pixel-centred`), in the Change column or at the end of its heading,
+    // Each row's status (centred on whole pixels, `pk-pixel-centered`), in the Change column or at the end of its heading,
     // is a whole number of pixels from its holder's top, at most a pixel above its centre: the gap below it is as large,
     // and less than two pixels larger.
-    const statuses = await target.locator(':is(.pk-change-status, .pk-table-glyph).pk-pixel-centred').evaluateAll(each =>
+    const statuses = await target.locator(':is(.pk-change-status, .pk-table-glyph).pk-pixel-centered').evaluateAll(each =>
       each.map(status => {
         const [box, cell] = [status.getBoundingClientRect(), (status.parentElement ?? status).getBoundingClientRect()]
         return {above: box.top - cell.top, below: cell.bottom - box.bottom}
@@ -207,7 +207,7 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     }
     // So is every pill a changed cell centres in its row, a whole number of pixels below the row's inner top, in a row of
     // one line or one a wrapped summary makes taller: its arrow, in another font, never carries it off them. Rows as
-    // tall as the centred-pixels check measures in (`centredRoom`): a change wrapped onto lines of its own fills its
+    // tall as the centered-pixels check measures in (`centredRoom`): a change wrapped onto lines of its own fills its
     // cell, as tall as its lines, and isn't centred.
     const pills = await target.locator('.pk-table-row .pk-change-pill').evaluateAll((each, room) => {
       return each.flatMap(pill => {

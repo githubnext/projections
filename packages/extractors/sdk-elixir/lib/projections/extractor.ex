@@ -110,17 +110,21 @@ defmodule Projections.Extractor do
   defp failed(request, kind, reason, stacktrace, stdout, stderr, summaries) do
     error = normalized(kind, reason, stacktrace)
 
-    {summary, first} =
+    {summary, words, first} =
       case failure(error) do
-        %ExtractorFailedError{summary: summary, first: first} -> {summary, first}
-        nil -> {FailureSummary.of(error, summaries), nil}
+        %ExtractorFailedError{summary: summary, first: first} ->
+          {summary, nil, first}
+
+        nil ->
+          {summary, words} = FailureSummary.with_words(error, summaries)
+          {summary, words, nil}
       end
 
     # The report first, from the SDK's words alone: what logging the error runs (its message/1) is its own code, which
     # mustn't keep the report from being written.
     try do
       warnings = if request, do: Request.warnings(request), else: []
-      report = JSON.encode!(Publishing.report(summary, first, warnings))
+      report = JSON.encode!(Publishing.report(summary, first, warnings, words))
       Publishing.publish(Publishing.target(request), report, stdout)
     catch
       _kind, unpublished ->

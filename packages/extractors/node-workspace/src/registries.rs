@@ -246,6 +246,7 @@ fn bunfig(text: &str) -> Result<Settings> {
 fn pnpm_workspace(text: &str) -> Result<Settings> {
     let config = projections_extractor_sdk::parse_yaml_documents(text, "pnpm-workspace.yaml")?
         .pop()
+        .map(|document| projections_extractor_sdk::numbers::literal(&document))
         .unwrap_or_default();
     let mut settings = Settings::default();
     for (key, entry) in config["registries"].as_object().into_iter().flatten() {

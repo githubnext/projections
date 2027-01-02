@@ -42,6 +42,7 @@ impl Subject<'_> {
                         evaluation.violations.push(Violation {
                             keys: json!({"entity": id}),
                             message: text(&[("item", item)])?,
+                            words: None,
                             entities: vec![id],
                             relationships: Vec::new(),
                             indexes: Vec::new(),
@@ -86,6 +87,7 @@ impl Subject<'_> {
                     evaluation.violations.push(Violation {
                         keys: json!({"from": from, "to": to}),
                         message: messages.remove(&(source, target)).unwrap_or_default(),
+                        words: None,
                         entities: if from == to { vec![from] } else { vec![from, to] },
                         relationships: indexes.iter().map(|&index| self.relationship_id(index)).collect(),
                         indexes,

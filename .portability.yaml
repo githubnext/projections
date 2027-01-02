@@ -5,6 +5,9 @@ allow:
   - path: packages/sdk/conformance/driver.mjs
     rule: shell-string
     reason: A failures case's `shell` tool is a command line run through a shell on purpose, to check what a failure summary says of one; the conformance runner runs those cases only where sh exists, never on Windows.
+  - path: packages/extractors/sdk/src/programs/child_path_tests.rs
+    rule: posix-shell
+    reason: A test compiled only on Unix (cfg(unix)) that asks a POSIX shell to find a program by name with only the PATH a child is given, since an empty PATH is what such a lookup reads as the working directory.
   - path: packages/cli/src/test_support.rs
     rule: posix-shell
     reason: Unit-test helper compiled only on Unix (cfg(test) and cfg(unix)); it writes stand-in executables from a sh child so no forked test thread inherits the write descriptor (ETXTBSY).

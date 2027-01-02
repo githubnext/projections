@@ -10,7 +10,8 @@ import {
   type ThemeChoice,
   type ThemeChoiceModes,
   type ThemeChoiceResult,
-  type ThemeSeedColors,
+  type ThemeSeed,
+  type ThemeSeedMode,
 } from '@githubnext/projections-host'
 import type {InspectorHost, InspectorHostTheme} from '../host.js'
 
@@ -207,8 +208,22 @@ export function markStatusBar() {
 export interface BundledMode {
   /** Renderer token overrides; none for the page's own theme. */
   tokens?: Tokens
-  /** The font families colors from a framing page keep, since the embedding bridge carries none. */
-  families: Pick<ThemeSeedColors, 'sans' | 'mono'>
+  /** The font families a framing page's seed keeps where it gives none. */
+  families: Pick<ThemeSeedMode, 'sans' | 'mono'>
+}
+
+/**
+ * The token overrides a framing page's theme seed gives each color mode it lists, keeping the page's own font families
+ * in a mode the seed gives none.
+ */
+function seededModes(seed: ThemeSeed | undefined, own: Partial<Record<ColorMode, BundledMode>>): Partial<Record<ColorMode, Tokens>> {
+  const modes: Partial<Record<ColorMode, Tokens>> = {}
+  for (const mode of ['light', 'dark'] as const) {
+    const given = seed?.[mode]
+    const tokens = given && themeSeedTokens({[mode]: {...own[mode]?.families, ...given}}, mode)
+    if (tokens) modes[mode] = tokens
+  }
+  return modes
 }
 
 /**
@@ -217,8 +232,9 @@ export interface BundledMode {
  * applied as an app's theme (`applyAppTheme`), with the system's color mode. A page that another site frames hears
  * nothing of that site's theme but `prefers-color-scheme`, and its own root's `data-color-mode` may be the framing
  * document's rather than the person's, so it is not read. Unless the framing page says otherwise over the embedding
- * bridge (`embedder`): then its color mode, and its colors where it sent them, are the page's, for that mode, over its
- * own theme's colors but not its font families, which the bridge doesn't carry. Without the framing page's color mode,
+ * bridge (`embedder`): then its color mode is the page's, and the theme seed it sent decides each color mode the seed
+ * lists, over the page's own theme, keeping the page's font families where the seed gives none. Without the framing
+ * page's color mode,
  * the page opens in `pinned` (its URL's `?color-mode=`, else the one written into it), else the system's.
  */
 export function bundledTheme(
@@ -236,9 +252,7 @@ export function bundledTheme(
   const read = (): InspectorHostTheme => {
     const asked = embedder?.get()
     const colorMode: ColorMode = asked?.colorMode ?? pinned ?? (dark.matches ? 'dark' : 'light')
-    const colors: ThemeSeedColors | undefined = asked?.colors && {...own[colorMode]?.families, ...asked.colors}
-    const seeded = colors && themeSeedTokens({[colorMode]: colors}, colorMode)
-    const modes: Partial<Record<ColorMode, Tokens>> = seeded ? {...ownTokens, [colorMode]: seeded} : ownTokens
+    const modes: Partial<Record<ColorMode, Tokens>> = {...ownTokens, ...seededModes(asked?.seed, own)}
     const tokens = modes[colorMode]
     const theme = applyAppTheme(doc, {colorMode, tokens, modes}) ?? {colorMode}
     const accent = tokens?.['color-accent']

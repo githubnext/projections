@@ -51,8 +51,13 @@ export async function collectFiles(entry: FilesEntry, request: ExtractorRequest)
     )
     return warnings.length ? {...built, warnings} : built
   } catch (error) {
-    const failure = understoodFailure(error)
-    if (!failure) throw error
-    throw new ExtractorError(failure.summary, failure.first, failure.message, {cause: error})
+    throw inOwnWords(error)
   }
+}
+
+/** `error` as the helper reports it: in its built-in's words when the built-in understood it, else as it is. */
+export function inOwnWords(error: unknown): unknown {
+  const failure = understoodFailure(error)
+  if (!failure) return error
+  return new ExtractorError(failure.summary, failure.first, failure.message, {cause: error})
 }

@@ -117,7 +117,7 @@ export function cellChangeLimit(column: {wrap?: boolean | undefined}): {limit: n
 /**
  * A changed cell in the diff: its old and new versions, each in its own font (`codeCell`), whole in a wrapping column
  * (`cellChangeLimit`). When both are in one font, the pills' labels take it; when they differ, each version's code is
- * marked on its own. Its pills are centred on whole pixels (`pk-pixel-centred`, status.css), however tall the row.
+ * marked on its own. Its pills are centred on whole pixels (`pk-pixel-centered`, status.css), however tall the row.
  */
 export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: DataTableColumn<T>; toned: (version: T) => ReactNode}) {
   if (row.before === undefined || row.after === undefined) return null
@@ -134,7 +134,7 @@ export function CellChange<T>({row, column, toned}: {row: TableRow<T>; column: D
       before={side(toned(row.before), codeBefore)}
       after={side(toned(row.after), codeAfter)}
       {...cellChangeLimit(column)}
-      className="pk-pixel-centred"
+      className="pk-pixel-centered"
     />
   )
 }

@@ -60,15 +60,15 @@ test('the definitions decode with their invalid files, whose diagnostics are tho
     code: 'INVALID_DEFINITION',
     severity: 'error',
     message: 'extractor must be a string',
-    path: '.projections/broken.json',
-    location: {path: '.projections/broken.json', line: 1, column: 20},
+    path: '.projections/broken/projection.json',
+    location: {path: '.projections/broken/projection.json', line: 1, column: 20},
     pointer: '/extractor',
   }
   const definitions = {
     definitions: [{id: 'map', extractor: 'repository-map', renderer: 'treemap'}],
     policies: [{id: 'map', requiresTrust: false, rendererRequiresTrust: false}],
     rules: [],
-    invalid: [{id: 'broken', path: '.projections/broken.json', diagnostics: [diagnostic]}],
+    invalid: [{id: 'broken', path: '.projections/broken/projection.json', diagnostics: [diagnostic]}],
     ref: 'working-tree',
     executionAuthorized: false,
   }

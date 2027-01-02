@@ -1,4 +1,4 @@
-// Behavioural evidence in TypeScript and JavaScript tests, for the architecture checks (check-machines.mjs and
+// Behavioral evidence in TypeScript and JavaScript tests, for the architecture checks (check-machines.mjs and
 // check-built-ins.mjs): what a test file imports, and which of its code runs when its test cases run. A name in a
 // comment or a string, a helper no test case reaches, code at module scope or directly in a suite, a skipped test and a
 // local declaration that shadows an import are not evidence. It parses and binds the files with TypeScript, without resolving their imports, so it needs no build.

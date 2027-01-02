@@ -158,6 +158,42 @@ The [`arm` README](../arm/README.md) describes the core (resource IDs, payloads,
 secrets and template expressions), the stages and what each leaves in the
 `Database`, and the example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-modules.md#azure-what-if-results)
+the CLI runs itself, with no toolchain or build. Its stage goes after the
+containment stage and gets the shared graph context: it reads the resources,
+their values with the properties that hold a secret already replaced, and the
+references drawn so far; sets values of its own; removes a resource with what it
+contains and every relationship to them, which the later stages then leave out
+too; and reports warnings. Which properties hold a secret is data the resources
+stage is given (`secret_words`, `identifiers`), and what the what-if result says
+stays as it says it. The definition names the built-in and the script, and runs
+with `--trust`:
+
+```python
+load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    peppers = azure.resources(secret_words = ["pepper"])
+    return azure.defaults(options).replace(azure.RESOURCES, peppers).after(azure.DEPENDENCIES, stage("acme/owners", owners))
+
+def owners(context):
+    for vault in context.entities(type = "Microsoft.KeyVault/vaults"):
+        context.value(vault["id"], "owner", "security")
+```
+
+```json
+{
+  "id": "azure",
+  "extractor": { "builtin": "azure-what-if", "script": ".github/projections/azure/extract.star" },
+  "inputs": { "whatIfJsonPath": ".projections/inputs/what-if.json" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `cargo test -p projections-extractor-azure-what-if` needs no network and no

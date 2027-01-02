@@ -2,6 +2,7 @@
 // stage failed, never what it says of its cause. They're kept in one registry for the process, under a registered
 // symbol, so a copy of this module (an installed library's beside the CLI's embedded one) knows them too, whatever the
 // error's message says since; an error can't carry words of its own into it.
+import {recordSaid, sdkMessage} from './words.ts'
 
 /** The registry's key on `globalThis`. */
 const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
@@ -38,9 +39,12 @@ const raised = registry()
 
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 export function stageFailure(name: string, cause: unknown): Error {
-  const words = `Stage ${JSON.stringify(name)} failed`
+  const stage = JSON.stringify(name)
+  const words = `Stage ${stage} failed`
   const failure = new Error(words, {cause})
   raised.set(failure, words)
+  // The name as written, quoted as the words quote it.
+  recordSaid(failure, sdkMessage('sdk.stage-failed', {stage}))
   return failure
 }
 

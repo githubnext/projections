@@ -37,6 +37,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         browser: request.browser,
         transport: Default::default(),
         sandbox: crate::browser::Sandbox::from_environment(),
+        locale: None,
         color_mode: request.color_mode,
         transparent: false,
         width: request.width,
@@ -173,6 +174,13 @@ fn unready(mark: &str, renderer: &str, timeout: Duration) -> String {
     }
 }
 
+impl Capture {
+    /// The locale the page formats in, `Intl`'s default (`Emulation.setLocaleOverride`): the one asked for, else English.
+    pub(super) fn language(&self) -> &str {
+        self.locale.as_deref().unwrap_or(crate::browser::ENGLISH)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
@@ -230,7 +238,7 @@ mod tests {
         );
         for fatal in [
             "The browser closed its DevTools connection",
-            "Cancelled",
+            "Canceled",
             "The browser did not answer Runtime.evaluate in time",
         ] {
             assert_eq!(super::reading(Err(anyhow::anyhow!(fatal))).unwrap_err().to_string(), fatal);
@@ -244,14 +252,14 @@ mod tests {
             Duration::from_secs(5),
         );
         assert!(result.is_ok(), "{result:?}");
-        let mut answers = vec![Err(anyhow::anyhow!("Cancelled"))];
+        let mut answers = vec![Err(anyhow::anyhow!("Canceled"))];
         let result = super::settle(
             || super::reading(answers.pop().unwrap()),
             || Ok(()),
             Instant::now() + Duration::from_secs(5),
             Duration::from_secs(5),
         );
-        assert_eq!(result.unwrap_err().to_string(), "Cancelled");
+        assert_eq!(result.unwrap_err().to_string(), "Canceled");
     }
 
     /// Only the page saying it failed, or not being ready in time, fails the capture; out of time, it names the renderer

@@ -36,5 +36,8 @@ export const elixirSdk = 'packages/extractors/sdk-elixir'
 export const rubyExtractors = 'packages/extractors/sdk-ruby'
 export const rubySdkRequire = 'githubnext/projections'
 
-export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py', php: '.php', ruby: '.rb'}
+/** The Swift SDK's modules, public API to a Swift built-in's entry. */
+export const swiftSdkModules = ['ProjectionsExtractor', 'ProjectionsExtractorTesting']
+
+export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py', php: '.php', ruby: '.rb', swift: '.swift'}
 export const scriptFile = /\.[cm]?[jt]sx?$/u

@@ -18,9 +18,11 @@ const colors = async (page: Page) => ({
 
 test.use({viewport: {width: 1280, height: 800}})
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`${theme}: the swipe line is the thumb's outline color, 1px, at rest, on hover, while dragged and under focus`, async ({page}) => {
-    await page.goto(story('default-ui-comparison-explorer--swipe', `globals=theme:${theme}`))
+for (const colorMode of ['light', 'dark'] as const) {
+  test(`${colorMode}: the swipe line is the thumb's outline color, 1px, at rest, on hover, while dragged and under focus`, async ({
+    page,
+  }) => {
+    await page.goto(story('default-ui-comparison-explorer--swipe', `globals=colorMode:${colorMode}`))
     await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready', {timeout: 30_000})
     const rest = await colors(page)
     expect(rest.line).toBe(rest.outline)

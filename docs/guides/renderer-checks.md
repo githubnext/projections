@@ -83,7 +83,7 @@ ID.
   reserved: a rule may recolor it (its border color and opacity), but anything
   drawn there instead loses to the kit's or moves the edge, and the check fails
   it. Draw a badge or label in an element of its own.
-- **Labels centred on their capitals** — A chip, bar or button's text has as
+- **Labels centered on their capitals** — A chip, bar or button's text has as
   much room above its capitals as below its baseline. Centring a line box leaves
   it a little high or low, by how the font's ascent, descent and cap height
   compare, and differently in each engine. Put the text in an element of its own
@@ -91,7 +91,7 @@ ID.
   It trims the text's box to its capitals and baseline and pads it back to its
   line height, so whatever centres it centres the capitals. Extra room goes in
   `--pk-label-inset`.
-- **Centred on whole pixels** — An icon, pill or mark centred in a bar, chip or
+- **Centered on whole pixels** — An icon, pill or mark centred in a bar, chip or
   button has whole, equal gaps either side, never a half pixel (a 28px control
   in a 32px row, not a 31px one). A `pk-label`'s line box is rounded up to a
   whole pixel and icons are even squares, so a bar sized by them centres them on

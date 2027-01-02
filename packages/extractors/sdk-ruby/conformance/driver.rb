@@ -52,6 +52,7 @@ module Conformance
       case name
       when "subjectExists" then request.subject_exists?(argument)
       when "subjectMatches" then request.subject_matches?(argument)
+      when "readText" then request.read_text(argument)
       else raise "no check #{name}"
       end
     end
@@ -259,6 +260,7 @@ module Conformance
   FAMILIES = {
     "protocol" => method(:protocol),
     "scope-globs" => method(:protocol),
+    "declared-paths" => method(:protocol),
     "round-trip" => method(:round_trip),
     "contract" => method(:contract),
     "failures" => method(:failures),

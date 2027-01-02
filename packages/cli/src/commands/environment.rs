@@ -51,7 +51,7 @@ pub enum Workspace {
 
 #[derive(Subcommand)]
 pub enum Cache {
-    /// Trim the caches Projections keeps for extractors (Go's and Cargo's builds, extractors' own) to their budgets, least recently used first
+    /// Trim the caches Projections keeps for extractors (Go's and Cargo's builds, extractors' own) to their budgets, least recently used first, and remove older versions' builds of the Swift built-ins
     Prune {
         /// Print the projections.cache-prune document
         #[arg(long)]
@@ -205,17 +205,25 @@ pub fn workspace(directory: &Path, command: Workspace) -> Result<()> {
     }
 }
 
-/// `cache prune`: trims the toolchain caches to their budgets.
+/// `cache prune`: trims the toolchain caches to their budgets and removes older versions' Swift built-in builds.
 pub fn cache(command: Cache) -> Result<()> {
     let Cache::Prune { json } = command;
-    let trimmed = crate::toolchain_caches::prune(&crate::cache::base()?)?;
+    let base = crate::cache::base()?;
+    let trimmed = crate::toolchain_caches::prune(&base)?;
+    // Only a distribution builds Swift built-ins into the per-user cache; a source build uses its checkout's `target`.
+    let swift = match crate::assets::helpers_identity() {
+        Some(identity) => Some(projections_extractor_catalog::prune_swift_builds(&base, &identity)?),
+        None => None,
+    }
+    .filter(|pruned| pruned.path.is_dir());
     if json {
         let caches: Vec<_> = trimmed.iter().map(crate::toolchain_caches::Trimmed::to_json).collect();
-        return output(
-            &json!({"format": "projections.cache-prune", "version": 0, "caches": caches}),
-            None,
-            1024 * 1024,
-        );
+        let mut document = json!({"format": "projections.cache-prune", "version": 0, "caches": caches});
+        if let Some(pruned) = &swift {
+            document["swiftBuilds"] = json!({"path": pruned.path, "before": pruned.before, "after": pruned.after,
+                "removed": pruned.removed, "busy": pruned.busy});
+        }
+        return output(&document, None, 1024 * 1024);
     }
     let gib = crate::workspaces::gib;
     let mut text = String::new();
@@ -240,6 +248,28 @@ pub fn cache(command: Cache) -> Result<()> {
             )
         });
     }
+    if let Some(pruned) = &swift {
+        text.push_str(&swift_builds_line(pruned, gib));
+    }
     io::stdout().lock().write_all(text.as_bytes())?;
     Ok(())
+}
+
+/// What `cache prune` did to the Swift built-ins' build directories, in words.
+fn swift_builds_line(pruned: &projections_extractor_catalog::SwiftBuildsPruned, gib: fn(u64) -> String) -> String {
+    if pruned.busy {
+        format!(
+            "Swift built-ins' builds: {}, left alone while another Projections process builds or runs one; run this again once it's done\n",
+            gib(pruned.before)
+        )
+    } else if pruned.removed == 0 {
+        format!("Swift built-ins' builds: {}, none from an older Projections\n", gib(pruned.before))
+    } else {
+        format!(
+            "Swift built-ins' builds: {} to {}, {} from an older Projections removed\n",
+            gib(pruned.before),
+            gib(pruned.after),
+            pruned.removed
+        )
+    }
 }

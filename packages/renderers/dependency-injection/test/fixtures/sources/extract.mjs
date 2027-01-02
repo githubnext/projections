@@ -35,7 +35,7 @@ const scratch = await mkdtemp(join(tmpdir(), 'projections-di-fixtures-'))
 try {
   for (const folder of folders) {
     const directory = join(scratch, folder)
-    await mkdir(join(directory, '.projections'), {recursive: true})
+    await mkdir(join(directory, '.projections', 'di'), {recursive: true})
     await cp(join(sources, folder), join(directory, 'app'), {recursive: true})
     // Restores go through the same package feed as this repository's.
     await cp(join(root, 'nuget.config'), join(directory, 'nuget.config'))
@@ -43,7 +43,7 @@ try {
     git('init', '--quiet')
     git('add', '--all')
     git('commit', '--quiet', '--message', folder)
-    await writeFile(join(directory, '.projections', 'di.json'), `${JSON.stringify(definition, null, 2)}\n`)
+    await writeFile(join(directory, '.projections', 'di', 'projection.json'), `${JSON.stringify(definition, null, 2)}\n`)
     const document = join(scratch, `${folder}.document.json`)
     run(binary, ['show', 'HEAD', '-C', directory, '-p', 'di', '--definition-revision', 'working-tree', '--trust', '--output', document])
     const {extraction} = JSON.parse(await readFile(document, 'utf8'))

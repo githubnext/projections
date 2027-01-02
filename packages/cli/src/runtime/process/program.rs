@@ -88,13 +88,23 @@ fn on_path(program: &str, windows: bool) -> bool {
 /// ([`Finding`]): a name without a directory is found on `path` ([`search`]) as an absolute path, failing, saying why,
 /// when no such file is there, so the system's own lookup never runs. A path is as given.
 pub(crate) fn located(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_>) -> std::io::Result<String> {
-    located_on(program, path, finding, cfg!(windows))
+    located_on(program, path, finding, None, cfg!(windows))
 }
 
-/// [`located`] as `windows` would, or not.
-fn located_on(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_>, windows: bool) -> std::io::Result<String> {
+/// [`located`] as `windows` would, or not; and, without trust, a path named `from` the directory the process runs in
+/// only as [`named`] allows it.
+fn located_on(
+    program: &str,
+    path: Option<&std::ffi::OsStr>,
+    finding: Finding<'_>,
+    from: Option<&Path>,
+    windows: bool,
+) -> std::io::Result<String> {
     if !on_path(program, windows) {
-        return Ok(program.to_owned());
+        return match (finding, from) {
+            (Finding::Untrusted(excluded), Some(from)) if !program.is_empty() => named(program, from, excluded),
+            _ => Ok(program.to_owned()),
+        };
     }
     let path = path.unwrap_or_default();
     if let Some(found) = search(program, path, windows, Some(finding.excluded())) {
@@ -129,6 +139,49 @@ fn located_on(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_
     Err(std::io::Error::new(std::io::ErrorKind::NotFound, message))
 }
 
+/// The program a process without `--trust` starts for `program`, a path (`.venv/bin/python`, `/opt/tool/bin/tool`, on
+/// Windows `C:tool` too), named from `from`, the directory it runs in: the absolute path it names, only when that is
+/// outside `excluded` (the examined repository, the revision's workspace and the directory it runs in, with every
+/// checkout of the repository), as named and with its links resolved, and a file this process may start
+/// ([`projections_extractor_sdk::programs::named_path`]), so the repository never chooses what runs; failing, saying
+/// why, otherwise.
+fn named(program: &str, from: &Path, excluded: &[&Path]) -> std::io::Result<String> {
+    use projections_extractor_sdk::programs::{Refused, named_path};
+    let found = named_path(program, from, excluded).map_err(|refused| {
+        let message = match refused {
+            Refused::Inside(reason) => format!("{reason}: name one outside them, or pass --trust"),
+            Refused::Unrunnable(reason) => reason,
+        };
+        std::io::Error::new(std::io::ErrorKind::NotFound, message)
+    })?;
+    // A path that isn't Unicode can't be kept as is in the argv; changing it could name another file.
+    found.into_os_string().into_string().map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("{program} names a path the runner can't start a program from"),
+        )
+    })
+}
+
+/// Whether `program`, in a process that is a built-in's launch (`builtin`), is `executable`, the one the runner starts
+/// built-in extractors with ([`crate::runtime::Runner::executable`]), named exactly: compared as the paths they are, so a
+/// file whose name only reads the same once made Unicode (`tool-\xFF` and `tool-�`) is another. Any other process naming
+/// it starts it as it would any path.
+pub(crate) fn launches_itself(builtin: bool, executable: Option<&Path>, program: &str) -> bool {
+    builtin && executable.is_some_and(|executable| executable.as_os_str() == std::ffi::OsStr::new(program))
+}
+
+/// The directories a process the runner starts among `places` (the repository, the directory it runs in and the
+/// revision's workspace) never runs a program from without trust: each of them and the checkout each is in, and this
+/// runner's own directory with its checkout only when it is in a checkout
+/// ([`projections_extractor_sdk::programs::excluded_from`]), since the command may be run from anywhere, a home
+/// directory with `-C` too, whose programs the machine's are.
+pub(crate) fn kept_out(places: &[&Path]) -> Vec<PathBuf> {
+    use projections_extractor_sdk::programs::{excluded_from, in_checkout};
+    let here = std::env::current_dir().ok().filter(|here| in_checkout(here));
+    excluded_from(places, here.as_deref())
+}
+
 /// [`search`] for a program a process runs without `--trust`, on every platform: outside `excluded` and relative
 /// directories, by its absolute path ([`Finding::Untrusted`]).
 pub(crate) fn spawned(program: &str, path: &std::ffi::OsStr, excluded: &[&Path]) -> Option<PathBuf> {
@@ -154,13 +207,16 @@ pub(in crate::runtime) fn own_program(argv: &[String], own: bool, windows: bool)
     }
 }
 
-/// `argv` with its program [`located`] on the `PATH` of `environment`, as `finding` allows.
+/// `argv` with its program [`located`] on the `PATH` of `environment`, as `finding` allows; without trust, one named by a
+/// path `from` the directory it runs in only outside the repository ([`named`]). `from` is `None` for a program the runner
+/// starts by its own path, which the repository never chooses: this Projections executable, running a built-in.
 pub(in crate::runtime) fn found_bare<'a>(
     argv: &'a [String],
     environment: &std::collections::BTreeMap<String, String>,
     finding: Finding<'_>,
+    from: Option<&Path>,
 ) -> std::io::Result<std::borrow::Cow<'a, [String]>> {
-    resolve_bare(argv, environment, finding, cfg!(windows))
+    resolve_bare(argv, environment, finding, from, cfg!(windows))
 }
 
 /// [`found_bare`] as `windows` would, or not.
@@ -168,13 +224,14 @@ fn resolve_bare<'a>(
     argv: &'a [String],
     environment: &std::collections::BTreeMap<String, String>,
     finding: Finding<'_>,
+    from: Option<&Path>,
     windows: bool,
 ) -> std::io::Result<std::borrow::Cow<'a, [String]>> {
     let Some(program) = argv.first() else {
         return Ok(std::borrow::Cow::Borrowed(argv));
     };
     let path = projections_extractor_sdk::programs::path_of(environment, windows);
-    let found = located_on(program, path.as_deref(), finding, windows)?;
+    let found = located_on(program, path.as_deref(), finding, from, windows)?;
     if found == *program {
         return Ok(std::borrow::Cow::Borrowed(argv));
     }
@@ -230,7 +287,8 @@ pub(super) fn probe_path_on(
         Ok(kept) => kept.to_string_lossy().into_owned(),
         Err(_) => String::new(),
     };
-    vec![(name, kept)]
+    // With nothing kept, a search path that searches nothing, never an empty one, which Unix reads as where it runs.
+    vec![(name, projections_extractor_sdk::programs::or_no_search_path(kept))]
 }
 
 /// Whether `program` runs as a batch file here: on Windows, one [`is_batch`] names. `projections doctor` and explore,
@@ -247,3 +305,7 @@ mod tests;
 #[cfg(test)]
 #[path = "checkout_tests.rs"]
 mod checkout_tests;
+
+#[cfg(all(test, unix))]
+#[path = "named_tests.rs"]
+mod named_tests;

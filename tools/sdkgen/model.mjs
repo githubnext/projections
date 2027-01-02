@@ -118,7 +118,7 @@ export class Model {
     return node
   }
 
-  /** The named type at `location`, modelled once. */
+  /** The named type at `location`, modeled once. */
   #named(location) {
     const name = this.names.get(location)
     if (!this.types.has(name)) {
@@ -222,7 +222,7 @@ export class Model {
     return {kind: 'record', fields, open: additional !== false, description}
   }
 
-  /** A field's type: a record it defines inline is named after it and modelled once. */
+  /** A field's type: a record it defines inline is named after it and modeled once. */
   #field(schema, location, name) {
     const type = this.#type(schema, location, name)
     if (type.kind !== 'record') return type

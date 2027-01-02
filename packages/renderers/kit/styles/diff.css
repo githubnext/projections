@@ -138,6 +138,7 @@
   min-width: 0;
   max-width: 100%;
 }
+.pk .pk-value-change.pk-pixel-centered > .pk-replacement-now,
 .pk .pk-value-change.pk-pixel-centred > .pk-replacement-now {
   align-items: center;
 }

@@ -13,6 +13,7 @@ import type {
   ProjectionSelection,
   RendererDocuments,
   RendererEntry,
+  RevisionFacts,
   TargetAnnotation,
   ViewSubject,
 } from '@githubnext/projections-host'
@@ -58,6 +59,13 @@ export interface VscodeProjectionViewProps {
   definitionCatalogs?: ProjectionOptions['definitionCatalogs']
   beforeLabel?: string
   afterLabel?: string
+  /**
+   * The before and after revisions' parts as data (`RevisionFacts`, `ComparisonPair.subjectRevisions`), beside their
+   * labels: a pane chip draws a side's name and subject from them rather than reading its label back. The labels stay
+   * what the view says of each side (accessible names, tooltips, the details' columns).
+   */
+  beforeRevision?: RevisionFacts | undefined
+  afterRevision?: RevisionFacts | undefined
   /** Overrides the color mode resolved from the VS Code theme. */
   colorMode?: ColorMode | 'auto'
   /** Theme token overrides, applied over the tokens resolved from VS Code's variables. */
@@ -140,10 +148,10 @@ export interface VscodeProjectionViewProps {
    */
   toolbarStart?: ReactNode | ((compact: boolean, form: PairForm) => ReactNode)
   /**
-   * Centre the mode and scope switches on the toolbar while it has room (default false: they lead the row, as in VS
+   * Center the mode and scope switches on the toolbar while it has room (default false: they lead the row, as in VS
    * Code's own editor toolbars and every other host).
    */
-  centreModes?: boolean
+  centerModes?: boolean
   /**
    * Animated playback floats over the stage's top edge in its utility area (`ProjectionStage`'s `utility`), and side by
    * side and swipe label their panes with chips on the stage, instead of a playback group in the toolbar and header
@@ -157,7 +165,7 @@ export interface VscodeProjectionViewProps {
   playbackInViews?: 'animated' | 'always'
   /**
    * A notice floating over the stage, not a tool: a `StageNotice`, such as a VS Code tab's "Out of date · 3 files
-   * changed · Refresh". Drawn at the stage's top centre, 12px in (12px below the panes' header bands in side by side
+   * changed · Refresh". Drawn at the stage's top center, 12px in (12px below the panes' header bands in side by side
    * and swipe), over every view (renderer, table or text); it takes no layout space, so framing is unchanged, and stays
    * put while the view scrolls under it.
    */

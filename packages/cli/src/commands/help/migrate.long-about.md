@@ -1,8 +1,8 @@
 Moves each projection in the flat layout into its own folder, the layout
 Projections reads: .github/projections/\<id>/projection.json, with the
 projection's other files beside it. The flat layout, a definition directly in
-.github/projections (or .projections), is deprecated and still read for one
-release.
+.github/projections (or .projections), is no longer read: each such file is an
+invalid definition until it moves.
 
 ```text
 Moves, for ID service-map:

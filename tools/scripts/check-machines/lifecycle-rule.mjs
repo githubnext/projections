@@ -1,4 +1,4 @@
-// The lifecycle rule: in the hosts and integrations, flags the patterns that keep a lifecycle implicit, so it is modelled
+// The lifecycle rule: in the hosts and integrations, flags the patterns that keep a lifecycle implicit, so it is modeled
 // with @githubnext/projections-machine instead (docs/guides/state-machines.md). It warns in editors;
 // tools/scripts/check-machines.mjs fails when a file has more of these than its committed baseline.
 

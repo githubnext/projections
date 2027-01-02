@@ -31,9 +31,19 @@ final class ScopeGlob {
     /** A range of a class, from one character to another, each a Unicode scalar value as a string. */
     record Span(String from, String to) {}
 
-    record Token(Kind kind, String character, boolean negated, List<Span> ranges, List<List<Token>> branches) {
+    /**
+     * A glob's token: a literal's character, a class's ranges, or alternatives' branches, with what the runner's matcher
+     * writes for them, which the parser notes as it closes them.
+     */
+    record Token(
+            Kind kind,
+            String character,
+            boolean negated,
+            List<Span> ranges,
+            List<List<Token>> branches,
+            ScopeGlobNesting.Written written) {
         static Token of(Kind kind) {
-            return new Token(kind, "", false, null, null);
+            return new Token(kind, "", false, null, null, null);
         }
     }
 

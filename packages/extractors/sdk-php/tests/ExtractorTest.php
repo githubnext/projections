@@ -119,8 +119,20 @@ final class ExtractorTest
             });
             PHP, self::request($this->revision([])));
         Assert::same(1, $status);
-        Assert::json('{"protocolVersion":0,"failure":{"summary":"The extractor failed with LogicException"}}', Json::decode($stdout));
+        Assert::json('{"protocolVersion":0,"failure":{"summary":"The extractor failed with LogicException",'
+            . '"words":[{"id":"sdk.extractor-failed-with-type","args":{"type":"LogicException"}}]}}', Json::decode($stdout));
         Assert::same(true, str_contains($stderr, 'Token s3cr3t rejected') && str_contains($stderr, 'the cause'), $stderr);
+    }
+
+    public function testAFailureInTheExtractorsOwnWordsHasNoWordsOfTheSdks(): void
+    {
+        [$status, $stdout] = self::run(<<<'PHP'
+            Extractor::run(function (Request $request): never {
+                throw Extractor::fail('No composer.json in the project');
+            });
+            PHP, self::request($this->revision([])));
+        Assert::same(1, $status);
+        Assert::json('{"protocolVersion":0,"failure":{"summary":"No composer.json in the project"}}', Json::decode($stdout));
     }
 
     public function testAnExtractionItsResultCantHoldFailsNamingTheItem(): void
@@ -159,7 +171,8 @@ final class ExtractorTest
             PHP, Json::encode($request));
         Assert::same(255, $status);
         Assert::same(false, str_contains($stdout, 'protocolVersion'), $stdout);
-        Assert::json('{"protocolVersion":0,"failure":{"summary":"The extractor failed"},"warnings":[{"message":"Slow to read"}]}', Json::decode(file_get_contents($result)));
+        Assert::json('{"protocolVersion":0,"failure":{"summary":"The extractor failed","words":[{"id":"sdk.extractor-failed","args":{}}]},'
+            . '"warnings":[{"message":"Slow to read"}]}', Json::decode(file_get_contents($result)));
     }
 
     public function testAnItemsEmptyDataIsTheObjectTheSchemaWantsAndMetadataIsAsGiven(): void

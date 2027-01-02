@@ -75,7 +75,7 @@ export const changeMarkRise = 4
 /**
  * The margin after a change mark's box, CSS px. Its glyph, in the box's odd 11px image at its start
  * (`bareIconMaskSize`), inks to 3px short of the box's end, so the count after it is 2px from its ink: an icon is
- * clearly nearer its own count than the pair before it (decision 0044).
+ * clearly nearer its own count than the pair before it (packages/renderers/README.md#change-marks).
  */
 export const changeMarkGap = -1
 
@@ -122,8 +122,8 @@ export const pulseMs = 900
  * The smallest text, in CSS px, a zoomable canvas (a scroll container marked
  * `data-zoom`) opens with. It opens fitted, everything in view, unless that
  * draws its smallest text below this: then it opens zoomed until that text is
- * this size, at the content's start (its top left, or the top centre of a
- * centred layout), and the person scrolls and pans the rest; a host's focus
+ * this size, at the content's start (its top left, or the top center of a
+ * centered layout), and the person scrolls and pans the rest; a host's focus
  * (`RendererFocus`) opens on what it names instead. Fit to view still
  * shows everything, however small. The kit's `useStageZoom` applies it and the
  * built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
@@ -149,7 +149,7 @@ export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 
 
 /**
  * The language of every noun a message words (`:kit:noun`), whose plural rules choose its form: English, the language
- * nouns are declared in until catalogs give them others (decision 0099).
+ * nouns are declared in until catalogs give them others (decision 0222).
  */
 export const nounLocale = 'en'
 
@@ -157,6 +157,15 @@ export const nounLocale = 'en'
 export const serialListLength = 3
 /** The items a list's last joining word stands between: its last two. */
 export const pairLength = 2
+
+// presentation/messages/bytes.ts
+
+/** A kibibyte, in bytes: `:kit:bytes` says a count from one in kibibytes (`812 KiB`). */
+export const kibibyte = 1024
+/** A mebibyte, in bytes: `:kit:bytes` says a count from one in mebibytes (`64 MiB`, `1.5 MiB`). */
+export const mebibyte = kibibyte * kibibyte
+/** The decimals `:kit:bytes` says a count that isn't a whole number of mebibytes with (`1.5 MiB`). */
+export const mebibyteDecimals = 1
 
 // presentation/progress.ts
 

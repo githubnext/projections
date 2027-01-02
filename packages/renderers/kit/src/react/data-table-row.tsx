@@ -219,8 +219,8 @@ export function Row<T>({
       })}
       {statusColumn && (
         <div role="cell" className="pk-table-cell pk-table-status">
-          {/* Centred on whole pixels in a row as tall as its wrapped lines. */}
-          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centred" />
+          {/* Centered on whole pixels in a row as tall as its wrapped lines. */}
+          <ChangeStatus change={row} emphasis={emphasis} className="pk-pixel-centered" />
         </div>
       )}
     </div>
@@ -255,7 +255,7 @@ function HeadingCell<T>({
   const heading = status ? (
     <>
       {children}
-      <ChangeGlyph change={row} emphasis={emphasis} className="pk-table-glyph pk-pixel-centred" />
+      <ChangeGlyph change={row} emphasis={emphasis} className="pk-table-glyph pk-pixel-centered" />
     </>
   ) : (
     children

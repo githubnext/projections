@@ -4,7 +4,7 @@ Projections goes online only when you'd expect it to: as the purpose of a
 command that is remote by name, or behind a switch you turned on by name. It
 says so before each access, and one switch turns every access off
 ([no surprise network use](../design/proposals/network.md),
-[0040](../../.decisions/0040-no-surprise-network-use.md)).
+[0214](../../.decisions/0214-network-never-a-surprise.md)).
 
 ## What goes online, and when
 
@@ -51,8 +51,7 @@ every run, or for one repository's, when the command line doesn't. Otherwise it
 is off, except in the commands that serve a host (`serve`, `view` and `mcp`,
 which the VS Code extension, the viewer and the Copilot canvas run): there it is
 `auto`, so a person signed in to GitHub sees CI's extractions, each labeled as
-it is shown. `--ci`, and the configuration's `"ci"`, are its deprecated names:
-they still turn it on, with a warning, for one more minor release.
+it is shown.
 
 A host shows a side that came from the network where it shows the result: "CI
 run 4242 of owner/repo, downloaded just now", or "…, downloaded 18 Dec". The
@@ -104,7 +103,7 @@ covers Node packages: a commit whose lockfiles differ from the working tree's
 runs over the working tree's installed packages, and so with the extractor they
 hold, rather than its own. Other ecosystems' per-commit installs (Python, Go,
 the JVM and .NET) join as the built-ins move into their ecosystems' SDKs
-([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md))
+([decision 0208](../../.decisions/0208-integrations-in-their-ecosystems-language.md))
 and that support lands. Nothing installs, and nothing goes online. The
 extraction is `approximate` and says so: "the extractor was held fixed
 (--hold-extractor), so the working tree's installed packages, and the extractor

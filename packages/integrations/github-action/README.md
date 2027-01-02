@@ -32,7 +32,7 @@ place, uploads its extractions and summarizes them. It runs no Git command and
 looks up no other run, so its outcome depends only on that commit. Comparing is
 for consumers of the artifacts: `projections compare --remote`, the viewer, VS
 Code and hosted views. This is one of the repository's
-[invariants](../../../AGENTS.md#invariants), which `test/own-commit.test.mjs`
+[decisions](../../../AGENTS.md#own-commit), which `test/own-commit.test.mjs`
 guards.
 
 - `src/install.mjs`: Installs the CLI from githubnext/projections's releases,
@@ -96,10 +96,10 @@ guards.
 - `src/snapshot.mjs`: With `snapshots`, renders each listed projection from the
   collected documents with `projections snapshot --from` (no extractor runs
   again; no token in its environment): the projected commit's extractions, light
-  and dark from one layout (`--color-mode light,dark`), into `<id>.<theme>.png`
-  plus a `snapshots.json` index, each capped at `max-width` CSS pixels when it
-  is set (`--max-width`, `src/max-width.mjs`; empty passes nothing, so the image
-  hugs its content). Failures are warnings.
+  and dark from one layout (`--color-mode light,dark`), into
+  `<id>.<colorMode>.png` plus a `snapshots.json` index, each capped at
+  `max-width` CSS pixels when it is set (`--max-width`, `src/max-width.mjs`;
+  empty passes nothing, so the image hugs its content). Failures are warnings.
 - `src/publish.mjs`: The publish command. Checks each snapshot is the PNG its
   `snapshots.json` lists, then commits them through the Git database API (blobs,
   tree, commit, ref; never forced, no credentials on disk): a push to the
@@ -191,3 +191,16 @@ depth-1 checkout of one commit with no remote or refs, as `test/e2e/` does),
 `PROJECTIONS_TEST_REF` and `PROJECTIONS_TEST_SHA` replace the workflow's own
 event, and `PROJECTIONS_TEST_API_URL` GitHub's API for publish
 (`test/fake-github.mjs`); they are for that test only.
+
+## The pull request comment
+
+Every comparison of a pull request is ranked in one total order: the current
+head, then the newer base, then the more complete comparison, then the newer
+pull request run and attempt, then the newer base artifact, then how far the
+base branch's runs had got. The comment step writes, or deletes, the one comment
+only when the comparison its hidden rank line records doesn't outrank its own,
+and only when GitHub has nothing newer than what it compared. The comment's text
+is a pure function of the winning comparison, and `comparisonCompleteness` in
+`ranking.mjs` alone decides completeness. The model in `test/comment-model/`
+explores every interleaving of runs, re-runs, base moves and comment steps, and
+checks that a settled pull request's comment shows the best comparison offered.

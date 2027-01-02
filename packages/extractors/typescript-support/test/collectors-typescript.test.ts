@@ -2046,22 +2046,24 @@ test('a repository with no declared public API fails before any program is built
     /references must stay within the repository/u,
   )
 })
-test('unsafe paths and symlinks leaving the repository are rejected; symlinks inside it are followed', async t => {
+test('unsafe paths are rejected, and no link in the revision is read, inside the repository or out of it', async t => {
   const context = await fixture(t, {'index.ts': 'export const value = 1;'}, 'typescript-public-api')
   const escaping = structuredClone(context)
   escaping.input.projection.definition.inputs = {entrypoints: ['../outside.ts']}
   await assert.rejects(collectTypeScript(escaping), /Path must stay within/u)
   const root = context.input.repository.root
+  const outside = await fixture(t, {'secret.ts': 'export const secret = 1;'}, 'typescript-public-api')
   await symlink(path.join(root, 'index.ts'), path.join(root, 'linked.ts'))
-  // An in-repository link is an alias of its target, never a second source.
-  const followed = await collectTypeScript({...context, files: [...context.files, 'linked.ts']})
+  await symlink(path.join(outside.input.repository.root, 'secret.ts'), path.join(root, 'escape.ts'))
+  // A link the revision holds reads as absent, wherever it leads: neither is a second source or a secret.
+  const read = await collectTypeScript({...context, files: [...context.files, 'linked.ts', 'escape.ts']})
   assert.deepEqual(
-    followed.entities.map(node => node.label),
+    read.entities.map(node => node.label),
     ['value'],
   )
-  const outside = await fixture(t, {'secret.ts': 'export const secret = 1;'}, 'typescript-public-api')
-  await symlink(path.join(outside.input.repository.root, 'secret.ts'), path.join(root, 'escape.ts'))
-  await assert.rejects(collectTypeScript({...context, files: [...context.files, 'escape.ts']}), /symlinks that leave the repository/u)
+  const declared = structuredClone(context)
+  declared.input.projection.definition.inputs = {entrypoints: ['escape.ts']}
+  await assert.rejects(collectTypeScript(declared), /may not traverse symlinks/u)
 })
 /** A materialized revision of an npm workspace, without `node_modules`, and the user's checkout of it, installed. */
 async function materializedWithCheckout(t: TestContext): Promise<{context: Fixture; checkout: string}> {
@@ -2505,7 +2507,8 @@ test('compiler resolution cannot follow outside-root imports or unlisted symlink
   await assert.rejects(collectTypeScript(context), /TS2307/u)
   await writeFile(path.join(context.input.repository.root, 'index.ts'), 'export { Secret } from "./linked.js";')
   await symlink(path.join(outside.input.repository.root, 'index.ts'), path.join(context.input.repository.root, 'linked.ts'))
-  await assert.rejects(collectTypeScript(context), /symlinks/u)
+  // The link reads as absent, so the module doesn't resolve.
+  await assert.rejects(collectTypeScript(context), /TS2307/u)
 })
 test('missing dependencies cannot be downgraded to success-shaped any public APIs', async t => {
   const context = await fixture(

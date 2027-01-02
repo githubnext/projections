@@ -55,17 +55,92 @@ fn read(candidates: &[Value]) -> Vec<(String, String)> {
 const MODEL: &str = "model User {\n  id Int @id\n}\n";
 
 #[test]
-fn prisma_8_schemas_are_not_proposed() {
-    let found = propose(&[("contract.prisma", "// use prisma-8\ncapabilities { +postgres18 }\n")]);
-    let (candidates, not_proposed) = super::super::not_proposed::split(found);
-    assert!(candidates.is_empty());
-    assert_eq!(not_proposed.len(), 1);
-    assert_eq!(not_proposed[0]["projection"], "prisma-schema");
+fn a_prisma_8_schema_is_proposed_and_needs_the_contract_it_is_read_from_committed() {
+    const SCHEMA: &str = "// use prisma-8\ncapabilities { +postgres18 }\n";
+    let found = propose(&[("contract.prisma", SCHEMA)]);
+    assert_eq!(read(&found), [("prisma-schema".to_owned(), "contract.prisma".to_owned())]);
+    let needs = found[0]["needs"].as_array().unwrap();
+    assert_eq!(needs.len(), 1, "{needs:?}");
+    assert!(needs[0]["message"].as_str().unwrap().contains("prisma contract emit"), "{needs:?}");
+    // Beside it, as Prisma writes it, or the revision's only one elsewhere: nothing more to do.
+    for contract in ["contract.json", "generated/contract.json"] {
+        let found = propose(&[("contract.prisma", SCHEMA), (contract, "{}")]);
+        assert!(found[0].get("needs").is_none(), "{contract}: {found:?}");
+    }
+    // Schemas read as one, each beside its own contract: one must be named, as the extractor requires.
+    let found = propose(&[
+        ("a/one.prisma", SCHEMA),
+        ("a/one.json", "{}"),
+        ("a/two.prisma", SCHEMA),
+        ("a/two.json", "{}"),
+    ]);
+    let needs = found
+        .iter()
+        .flat_map(|item| item["needs"].as_array().cloned().unwrap_or_default())
+        .collect::<Vec<_>>();
     assert!(
-        not_proposed[0]["reason"]
-            .as_str()
-            .unwrap()
-            .contains("which explore doesn't propose yet")
+        needs
+            .iter()
+            .any(|need| need["message"].as_str().unwrap().contains("each have their own contract")),
+        "{found:?}"
+    );
+    // Only the last extension gives way to `.json`, beside other projects' contracts.
+    let found = propose(&[
+        ("db/report.prisma.prisma", SCHEMA),
+        ("db/report.prisma.json", "{}"),
+        ("a/contract.json", "{}"),
+        ("b/contract.json", "{}"),
+    ]);
+    assert!(found[0].get("needs").is_none(), "{found:?}");
+}
+
+#[test]
+fn the_template_s_proposal_needs_the_project_s_own_prisma_too() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("schema.prisma"), MODEL).unwrap();
+    let file = "schema.prisma".to_owned();
+    let needs = template_needs(root.path(), &[("**/*.prisma", &file)]).unwrap();
+    assert!(needs[0]["message"].as_str().unwrap().contains("isn't installed"), "{needs:?}");
+    std::fs::create_dir_all(root.path().join("node_modules/prisma")).unwrap();
+    std::fs::write(root.path().join("node_modules/prisma/package.json"), r#"{"version":"6.19.3"}"#).unwrap();
+    assert!(template_needs(root.path(), &[("**/*.prisma", &file)]).is_none());
+}
+
+#[test]
+fn a_nested_project_s_schema_finds_prisma_hoisted_to_the_repository_root() {
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path().join("apps/api");
+    std::fs::create_dir_all(project.join("prisma")).unwrap();
+    assert!(uninstalled_prisma(root.path(), &project, "prisma").is_some());
+    std::fs::create_dir_all(root.path().join("node_modules/prisma")).unwrap();
+    std::fs::write(root.path().join("node_modules/prisma/package.json"), r#"{"version":"6.19.3"}"#).unwrap();
+    assert!(uninstalled_prisma(root.path(), &project, "prisma").is_none());
+    // Never above the repository: the same project, bounded at itself, finds none.
+    assert!(uninstalled_prisma(&project, &project, "prisma").is_some());
+}
+
+#[test]
+fn a_prisma_5_to_7_schema_needs_the_project_s_own_prisma_installed() {
+    let found = propose(&[("prisma/schema.prisma", DATASOURCE)]);
+    let needs = found[0]["needs"].as_array().unwrap();
+    assert!(
+        needs[0]["message"].as_str().unwrap().contains("Prisma isn't installed"),
+        "{needs:?}"
+    );
+    let installed = |version: &str| {
+        propose(&[
+            ("prisma/schema.prisma", DATASOURCE),
+            (
+                "node_modules/prisma/package.json",
+                &format!(r#"{{"name":"prisma","version":"{version}"}}"#),
+            ),
+        ])
+    };
+    assert!(installed("6.19.3")[0].get("needs").is_none());
+    let old = installed("4.16.2");
+    assert!(
+        old[0]["needs"][0]["message"].as_str().unwrap().contains("Prisma is 4.16.2"),
+        "{old:?}"
     );
 }
 

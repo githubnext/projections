@@ -38,10 +38,10 @@
       "stdout": {
         "protocolVersion": 0,
         "failure": {
-          "summary": "ENOENT: no such file or directory, lstat '<fixtures>/typescript/.run-<id>/missing.json'"
+          "summary": "Missing TypeScript input: `missing.json`"
         }
       },
-      "stderr": "ENOENT: no such file or directory, lstat '<fixtures>/typescript/.run-<id>/missing.json'\n"
+      "stderr": "Missing TypeScript input: `missing.json`\n"
     },
     {
       "status": 1,

@@ -58,7 +58,6 @@ export function Value({
   children,
 }: {
   mark: Mark
-  frame: Frame
   strength: number
   /** Puts the change's sign before the value (the default); off for a value whose change an owner beside it signs. */
   sign?: boolean
@@ -92,7 +91,7 @@ export function EntryValue({
     return <Changed before={render(entry.was)} after={render(entry.text)} />
   }
   return (
-    <Value mark={entry.mark} frame={frame} strength={strength}>
+    <Value mark={entry.mark} strength={strength}>
       {render(entry.text)}
     </Value>
   )
@@ -165,7 +164,7 @@ export function Single({
     const other = frame.side === 'before' ? after : before
     const mark: Mark = other === undefined ? presenceStatus(frame.side === 'before', frame.side === 'after') : 'modified'
     return (
-      <Value mark={mark} frame={frame} strength={strength}>
+      <Value mark={mark} strength={strength}>
         {render(shown)}
       </Value>
     )
@@ -174,7 +173,7 @@ export function Single({
     if (before === undefined || after === undefined) {
       const text = before ?? after ?? ''
       return (
-        <Value mark={before === undefined ? 'added' : 'removed'} frame={frame} strength={strength}>
+        <Value mark={before === undefined ? 'added' : 'removed'} strength={strength}>
           {render(text)}
         </Value>
       )

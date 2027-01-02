@@ -1,10 +1,10 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
-> `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`,
-> `terraform-modules` and `github-actions-jobs`. What a script can call may
-> change in any release; the changelog says when it does.
+> ([decision 0210](../../.decisions/0210-conventions-are-code.md)), offered by
+> the built-ins whose sections follow and those
+> [built-in modules for Starlark scripts](starlark-modules.md) lists. What a
+> script can call may change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
 OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
@@ -20,7 +20,7 @@ files. A script composes the built-in's pipeline exactly as a custom extractor
 in Rust or TypeScript does: it starts from the built-in's `defaults(options)`
 and puts stages of its own `before` or `after` one of the built-in's, `replace`s
 one or leaves one out (`without`), by the built-in's stage names
-([named stages](../../.decisions/0019-extractors-are-stage-pipelines.md)).
+([named stages](../../.decisions/0209-built-ins-from-public-parts.md)).
 
 ## A script
 
@@ -65,16 +65,18 @@ A script runs only with **`--trust`**, like any custom extractor. It's code from
 the repository, and the evaluator isn't a security boundary: its maintainers say
 it shouldn't be considered secure against malicious code, and its memory
 management uses `unsafe` Rust. Running scripts in a sandbox the operating system
-enforces is what would let them run without `--trust`
-([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
+enforces is what would let them run without `--trust`.
 
 Otherwise the CLI treats a scripted definition as its built-in:
 `projections doctor` checks the programs the built-in runs with the definition's
 inputs, and the network it reaches with them is declared and gated (`--offline`,
-`--remote`) as the built-in's is. One difference: the files the built-in's
-inputs name don't limit what a script's stages read, so only the definition's
-own `execution.scope` scopes it, and `projections doctor` doesn't check the
-version of a lockfile the inputs name, since the script may read another.
+`--remote`) as the built-in's is, and it reads what the built-in reads: the
+scope its inputs imply, so a script that changes nothing can't rename an item. A
+script whose stages read other files lists them in `execution.scope`, which
+replaces that scope. Two differences: sweeps don't take the built-in's relevance
+hints for it (give it `relevance` of its own), and `projections doctor` doesn't
+check the version of a lockfile the inputs name, since the script may read
+another.
 
 ## What a script has
 
@@ -128,6 +130,11 @@ part of the extraction, where the `security` attribute says the same as text.
 
 A method given an ID no declaration has fails, so a misspelled ID can't pass
 silently.
+
+What a script adds never takes an ID the built-in gives what it draws
+(`operation:`, `schema:` and the like), in this revision or another, as its own
+ID or in `previousIds`: a comparison would match it to what the built-in drew.
+That fails at the script's line, as does an ID another item has.
 
 What a script writes is JSON: `None`, bools, `int`s of any size, finite
 `float`s, strings, lists and dicts with string keys, nested at most 48 deep. An
@@ -385,6 +392,26 @@ def deploys(context):
 [`tests/script.rs`](../../packages/extractors/github-actions-jobs/tests/script.rs)
 checks that it gives exactly the extraction the same stage in Rust does.
 
+## More built-ins
+
+The lockfile readers (`bundler-dependencies`, `cargo-dependencies` and the
+rest), `terraform-infrastructure`, `azure-what-if`, `tetragon-policies`,
+`github-agentic-workflows`, `mcp-server`, `openrewrite-data-tables`,
+`xcode-modules`, `scip-file-references`, `code-statistics`, `repository-map` and
+`command-output` offer modules too:
+[built-in modules for Starlark scripts](starlark-modules.md) lists each one's
+stages and factories, and what its context reads.
+
+### Dependency lockfiles
+
+Moved to
+[built-in modules for Starlark scripts](starlark-modules.md#dependency-lockfiles).
+
+### Terraform plans
+
+Moved to
+[built-in modules for Starlark scripts](starlark-modules.md#terraform-plans).
+
 ## What a script can't do
 
 A script is deterministic: the same script, inputs and revision give the same
@@ -393,6 +420,11 @@ extraction on every machine, so its extractions are cached like the built-in's.
 - **No files, network, processes, clock, randomness or environment.** It loads
   only the bundled modules above, and has no `print`. It reads the revision only
   through the context.
+- **No tool its definition doesn't run.** A stage that runs a tool (such as
+  `cargo metadata`) runs it only as the definition's own inputs say, because the
+  CLI checks the program, declares and gates its network and keys the cache by
+  them before the script runs. A factory that would run it otherwise fails
+  before anything runs; one that reads a saved file instead is fine.
 - **Bounded.** A script has an execution budget (ten million steps, each a
   function call or loop iteration) across its whole run, and a call depth of
   100, and it runs in the built-in's own process under its memory ceiling and
@@ -434,6 +466,6 @@ projection's extraction, so it shows either before CI does.
 
 A single expression in an option (a predicate, a value) is CEL's job where an
 extractor offers it; anything that needs a stage is code
-([0039](../../.decisions/0039-cel-and-starlark-boundary.md)). The
+([0210](../../.decisions/0210-conventions-are-code.md)). The
 [proposal](../design/proposals/embedded-transform-language.md) explains why
 Starlark, and what's still open.

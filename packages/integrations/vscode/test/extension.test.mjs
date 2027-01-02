@@ -324,7 +324,8 @@ test('the backend must speak a supported protocol and a compatible version; the 
   assert.throws(() => parseInfo(null), /unsupported protocol/u)
   const fromPath = {path: 'projections', source: 'path'}
   assert.equal(incompatibility(info, '0.4.0', fromPath), undefined)
-  assert.match(incompatibility({...info, protocol: 2}, '0.4.0', fromPath), /speaks protocol 2; this extension speaks 1/u)
+  assert.equal(incompatibility({...info, protocol: 2}, '0.4.0', fromPath), undefined)
+  assert.match(incompatibility({...info, protocol: 3}, '0.4.0', fromPath), /speaks protocol 3; this extension speaks 1, 2/u)
   assert.match(
     incompatibility(info, '0.5.0', fromPath),
     /projections 0\.4\.2 at projections \(on PATH\) is not compatible with the Projections extension 0\.5\.0/u,

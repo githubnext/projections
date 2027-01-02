@@ -1,5 +1,6 @@
 import {Type} from 'typebox'
 import {define} from './support.js'
+import {type StructuredMessage, wordsSchema} from './words.js'
 
 /** A structural rules test file (`.github/projections/<id>/rules.test.yaml`, format `projections.rule-tests`). */
 export interface RuleTests {
@@ -78,6 +79,7 @@ export interface VerificationViolation {
   value?: unknown
   members?: string[]
   message: string
+  words?: StructuredMessage[]
   evidence: {entities: string[]; relationships: string[]}
   location?: {path: string; line?: number}
   exception?: string
@@ -102,7 +104,7 @@ const completeness = {
 /** The structural rules test format, published at `https://schemas.projections.githubnext.com/rule-tests/v0.json`. */
 export const RuleTestsSchema = Type.Unsafe<RuleTests>({
   description:
-    "Tests for a projection's structural rules, in `rules.test.yaml` beside `rules.yaml` in the projection's folder (the deprecated flat layout's `<id>.rules.test.yaml` beside `<id>.rules.yaml`). " +
+    "Tests for a projection's structural rules, in `rules.test.yaml` beside `rules.yaml` in the projection's folder. " +
     "Each case gives one extraction and what each rule must find in it, without the rules' exceptions. Across its cases, every rule must report a violation and have a conforming witness. `projections check` runs them.",
   type: 'object',
   additionalProperties: false,
@@ -319,6 +321,7 @@ export const VerificationSchema = define(
           value: {},
           members: {type: 'array', items: text},
           message: text,
+          words: wordsSchema,
           evidence: {
             type: 'object',
             additionalProperties: false,

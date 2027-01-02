@@ -41,9 +41,9 @@ export interface SiblingGroup {
  * Entity rows only one revision has, by status, container and kind; a part leaving (or arriving) with its container
  * goes with it. Items with no container are siblings only when they also share their neighbours: the same
  * relationships, by kind and direction, to the same items outside the group (`neighbourhood`), so removals scattered
- * through a graph never fold together; unless not `byNeighbours`, for items that share one namespace.
+ * through a graph never fold together; unless not `byNeighbors`, for items that share one namespace.
  */
-export function siblingGroups(model: ComparisonModel, tree: Containment, byNeighbours = true): SiblingGroup[] {
+export function siblingGroups(model: ComparisonModel, tree: Containment, byNeighbors = true): SiblingGroup[] {
   const statusOf = new Map(model.entities.map(row => [row.id, row.status]))
   const candidates = new Map<string, {status: MassStatus; parent: string | undefined; kind: string; id: string}>()
   for (const row of model.entities) {
@@ -55,7 +55,7 @@ export function siblingGroups(model: ComparisonModel, tree: Containment, byNeigh
     if (!entity || (parent !== undefined && statusOf.get(parent) === status)) continue
     candidates.set(row.id, {status, parent, kind: entity.kind, id: row.id})
   }
-  const near = byNeighbours ? neighbourhood(model, candidates) : new Map<string, string>()
+  const near = byNeighbors ? neighbourhood(model, candidates) : new Map<string, string>()
   const groups = new Map<string, SiblingGroup>()
   for (const {status, parent, kind, id} of candidates.values()) {
     const key = `${status}\n${parent ?? ''}\n${kind}\n${parent === undefined ? (near.get(id) ?? '') : ''}`

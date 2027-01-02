@@ -231,6 +231,17 @@ test('an item that leaves the view, or whose last frame is too far from the next
   assert.deepEqual(vanishedItems(slow, viewport), [])
 })
 
+test('an item drawn whole and then gone in frames further apart than the quickest fade out takes does not vanish', () => {
+  // A slow machine's frames 150 ms apart can step over all of the kit's quickest fade out (about 135 ms).
+  const row = [10, 100, 200, 30]
+  const across = ms => [
+    {ms: 0, items: {kept: row, row}},
+    {ms, items: {kept: row}},
+  ]
+  assert.deepEqual(vanishedItems(across(150), viewport), [])
+  assert.deepEqual(vanishedItems(across(50), viewport), [{item: 'row', ms: 0}])
+})
+
 test('an item drawn another way the next frame, a link between other rows of its relationship, is still drawn', () => {
   const frames = [
     {ms: 0, items: {'rel→table': [10, 100, 200, 30]}, drawings: {'rel→table': 'rel'}},

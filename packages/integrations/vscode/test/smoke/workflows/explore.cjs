@@ -26,6 +26,11 @@ module.exports = async function explore({folder}) {
     120_000,
   )
   const opened = new URLSearchParams(link.value)
+  // What the sweep found so far, each cell's status and a failure's error, to say why adopting fails if it does.
+  const swept = {
+    statuses: (await elements('td.pi-sweep-cell[data-projection="prisma-schema"]', 'data-status')).map(item => item.value),
+    titles: (await elements(cell, 'title')).map(item => item.value),
+  }
   await control({op: 'click', selector: cell})
   const candidate = await until('the candidate in the Inspector', async () => {
     const summary = await control({op: 'summary'})
@@ -36,6 +41,15 @@ module.exports = async function explore({folder}) {
 
   // Adopt with a dry run: the preview of the definition it would write, writing nothing.
   const preview = await vscode.commands.executeCommand('projections.adopt', {projections: ['prisma-schema'], write: false})
+  // Adopt… shows a refusal rather than returning it: say what the sweep and the Inspector found instead.
+  assert.ok(
+    preview,
+    `Adopting prisma-schema returned nothing. Swept: ${JSON.stringify(swept)}. Inspector: ${JSON.stringify({
+      status: candidate.status,
+      error: candidate.error,
+      notices: candidate.notices,
+    })}`,
+  )
   assert.equal(preview.written, false)
   assert.ok(
     preview.files.some(file => file.path === '.github/projections/prisma-schema/projection.json' && file.created),

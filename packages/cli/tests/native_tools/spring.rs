@@ -1,11 +1,11 @@
 //! Spring Boot, built with Gradle and Maven.
 
-use std::path::Path;
+use std::{path::Path, process::Command};
 
 use projections_cli::engine;
 use serde_json::{Value, json};
 
-use crate::common::{Scratch, collect, compare, copy, definition, fixtures, items, selected};
+use crate::common::{Scratch, collect, compare, copy, definition, fixtures, items, selected, succeed};
 
 /// The Spring Boot application the Gradle build (Spring Boot 4) and the Maven build
 /// (Spring Boot 3) of one fixture produce, built and run with the user's JDK.
@@ -300,4 +300,15 @@ fn native_spring_boot_context_through_gradle_and_maven() {
 
 fn collect_untrusted(root: &Path, d: &Value) -> anyhow::Error {
     collect(root, d, false).unwrap_err()
+}
+
+/// The reader of `spring-routes`, which no built-in runs yet: its own checks start applications on several Spring Boot
+/// versions, held by the launch it shares with `spring-di`, and compare the routes it reads.
+#[test]
+fn native_spring_routes_of_started_applications() {
+    if !selected(&["PROJECTIONS_NATIVE_SPRING", "PROJECTIONS_NATIVE_TESTS"]) {
+        return;
+    }
+    let checks = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/sdk-java/spring-routes/tests/Check.java");
+    succeed(Command::new("java").arg(checks));
 }

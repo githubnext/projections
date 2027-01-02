@@ -651,7 +651,7 @@ How an icon Projections draws itself (`variantIconNames`) is drawn, each from th
 
 - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
 - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
-  glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
+  glyph its badge's drawn smaller about the center in an image of its own (`outlineIconValues`);
 - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
   Lucide draws its icons: the same stroke, padding and optical size.
 
@@ -1049,7 +1049,7 @@ type RendererControl = { description?: string; group?: string; groupLabel?: stri
 
 A setting the host draws for the renderer. By `type`:
 
-- `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labelled), `default` among
+- `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labeled), `default` among
   them; its value is the chosen `value`.
 - `toggle`: a boolean, `default` on or off.
 - `range`: a number from `min` to `max` (`min < max`) in `step` increments (`step > 0`), `default` within them,
@@ -1137,7 +1137,7 @@ comparison in diff mode included: only a focus moves the opening view.
 | Member | Signature | Description |
 |---|---|---|
 | `fit` | `fit?: boolean` | Fit what is focused into the view even when that draws its smallest text below the opening floor (`openingFloorPx`), which a renderer otherwise keeps to and scrolls the rest: for images that must show it whole. |
-| `id` | `id?: string` | The selection ID of one item to open on, centred with what it connects to where they fit. |
+| `id` | `id?: string` | The selection ID of one item to open on, centered with what it connects to where they fit. |
 | `on` | `on?: "all" \| "changes"` | `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision has); in the Changes scope, with the items next to them, not the rest of the scope's context. `all`: everything. Ignored when `id` names an item. |
 
 ### `rendererFragment`

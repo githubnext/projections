@@ -21,14 +21,14 @@ import {
 } from '@githubnext/projections-host'
 import type {PreparedFixture} from '../../src/fixtures.js'
 import {preparedLoader, scenarioArgTypes, type Loaded, type ScenarioArgs} from '../../src/stories.js'
-import {themeOf} from '../../src/theme.js'
+import {colorModeOf} from '../../src/color-mode.js'
 
 /**
  * A custom host UI on the headless core alone (`@githubnext/projections-host`), with plain elements for its own
  * design system and no UI package: the views and which controls show (`useViewChoice`, `viewControls`), the mode and
  * scope switches (`scopeChoice`, `rovingIndex`), playback (`playButton`, `handlePlaybackShortcut`), a table view of
  * `visibleRows`, and the summary's figures as filter toggles (`summaryToggle`). Everything here is presentation:
- * behaviour and defaults are the core's, so it matches the default and VS Code UIs.
+ * behavior and defaults are the core's, so it matches the default and VS Code UIs.
  */
 const meta = {
   title: 'Core/Custom host',
@@ -38,7 +38,7 @@ const meta = {
   render: (args, {globals, loaded}) => (
     <CustomHost
       prepared={(loaded as Required<Loaded>).prepared}
-      colorMode={themeOf(globals)}
+      colorMode={colorModeOf(globals)}
       {...(args.initialMode ? {mode: args.initialMode} : {})}
     />
   ),

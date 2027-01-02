@@ -147,7 +147,8 @@ export interface InspectorRunOutput {
  */
 export interface InspectorJob {
   id: string
-  status: 'running' | 'completed' | 'failed' | 'cancelled'
+  /** `cancelled` from a CLI before 0.16 (deprecations: runner-cancelled-status). */
+  status: 'running' | 'completed' | 'failed' | 'canceled' | 'cancelled'
   outputs: InspectorRunOutput[]
   diagnostics: Diagnostic[]
   extraction?: ExtractionDocument

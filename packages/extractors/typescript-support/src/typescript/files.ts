@@ -1,19 +1,46 @@
 import path from 'node:path'
-import {lstat, readdir, readFile, realpath} from 'node:fs/promises'
-import {containedIn, containedPath, type ExtractorContext} from '../shared.js'
+import type {Stats} from 'node:fs'
+import {lstat, readdir, readFile} from 'node:fs/promises'
+import {repositoryRoot, type ExtractorContext, type RevisionReader} from '../shared.js'
 import {withoutBom} from '../json/parse.js'
 import {absent, code, slash} from './model.js'
+import {InstalledPackages} from './installed.js'
+import {resolveInstalled} from './links.js'
 import {MAX_INPUT_FILE_BYTES} from '../constants.js'
+
+/** Whether a root-relative path goes through a `node_modules` folder: an installed package's, not the revision's own. */
+const installedPath = (relative: string): boolean => relative.split('/').includes('node_modules')
+
+/** A file the revision reader refuses: outside the declared scope, through a link, or one it can't read. */
+export class RefusedInput extends Error {
+  constructor(relative: string, cause: unknown) {
+    super(`The revision reader refuses TypeScript input ${code(relative)}`, {cause})
+  }
+}
+
+/** Where a file is read: an installed package's file on disk (`installed`), or one of the revision's through its reader. */
+type Location = {readonly key: string; readonly installed: string} | {readonly key: string; readonly revision: string}
 
 /**
  * The texts the compiler reads, loaded on demand from the examined revision.
  * The compiler asks for files and directories synchronously; what it asked for
  * and was not loaded yet is collected in `requested` and `requestedDirectories`
  * and loaded by `loadRequested` before the next resolution pass.
+ *
+ * Where a file is decides how it's read. Anywhere in the repository but a
+ * `node_modules` folder, it's one of the revision's own files, read only through
+ * the revision reader: one the revision lists or a declared build output, within
+ * the declared scope, never through a link. Through a `node_modules` folder, it's
+ * an installed package's, read from the revision or the checkout following links
+ * only while they stay inside it; a link that lands back among the revision's own
+ * files (a workspace package) is read through the reader again. A file the reader
+ * refuses reads as absent, and fails a declared input.
  */
 export class SourceFiles {
   readonly texts = new Map<string, string>()
   readonly missing = new Set<string>()
+  /** Why the reader refused each file it refused, for a declared input that names one later. */
+  private readonly refusals = new Map<string, RefusedInput>()
   readonly requested = new Set<string>()
   readonly requestedDirectories = new Set<string>()
   readonly directoryCache = new Map<string, string[]>()
@@ -24,118 +51,112 @@ export class SourceFiles {
   readonly aliases = new Map<string, string>()
   /** Directories that are themselves links (a workspace package under `node_modules`), to their real directory. */
   readonly linkedDirectories = new Map<string, string>()
-  // Types of installed dependencies come from the checkout. A materialized
-  // revision has no ignored `node_modules`, so a path under one that the revision
-  // lacks is read, read-only, from the same place in the repository checkout,
-  // following links only within the checkout. So is one under an entry the runner
-  // lent the revision from the checkout (`lentEntry`). A link into a workspace package
-  // (whose real path is outside every `node_modules`) maps back to that package in
-  // the examined revision, so its source is the revision's, never the checkout's.
   private readonly checkout: string
-  private readonly fromCheckout = new Map<string, boolean>()
-  private readonly lent = new Map<string, boolean>()
-  private listed: Set<string> | undefined
+  /** Which installed packages come from the checkout rather than the revision. */
+  private readonly installed: InstalledPackages
+  /** Each of the revision's folders, by its root-relative path, with the names of the folders in it, listed once. */
+  private revisionFolders: Map<string, Set<string>> | undefined
 
   private readonly context: ExtractorContext
+  readonly reader: RevisionReader
   readonly root: string
 
-  constructor(context: ExtractorContext, root: string) {
+  constructor(context: ExtractorContext, root: string, reader: RevisionReader) {
     this.context = context
     this.root = root
+    this.reader = reader
     this.checkout = context.toolchain.checkout
+    this.installed = new InstalledPackages(context, root)
   }
 
-  private async installedInCheckout(relative: string): Promise<boolean> {
-    const segments = relative.split('/')
-    const index = segments.indexOf('node_modules')
-    if (index < 0 || this.checkout === this.root) return false
-    const prefix = segments.slice(0, index + 1).join('/')
-    // A workspace keeps ignored packages from earlier installs; only those the
-    // revision itself lists are its own, the rest come from the checkout.
-    if (this.context.input.repository.mode === 'workspace') {
-      if (!this.listedModules().has(prefix)) return true
-    } else if (await this.missingInRevision(prefix)) return true
-    return this.lentEntry(segments, index)
-  }
-
-  private async missingInRevision(prefix: string): Promise<boolean> {
-    const known = this.fromCheckout.get(prefix)
-    if (known !== undefined) return known
-    let missing = false
-    try {
-      await containedPath(this.context, prefix)
-    } catch (error) {
-      if (!absent(error)) throw error
-      missing = true
+  /** Where a root-relative path is read, and the path under the root it is known by (`key`). */
+  async locate(relative: string): Promise<Location> {
+    if (!installedPath(relative)) return this.inRevision(relative)
+    if (await this.installed.fromCheckout(relative)) {
+      const found = await resolveInstalled(this.checkout, relative)
+      if ('installed' in found) return {key: path.join(this.root, ...found.offset.split('/')), installed: found.installed}
+      return this.leftModules(relative, found)
     }
-    this.fromCheckout.set(prefix, missing)
-    return missing
+    this.ownerInRevision(relative)
+    // The root as the request gives it, too: a link may name it so rather than by its real path.
+    const found = await resolveInstalled(this.root, relative, [path.resolve(repositoryRoot(this.context))])
+    if ('installed' in found) return {key: found.installed, installed: found.installed}
+    return this.leftModules(relative, found)
+  }
+
+  /** Where an installed package's path that left `node_modules` leads: one of the revision's files, or a refused link. */
+  private leftModules(relative: string, found: {readonly revision: string} | {readonly refused: string}): Location {
+    if ('revision' in found) return this.inRevision(found.revision)
+    else throw new RefusedInput(relative, new Error(`Extractor input may not traverse symlinks: ${found.refused}`))
+  }
+
+  /** `relative`, one of the revision's own files or folders, if its reader allows it; absent if the revision lacks it. */
+  private inRevision(relative: string): Location {
+    let exists: boolean
+    try {
+      exists = this.reader.exists(relative)
+    } catch (error) {
+      throw new RefusedInput(relative, error)
+    }
+    if (!exists) throw Object.assign(new Error(`Not one of the revision's files: ${relative}`), {code: 'ENOENT'})
+    return {key: path.join(this.root, ...relative.split('/').filter(Boolean)), revision: relative}
   }
 
   /**
-   * Whether the `node_modules` entry on the way to `segments` (`name` or `@scope/name` under the `node_modules` at
-   * `index`) was lent to the revision from the checkout: the runner gives a copy the checkout's installed packages as
-   * links in a `node_modules` of its own, each entry a link to the checkout's at the same path. Such an entry is read
-   * as the checkout's, exactly as a revision without that `node_modules` reads it. Only a link that resolves to the
-   * same real path as the checkout's own entry there counts, so reading through it reaches nothing the checkout's
-   * entry doesn't; any other link that leaves the revision is still refused.
+   * Refuses `relative` when the folder holding its first `node_modules` isn't one of the revision's folders, reached
+   * without a link: links are followed only inside `node_modules`.
    */
-  private async lentEntry(segments: string[], index: number): Promise<boolean> {
-    const modules = segments.slice(0, index + 1)
-    const [name, scoped] = segments.slice(index + 1)
-    if (name === undefined) return false
-    const candidates = [[...modules, name].join('/')]
-    if (name.startsWith('@') && scoped !== undefined) candidates.push([...modules, name, scoped].join('/'))
-    for (const entry of candidates) {
-      let link: boolean
-      try {
-        link = (await lstat(path.join(this.root, entry))).isSymbolicLink()
-      } catch (error) {
-        if (!absent(error)) throw error
-        return false
-      }
-      if (link) return this.resolvesToCheckout(entry)
-    }
-    return false
-  }
-
-  private async resolvesToCheckout(entry: string): Promise<boolean> {
-    const known = this.lent.get(entry)
-    if (known !== undefined) return known
-    let same = false
+  private ownerInRevision(relative: string): void {
+    const segments = relative.split('/')
+    const owner = segments.slice(0, segments.indexOf('node_modules')).join('/')
+    if (!owner) return
+    let folder: boolean
     try {
-      const revision = await realpath(path.join(this.root, entry))
-      same = !this.within(revision) && revision === (await containedIn(this.checkout, entry))
+      folder = this.reader.isDir(owner)
     } catch (error) {
-      if (!absent(error)) throw error
+      throw new RefusedInput(relative, error)
     }
-    this.lent.set(entry, same)
-    return same
+    if (!folder) throw new RefusedInput(relative, new Error(`${owner} is not one of the revision's folders`))
   }
 
-  /** The `node_modules` directories holding files the revision lists (committed packages). */
-  private listedModules(): Set<string> {
-    this.listed ??= new Set(
-      this.context.files.flatMap(file => {
-        const segments = file.split('/')
-        const index = segments.indexOf('node_modules')
-        return index < 0 ? [] : [segments.slice(0, index + 1).join('/')]
-      }),
-    )
-    return this.listed
+  /** The text of `relative`, one of the revision's own files, through its reader. */
+  /**
+   * The text of `relative`, one of the revision's own files, through its reader, which reads at most 32 MiB. A larger
+   * file is an error, as an installed package's is, never a file that reads as absent.
+   */
+  private async readRevision(relative: string): Promise<string> {
+    try {
+      return this.reader.readText(relative)
+    } catch (error) {
+      // Only to say why: the reader already found the path in the revision, with no link on its way.
+      let stat: Stats | undefined
+      try {
+        stat = await lstat(path.join(this.root, ...relative.split('/')))
+      } catch (statError) {
+        if (!absent(statError)) throw statError
+      }
+      if (stat?.isFile() === true && stat.size > MAX_INPUT_FILE_BYTES) {
+        throw new Error(`Input must be a regular file under 32 MiB: ${code(relative)}`, {cause: error})
+      }
+      throw new RefusedInput(relative, error)
+    }
   }
 
-  /** Where a root-relative path is read (`read`), and the path under the root it is known by (`key`). */
-  async locate(relative: string): Promise<{key: string; read: string}> {
-    if (!(await this.installedInCheckout(relative))) {
-      const real = await containedPath(this.context, relative)
-      return {key: real, read: real}
+  /** The names of the folders in the revision's folder `relative`, from the files its reader lists. */
+  private revisionChildren(relative: string): string[] {
+    if (!this.revisionFolders) {
+      this.revisionFolders = new Map()
+      for (const file of this.reader.files()) {
+        const parts = file.split('/')
+        for (let index = 0; index + 1 < parts.length; index++) {
+          const parent = parts.slice(0, index).join('/')
+          const children = this.revisionFolders.get(parent) ?? new Set()
+          children.add(parts[index] ?? '')
+          this.revisionFolders.set(parent, children)
+        }
+      }
     }
-    const real = await containedIn(this.checkout, relative)
-    const offset = slash(path.relative(this.checkout, real))
-    if (offset.split('/').includes('node_modules')) return {key: path.join(this.root, offset), read: real}
-    const revision = await containedPath(this.context, offset)
-    return {key: revision, read: revision}
+    return [...(this.revisionFolders.get(relative) ?? [])].toSorted()
   }
 
   within = (file: string): boolean => {
@@ -144,13 +165,19 @@ export class SourceFiles {
   }
 
   private missingInput(file: string, cause?: unknown): Error {
-    return new Error(`Missing TypeScript input: ${code(slash(path.relative(this.root, file)))}`, cause === undefined ? undefined : {cause})
+    const name = code(slash(path.relative(this.root, file)))
+    if (cause instanceof RefusedInput) {
+      // The reader's own reason: outside the declared scope, through a link, or not one of the revision's files.
+      const reason = cause.cause instanceof Error ? `: ${cause.cause.message}` : ''
+      return new Error(`Cannot read TypeScript input ${name}${reason}`, {cause})
+    }
+    return new Error(`Missing TypeScript input: ${name}`, cause === undefined ? undefined : {cause})
   }
 
   async load(name: string, required = false): Promise<boolean> {
     const file = path.resolve(name)
     if (this.texts.has(file) || this.missing.has(file)) {
-      if (required && this.missing.has(file)) throw this.missingInput(file)
+      if (required && this.missing.has(file)) throw this.missingInput(file, this.refusals.get(file))
       return false
     }
     if (!this.within(file)) {
@@ -160,24 +187,36 @@ export class SourceFiles {
     try {
       return await this.read(file)
     } catch (error) {
-      if (!absent(error)) throw error
+      if (!absent(error) && !(error instanceof RefusedInput)) throw error
       this.missing.add(file)
+      if (error instanceof RefusedInput) this.refusals.set(file, error)
       if (!required) return false
-      throw this.missingInput(file, error)
+      // An input the revision lacks is missing, said in these words alone; one the reader refuses says why.
+      throw this.missingInput(file, error instanceof RefusedInput ? error : undefined)
     }
   }
 
   private async read(file: string): Promise<boolean> {
     const relative = slash(path.relative(this.root, file))
-    const {key, read} = await this.locate(relative)
-    const stat = await lstat(read)
-    if (!stat.isFile()) {
-      this.missing.add(file)
-      return false
+    const location = await this.locate(relative)
+    const {key} = location
+    let text = this.texts.get(key)
+    if ('revision' in location) {
+      if (this.reader.isDir(location.revision)) {
+        this.missing.add(file)
+        return false
+      }
+      // The compiler's own `sys.readFile` drops a byte order mark too, so manifests and sources read as `tsc` reads them.
+      text ??= withoutBom(await this.readRevision(location.revision))
+    } else {
+      const stat = await lstat(location.installed)
+      if (!stat.isFile()) {
+        this.missing.add(file)
+        return false
+      }
+      if (stat.size > MAX_INPUT_FILE_BYTES) throw new Error(`Input must be a regular file under 32 MiB: ${code(relative)}`)
+      text ??= withoutBom(await readFile(location.installed, 'utf8'))
     }
-    if (stat.size > MAX_INPUT_FILE_BYTES) throw new Error(`Input must be a regular file under 32 MiB: ${code(relative)}`)
-    // The compiler's own `sys.readFile` drops a byte order mark too, so manifests and sources read as `tsc` reads them.
-    const text = this.texts.get(key) ?? withoutBom(await readFile(read, 'utf8'))
     this.texts.set(file, text)
     if (key !== file) {
       this.aliases.set(file, key)
@@ -194,7 +233,7 @@ export class SourceFiles {
       const {key} = await this.locate(slash(path.relative(this.root, directory)))
       this.linkedDirectories.set(directory, key)
     } catch (error) {
-      if (!absent(error)) throw error
+      if (!absent(error) && !(error instanceof RefusedInput)) throw error
     }
   }
 
@@ -209,15 +248,18 @@ export class SourceFiles {
 
   private async loadDirectory(directory: string): Promise<boolean> {
     try {
-      const guarded = (await this.locate(slash(path.relative(this.root, directory)))).read
-      const children = (await readdir(guarded, {withFileTypes: true}))
-        .filter(child => child.isDirectory() || child.isSymbolicLink())
-        .map(child => child.name)
-        .toSorted()
+      const location = await this.locate(slash(path.relative(this.root, directory)))
+      const children =
+        'revision' in location
+          ? this.revisionChildren(location.revision)
+          : (await readdir(location.installed, {withFileTypes: true}))
+              .filter(child => child.isDirectory() || child.isSymbolicLink())
+              .map(child => child.name)
+              .toSorted()
       this.directoryCache.set(directory, children)
       return children.length > 0
     } catch (error) {
-      if (!absent(error)) throw error
+      if (!absent(error) && !(error instanceof RefusedInput)) throw error
       this.directoryCache.set(directory, [])
       return false
     }

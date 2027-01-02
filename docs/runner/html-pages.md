@@ -49,8 +49,13 @@ slow to open it.
 The file also carries the licenses of everything it bundles: a comment at its
 top says what it bundles and holds Projections' MIT license, and the
 `#projections-notices` element holds every license and third-party notice (those
-`projections licenses` prints for the page's parts, and a custom renderer's own
-`THIRD_PARTY_NOTICES.txt`), gzipped in base64.
+of the page's script, the fonts and the built-in renderers, the Wasm Engine on
+an `--html` page, which runs it, and a custom renderer's own
+`THIRD_PARTY_NOTICES.txt`), gzipped in base64. In Projections' own part, each
+distinct license text appears once, after every package it covers, each named
+with its version and license and with its own copyright notices. A custom
+renderer's notices follow as its build wrote them. `projections licenses` prints
+more: everything the executable embeds, the native CLI's crates included.
 
 **Isolation.** The page carries a content security policy that admits only its
 own scripts and allows no connections: nothing is fetched, from the network or
@@ -99,9 +104,9 @@ that frames the file can also theme it with the
 [embedding bridge](../contracts/embedding-bridge.md#theme). From highest to
 lowest, the page takes:
 
-1. a framing page's `theme` message: its color mode, and its colors in that
-   mode, over the theme's colors (a seed's font families stay, since the message
-   carries none);
+1. a framing page's `theme` message: its color mode, and its theme seed, which
+   replaces the theme in each color mode it lists (the page's font families stay
+   where that seed gives none);
 2. the theme in the page's URL;
 3. the theme written with `--theme`;
 4. the default theme, `projector`.

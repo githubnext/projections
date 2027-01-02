@@ -1,5 +1,5 @@
 {
-  "description": "Synthetic text for calibrating the token estimator, written for it and released with this repository under its MIT licence: Chinese, Japanese and Korean, other scripts, and emoji, which the repository's own files barely contain. calibrate.py combines these paragraphs, seeded, into documents.",
+  "description": "Synthetic text for calibrating the token estimator, written for it and released with this repository under its MIT license: Chinese, Japanese and Korean, other scripts, and emoji, which the repository's own files barely contain. calibrate.py combines these paragraphs, seeded, into documents.",
   "cjk": [
     "这个工具会读取仓库中的每个文件，并生成一份结构化的摘要。摘要包括模块之间的依赖关系、公开接口的变化以及测试覆盖的范围。审阅者可以在拉取请求中直接看到这些变化，而不必逐行阅读代码。",
     "如果提取器失败，运行器会显示一条明确的错误信息，并说明需要修改哪一个设置。超时、缺少工具或者输出无效都会被视为失败，而不是返回一个看起来正常的空结果。",

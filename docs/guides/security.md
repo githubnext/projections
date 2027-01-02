@@ -71,11 +71,15 @@ Learn more: [the extractor process](../contracts/extractors.md#process) and
 
 ## Layer 2: Repository code runs only with explicit trust
 
-Built-in extractors that only read files always run freely because their code
-ships inside the Projections executable, not in your repository. By contrast, a
-custom extractor—or a built-in extractor that invokes your project's toolchain—
-executes repository code, so it only runs when you pass `--trust` (or
-`trust: true` in the Action). That trust covers both revisions in a comparison.
+Built-in extractors that only read files run without trust because their code
+ships inside the Projections executable, not in your repository. Reading a file
+as data is not the same as loading it: loading a package installed in the
+repository (a `node_modules` package such as the TypeScript compiler) runs
+repository code. So a custom extractor, a built-in extractor that invokes your
+project's toolchain, and a built-in extractor that loads a package installed in
+the repository (`typescript-public-api`, `effect-di`) all execute repository
+code, and they only run when you pass `--trust` (or `trust: true` in the
+Action). That trust covers both revisions in a comparison.
 
 A comparison evaluates both revisions using one definition, defaulting to the
 base revision's, so a pull request author can't rewrite how their own diff is

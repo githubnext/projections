@@ -243,7 +243,7 @@ function lucide(node: IconNode): string {
       .filter(([, value]) => value !== undefined)
       .map(([key, value]) => ` ${key}="${String(value).replaceAll('"', '&quot;')}"`)
       .join('')
-  const children = node.map(([tag, values]) => `<${tag}${attributes(values as Record<string, string | number | undefined>)}/>`).join('')
+  const children = node.map(([tag, values]) => `<${tag}${attributes(values)}/>`).join('')
   return svgIconValue(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="${outlineIconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round">${children}</svg>`,
   )
@@ -274,7 +274,7 @@ const badges = [
  *
  * - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
  * - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
- *   glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
+ *   glyph its badge's drawn smaller about the center in an image of its own (`outlineIconValues`);
  * - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
  *   Lucide draws its icons: the same stroke, padding and optical size.
  *

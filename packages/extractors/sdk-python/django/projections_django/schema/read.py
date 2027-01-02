@@ -99,9 +99,12 @@ def _launched(request: Any, python: str, environment: dict) -> list[str]:
     """What runs the Python `python` names on this machine: a bare `python3` or `python` is the first Python 3 on the
     search path, trying the name as written, then the other name, then the `py -3` launcher, as the CLI runs one, so the
     same definition runs on macOS and Linux, where Python 3 is usually `python3`, and on Windows, where it is usually
-    `python` or `py`. Any other name, or a bare one when none of them is Python 3, runs as it is."""
+    `python` or `py`. A relative path (`./.venv/bin/python`) is the project's, found from the repository's root, where
+    the helper runs: Windows finds a program's path from the directory of the process that starts it, which is never the
+    project's. Any other name, or a bare one when none of them is Python 3, runs as it is."""
     if python not in BARE_PYTHONS:
-        return [python]
+        relative = not os.path.isabs(python) and ("/" in python or "\\" in python)
+        return [os.path.join(request.root, python) if relative and request.root else python]
     other = BARE_PYTHONS[1] if python == BARE_PYTHONS[0] else BARE_PYTHONS[0]
     for name, *arguments in ([python], [other], list(PY_LAUNCHER)):
         found = shutil.which(name, path=environment.get("PATH"))

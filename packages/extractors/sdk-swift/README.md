@@ -48,7 +48,10 @@ output instead: you are then responsible for none of them holding a tool's
 output or a secret, and a tool's error still says only the SDK's words. Either
 way, a tool run with a `ToolCommand.purpose`, what the extractor was doing in
 your words, leads the summary with it
-(`Reading the package failed: swift exited with exit code 1`).
+(`Reading the package failed: swift exited with exit code 1`). A summary in the
+SDK's words is also in the failure report as `words`, messages of the SDKs'
+catalog (`packages/extractors/sdk/messages/en.json`), so a viewer can say it in
+their language; one from `Extractor.fail`, or with `.messages`, has none.
 
 ## Swift versions and platforms
 
@@ -125,7 +128,7 @@ path, whose package is `sdk-swift`.
   extraction (finished: items checked and in order, the subject's presence
   filled in, the warnings beside it) or failure report to the file the request
   names, or else to stdout, and exits; your program's own `main` calls it
-  ([0075](../../../.decisions/0075-run-and-extract-entry-names.md)).
+  ([extractor stages](../../../docs/design/extractor-stages.md)).
   `Extractor.run(request:)` runs one on a request you give and returns what it
   wrote, as a test does. `Extractor.fail` makes the `ExtractorFailure` to throw,
   and `Extractor.log` writes diagnostics to stderr, the run's log.
@@ -186,6 +189,18 @@ path, whose package is `sdk-swift`.
 - `Contract`: the contract's constants (`Contract.protocolVersion`,
   `Contract.maxWarnings`).
 
+A number past JavaScript's safe-integer range in an item's `data` or the
+`metadata` (an integer outside ±(2^53 − 1), whether an `Int64`, a `UInt64`, an
+`Int128` or a `JSONNumber` of its digits, or an integer-valued `Double` such as
+`1e308`) is written as an
+[exact number](../../../docs/contracts/extractions.md#exact-numbers),
+`{"exactNumber": "9223372036854775807"}`, and a real object that looks like one
+is escaped with `~`: `Request.encode` does both, so an extractor never builds
+the form. `JSONNumber.exactNumberText` is the text it writes. `Generations`
+reads a replayed value's exact numbers back as `JSONNumber`s
+(`JSONNumber(exactNumber:)`), each written again as it was stored, even a
+double's text no `Double` holds (`1e+400`).
+
 An error that wraps another conforms to `ChainedError` (its `underlyingError`),
 as the SDK's own do, and so does Foundation's `NSError` with an
 `NSUnderlyingErrorKey`: a failure's summary follows the chain, and the run's log
@@ -222,7 +237,7 @@ digests. `npm run docs:generate` draws the API reference with the
 ## Why it is built this way
 
 Every extractor SDK follows
-[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+[decision 0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md):
 it depends on its language alone, generates its types with `tools/sdkgen`, and
 follows its language's idioms. What that means here:
 
@@ -238,8 +253,8 @@ follow Swift's API Design Guidelines where they differ from the other SDKs':
   types in UpperCamelCase, and acronyms in one case (`previousIDs`, `API`).
 - Accessors are properties (`request.root`), throwing where reading one can
   fail; the process entry is `Extractor.run`, as
-  [0075](../../../.decisions/0075-run-and-extract-entry-names.md) names it,
-  called from the program's own `main`.
+  [extractor stages](../../../docs/design/extractor-stages.md) names it, called
+  from the program's own `main`.
 - Errors are named as Swift names them: `ExtractorFailure`, `ToolError` with its
   `Reason`, `StageError`, `ProtocolError`; one that wraps another is a
   `ChainedError`.
@@ -275,7 +290,7 @@ follow Swift's API Design Guidelines where they differ from the other SDKs':
   plan's `Projections` would say nothing of extractors beside a renderer SDK.
   Swift's guidelines ask for lowerCamelCase constants and acronyms in one case,
   and the owner asked for each language's idiom, as for Java's
-  ([0058](../../../.decisions/0058-java-sdk-jdk-alone.md)).
+  ([0208](../../../.decisions/0208-integrations-in-their-ecosystems-language.md)).
 
 ### What follows
 
@@ -290,6 +305,11 @@ follow Swift's API Design Guidelines where they differ from the other SDKs':
   disk is refused there rather than risked; Git objects read everywhere.
 - Foundation has no SHA-256 on Linux or Windows, so the SDK carries one for a
   basis's digest.
+- An exact number needs no type of its own: a `JSONNumber` keeps a number's
+  digits however many there are, and knows whether it is an integer or a double
+  (made from an integer type or a `Double`, or read with or without a fraction
+  or an exponent), so the writer writes it in its canonical text and the reader
+  reads one back into it.
 
 ### Rejected alternatives
 

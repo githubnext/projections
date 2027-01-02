@@ -2,7 +2,7 @@
 //! verification document as one projection's part of it, unexcepted violations
 //! first, as a person reading a failed step needs them.
 
-use crate::colour::{Paint, Tone};
+use crate::color::{Paint, Tone};
 use crate::render::{printable, printable_lines};
 use serde_json::Value;
 

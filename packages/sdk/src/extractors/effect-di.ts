@@ -39,6 +39,8 @@ export async function run(compose: (options: Options) => Pipeline<Analysis> = de
     const context: ExtractorContext = {
       extractor: 'effect-di',
       input: {...request.toJSON(), repository: {...repository, root: request.root}},
+      // The request as it came, repository-relative with its listing and scope, which the project's reader reads through.
+      request: request.toJSON(),
       files: request.files(),
       toolchain: {checkout: realpathSync(request.checkout ?? request.root)},
     }

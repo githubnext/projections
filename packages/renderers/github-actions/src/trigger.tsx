@@ -81,7 +81,7 @@ function Event({
   return (
     <div className="gha-event">
       <dt className="gha-event-name">
-        <Value mark={whole ?? 'unchanged'} frame={frame} strength={strength}>
+        <Value mark={whole ?? 'unchanged'} strength={strength}>
           {code(event.key)}
         </Value>
       </dt>
@@ -92,7 +92,7 @@ function Event({
         return items.length ? (
           <dd key={key} className="gha-filter">
             <span className="gha-filter-key">
-              <Value mark={whole ?? 'unchanged'} frame={frame} strength={strength} sign={false}>
+              <Value mark={whole ?? 'unchanged'} strength={strength} sign={false}>
                 {words}
               </Value>
             </span>

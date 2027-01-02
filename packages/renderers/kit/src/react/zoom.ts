@@ -9,6 +9,7 @@ import {
   dotGrid,
   heldZoom,
   maxZoom,
+  openingCentered,
   openingZoom,
   stepZoom,
   zoomLimits,
@@ -246,7 +247,7 @@ export function useStageZoom(
     chosen === undefined,
     options.opening?.start ?? options.start,
     onMove,
-    !options.opening?.centred,
+    !openingCentered(options.opening),
   )
   useDotGrid(scroller, fit * shown)
   useDragPan(scroller)

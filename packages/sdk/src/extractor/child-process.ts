@@ -2,7 +2,14 @@
 // (docs/contracts/extractors.md#failures-and-warnings).
 import {A_COMMAND} from './constants.ts'
 import {isError} from './errors.ts'
-import {stoppedBy, toolWords} from './tool-error.ts'
+import {signalName, stoppedBy, toolWords} from './tool-error.ts'
+import {type FailureMessage, saidOf, sdkMessage, stoppedArgs} from './words.ts'
+
+/** What a summary says of a failed tool: its words, and those words as the SDKs' message, when it has one. */
+export interface ToolSaid {
+  readonly words: string
+  readonly said: FailureMessage | undefined
+}
 
 /** What reading a property gives when its getter throws. */
 const UNREADABLE = Symbol('unreadable')
@@ -39,13 +46,13 @@ function errorLike(value: unknown): boolean | typeof UNREADABLE {
  * child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
  * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
  * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
- * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
+ * never parses one (.decisions/0217-shell-strings-are-never-parsed.md). Undefined for any other value, which a summary gives by
  * its type alone.
  */
-export function toolFailure(thrown: unknown): string | undefined {
+export function toolFailure(thrown: unknown): ToolSaid | undefined {
   // A tool the SDK's own runner ran is named: the runner was given an argument list.
   const ran = toolWords(thrown)?.words
-  if (ran !== undefined) return ran
+  if (ran !== undefined) return {words: ran, said: saidOf(thrown)}
   if (errorLike(thrown) !== true || !isError(thrown)) return undefined
   const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
     property(thrown, key),
@@ -55,8 +62,15 @@ export function toolFailure(thrown: unknown): string | undefined {
   const synchronous = outputs === true && pid !== undefined && status !== undefined
   if (!synchronous && typeof cmd !== 'string' && argv !== true) return undefined
   const ended = typeof status === 'number' ? status : code
-  if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
+  if (typeof ended === 'number' && Number.isSafeInteger(ended)) {
+    return {words: `${A_COMMAND} exited with exit code ${ended}`, said: sdkMessage('sdk.command-exited', {code: ended})}
+  }
   // Only a signal Node knows is named: the property could hold anything, and is `''` for one Node can't name.
-  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${stoppedBy(signal)}`
-  return `${A_COMMAND} failed`
+  if (typeof signal === 'string') {
+    return {
+      words: `${A_COMMAND} was stopped by ${stoppedBy(signal)}`,
+      said: sdkMessage('sdk.command-stopped', stoppedArgs(signalName(signal))),
+    }
+  }
+  return {words: `${A_COMMAND} failed`, said: sdkMessage('sdk.command-failed')}
 }

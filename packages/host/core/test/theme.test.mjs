@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
-import {projectorPalette, projectorSurfaces, shadcnRendererTokens, sharedSurfaceNames} from '../dist/ui/lib/tokens.js'
+import {projectorPalette, projectorSurfaces, projectorRendererTokens, sharedSurfaceNames} from '../dist/ui/lib/tokens.js'
 
 /** The `--pj-*` declarations of theme.css's light (`.pj-root`) and dark (`.pj-root.pj-dark`) token blocks. */
 async function themeTokens() {
@@ -139,7 +139,7 @@ test("theme.css shares the surface scale and change fills with renderers: the to
 
 test('renderer tokens are sRGB, follow the Projector palette and keep annotation tones off the change colors', () => {
   for (const mode of ['light', 'dark']) {
-    const tokens = shadcnRendererTokens(mode)
+    const tokens = projectorRendererTokens(mode)
     for (const [name, value] of Object.entries(tokens)) {
       assert.doesNotMatch(value, /oklch|oklab|color-mix|var\(/u, `${mode} ${name} is a concrete sRGB value`)
       if (name.startsWith('color-') || name.startsWith('chart-')) assert.match(value, /^#[\da-f]{6}([\da-f]{2})?$/u, `${mode} ${name}`)

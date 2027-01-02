@@ -1,8 +1,8 @@
 defmodule Projections.Tool do
   @moduledoc false
   # The SDK's tool runner (Projections.Request.run/4): a program run from an argument list, never through a shell
-  # (.decisions/0033-no-shell-string-parsing.md), with exactly the environment it's given, its stdout bounded and the
-  # end of its stderr kept, as every SDK runs a tool. A failed run raises one of the tool errors, which a failure's
+  # (.decisions/0217-shell-strings-are-never-parsed.md), with exactly the environment it's given, its stdout bounded and
+  # the end of its stderr kept, as every SDK runs a tool. A failed run raises one of the tool errors, which a failure's
   # summary says in the SDK's words, led by the run's purpose. The runner supervises the extractor's whole process tree
   # and bounds it by the definition's `execution.timeoutMs`; a tool stays in that tree, so the runner's timeout stops
   # it with the extractor.
@@ -26,6 +26,8 @@ defmodule Projections.Tool do
   # A kibibyte and a mebibyte, for sizes said to people.
   @kibibyte 1024
   @mebibyte 1024 * 1024
+  # Tenths in one, for a size said in tenths of a mebibyte.
+  @tenths 10
   # The variables every tool's base environment copies from the extractor's environment when it has them: the search
   # path, the Windows directory, the temporary directory the runner gives the extractor, the toolchain caches the runner
   # gives every extractor (Go's build and module caches, Cargo's target directory, and the list of those it set), and on
@@ -272,15 +274,23 @@ defmodule Projections.Tool do
 
   defp one_line(_purpose), do: nil
 
+  @doc false
   # `count` bytes for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`.
-  defp size(count) when count >= @mebibyte and rem(count, @mebibyte) == 0,
+  @spec size(non_neg_integer()) :: String.t()
+  def size(count) when count >= @mebibyte and rem(count, @mebibyte) == 0,
     do: "#{div(count, @mebibyte)} MiB"
 
-  defp size(count) when count >= @mebibyte,
-    do: "#{:erlang.float_to_binary(count / @mebibyte, decimals: 1)} MiB"
+  # In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a float's approximation.
+  def size(count) when count >= @mebibyte do
+    tenths =
+      div(count, @mebibyte) * @tenths +
+        div(rem(count, @mebibyte) * @tenths + div(@mebibyte, 2), @mebibyte)
 
-  defp size(count) when count >= @kibibyte, do: "#{div(count, @kibibyte)} KiB"
-  defp size(count), do: "#{count} bytes"
+    "#{div(tenths, @tenths)}.#{rem(tenths, @tenths)} MiB"
+  end
+
+  def size(count) when count >= @kibibyte, do: "#{div(count, @kibibyte)} KiB"
+  def size(count), do: "#{count} bytes"
 
   # What `tool` writing `written` bytes (nil: more than `MAX_STDOUT`) past `limit` says: the run's own `max_stdout:`
   # when that was `limit`, below the extraction's (`extraction`), else the definition's `execution.maxOutputBytes`.
@@ -304,7 +314,7 @@ defmodule Projections.Tool do
 
     over =
       "#{tool} wrote #{written} bytes (#{size(written)}) to stdout, more than the command's limit of #{limit} bytes " <>
-        "(#{size(limit)}), which its max_stdout option sets"
+        "(#{size(limit)}), which its max_stdout sets"
 
     if written <= extraction do
       "#{over}: set max_stdout to at least #{written} (it may be up to the extraction's limit of #{extraction} bytes, " <>

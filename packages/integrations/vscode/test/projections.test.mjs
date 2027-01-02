@@ -316,7 +316,7 @@ function memoryProject(files) {
   }
 }
 
-test("a projection's definition is its folder's projection.json, else a flat file that declares it", async () => {
+test("a projection's definition is its folder's projection.json, never a flat file", async () => {
   const project = memoryProject({
     '.github/projections/deps/projection.json': '{"id": "deps"}',
     '.github/projections/deps/rules.yaml': 'rules: []',
@@ -327,18 +327,17 @@ test("a projection's definition is its folder's projection.json, else a flat fil
     '.github/projections/broken.json': '{',
   })
   assert.equal(await definitionFile(project, 'deps'), '.github/projections/deps/projection.json')
-  assert.equal(await definitionFile(project, 'old'), '.github/projections/old.json')
-  // The folder wins over a flat file (defining both is the CLI's error to report).
+  // A file in the flat layout defines nothing (the CLI reports it as invalid).
+  assert.equal(await definitionFile(project, 'old'), undefined)
   assert.equal(await definitionFile(project, 'both'), '.projections/both/projection.json')
   assert.equal(await definitionFile(project, 'environment'), undefined)
   assert.equal(await definitionFile(project, 'missing'), undefined)
   assert.deepEqual(Object.fromEntries(await definitionFiles(project)), {
     deps: '.github/projections/deps/projection.json',
     both: '.projections/both/projection.json',
-    old: '.github/projections/old.json',
   })
   assert.equal(environmentPath('.github/projections/deps/projection.json'), '.github/projections/environment.json')
-  assert.equal(environmentPath('.projections/old.json'), '.projections/environment.json')
+  assert.equal(environmentPath('.projections/both/projection.json'), '.projections/environment.json')
 })
 
 test("a comparator file's tests are beside it, named after it", () => {

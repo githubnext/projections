@@ -6,6 +6,7 @@
 //! timeout and cancellation stop them with the extractor.
 
 use anyhow::{Context, Result, anyhow, ensure};
+use projections_engine::messages::Message;
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -41,6 +42,9 @@ pub struct Failure {
     pub message: String,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
+    /// `message` as the SDKs' messages (`sdk.tool-exited`), when it is the SDK's own words for how the tool ended, as
+    /// its runner says it; empty for any other message.
+    pub words: Vec<crate::StructuredMessage>,
 }
 
 /// How much of a failed tool's output its message keeps, in bytes: with the
@@ -100,9 +104,15 @@ pub(crate) struct NotStarted {
     error: std::io::Error,
 }
 
+impl NotStarted {
+    fn message(&self) -> Message {
+        Message::new(crate::words::TOOL_NOT_STARTED).arg("tool", self.tool.as_str())
+    }
+}
+
 impl std::fmt::Display for NotStarted {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "Could not start {}", self.tool)
+        formatter.write_str(&crate::words::english(&self.message()))
     }
 }
 
@@ -116,27 +126,37 @@ impl std::error::Error for NotStarted {
 #[derive(Debug)]
 pub(crate) struct NotUtf8;
 
+impl NotUtf8 {
+    fn message() -> Message {
+        Message::new(crate::words::TOOL_STDOUT_NOT_UTF8)
+    }
+}
+
 impl std::fmt::Display for NotUtf8 {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Extractor tool stdout is not UTF-8")
+        formatter.write_str(&crate::words::english(&Self::message()))
     }
 }
 
 impl std::error::Error for NotUtf8 {}
 
 /// What a summary says of `cause` when it is a tool's error from the SDK's runner ([`Failure`], [`TooMuchOutput`],
-/// [`NotStarted`], [`NotUtf8`]): only the SDK's own words for which tool and how.
-pub(crate) fn tool_said(cause: &(dyn std::error::Error + 'static)) -> Option<String> {
+/// [`NotStarted`], [`NotUtf8`]): only the SDK's own words for which tool and how, and those words as the SDKs'
+/// messages (none for a [`Failure`] whose message isn't the runner's).
+pub(crate) fn tool_said(cause: &(dyn std::error::Error + 'static)) -> Option<(String, Vec<crate::StructuredMessage>)> {
     if let Some(failure) = cause.downcast_ref::<Failure>() {
-        return Some(failure.message.clone());
+        return Some((failure.message.clone(), failure.words.clone()));
     }
-    if let Some(over) = cause.downcast_ref::<TooMuchOutput>() {
-        return Some(over.to_string());
-    }
-    if let Some(unstarted) = cause.downcast_ref::<NotStarted>() {
-        return Some(unstarted.to_string());
-    }
-    cause.downcast_ref::<NotUtf8>().map(ToString::to_string)
+    let message = if let Some(over) = cause.downcast_ref::<TooMuchOutput>() {
+        over.message()
+    } else if let Some(unstarted) = cause.downcast_ref::<NotStarted>() {
+        unstarted.message()
+    } else if cause.is::<NotUtf8>() {
+        NotUtf8::message()
+    } else {
+        return None;
+    };
+    Some((crate::words::english(&message), vec![(&message).into()]))
 }
 
 /// Runs `argv` without a shell in `cwd` with exactly `environment`, writing
@@ -236,16 +256,17 @@ fn spawn_as(
     if let Err(error) = input
         && error.kind() != std::io::ErrorKind::BrokenPipe
     {
-        failure.get_or_insert(error.to_string());
+        failure.get_or_insert((error.to_string(), Vec::new()));
     }
     if !status.success() {
-        failure.get_or_insert(ending::ended(&argv[0], status));
+        failure.get_or_insert_with(|| ending::said(&argv[0], status));
     }
-    if let Some(message) = failure {
+    if let Some((message, words)) = failure {
         return Err(Failure {
             message,
             stdout: output,
             stderr: diagnostic,
+            words,
         }
         .into());
     }
@@ -440,6 +461,7 @@ mod tests {
             message: "mvnw exited with exit code 1".into(),
             stdout: stdout.as_bytes().to_vec(),
             stderr: stderr.as_bytes().to_vec(),
+            words: Vec::new(),
         }
         .to_string()
     }

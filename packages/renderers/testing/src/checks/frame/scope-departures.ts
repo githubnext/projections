@@ -1,7 +1,7 @@
 // What leaves in a recorded switch between the Changes scope and All, for the `scope-switch` check: an item the old view
 // drew in view that is drawn no more from one frame to the next while wholly present, rather than fading out.
 import type {MotionFrame} from '../../types.js'
-import {motionJumpMs} from '../../constants.js'
+import {motionVanishMs} from '../../constants.js'
 
 type Box = readonly [number, number, number, number]
 
@@ -33,7 +33,7 @@ const inView = (box: Box, viewport: Viewport) =>
 /**
  * The items a recorded view change (`frames`, its first drawn before the change and its last once it rests) takes away
  * at once: each the first frame draws and the last doesn't, last drawn in `viewport` wholly present (not `fading`), in
- * a frame within `motionJumpMs` of the next, which draws it no more. One that fades out first, or leaves the view, or
+ * a frame within `motionVanishMs` of the next, which draws it no more. One that fades out first, or leaves the view, or
  * that the next frame draws another way (`continuationsOf`: a link between other rows of the same relationship, followed
  * until every one of them goes in turn) or still draws
  * without naming it (`MotionFrame.unnamed`: a key marker kept, no longer its constraint), or is last
@@ -73,6 +73,6 @@ function vanishesAt(frames: readonly MotionFrame[], viewport: Viewport, key: str
     if (exits.includes('kept')) return 'kept'
     return Math.max(...exits.flatMap(exit => (typeof exit === 'number' ? [exit] : [])))
   }
-  if (next.ms - drawn.ms > motionJumpMs) return 'kept'
+  if (next.ms - drawn.ms > motionVanishMs) return 'kept'
   return Math.round(drawn.ms)
 }

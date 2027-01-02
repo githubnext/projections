@@ -284,6 +284,9 @@ pub fn result(subject: &Subject, rule: &Rule, evaluation: Evaluation, options: &
 fn violation_json(violation: &Violation, state: &State, rule: &Rule) -> Value {
     let mut value = violation.keys.clone();
     value["message"] = json!(violation.message);
+    if let Some(words) = &violation.words {
+        value["words"] = json!([projections_engine::message_json(words)]);
+    }
     value["evidence"] = json!({"entities": violation.entities, "relationships": violation.relationships});
     match state {
         State::Unexcepted => {}

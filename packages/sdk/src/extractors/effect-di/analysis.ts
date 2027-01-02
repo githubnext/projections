@@ -22,6 +22,7 @@ import {
   type Provision,
   type Unresolved,
 } from '@githubnext/projections-typescript-support/effect'
+import {revisionReader} from '../revision-reader.ts'
 import {inTurn} from '../turns.ts'
 import {checkOptions, options as optionsOf, withOptions, type Options} from './options.ts'
 
@@ -91,7 +92,7 @@ async function analyzeNow(context: ExtractorContext, options: Options): Promise<
   const start = startDirectory(context.toolchain, options.tsconfig === undefined ? undefined : path.dirname(options.tsconfig))
   const compiler = loadTypeScript(context.toolchain, start, context.extractor).ts
   selectTypeScript(compiler)
-  const project = await projectFor(context)
+  const project = await projectFor(context, {reader: revisionReader(context)})
   requireEffect(project)
   detectReleases(project)
   const sites = new Sites()

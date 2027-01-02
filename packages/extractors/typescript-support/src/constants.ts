@@ -35,6 +35,8 @@ export const MINIMUM_NODE = 20
 export const MAX_REQUEST_BYTES = 2 * 1024 * 1024
 /** The largest input file the helper reads; a larger one is a generated or vendored file, not one to extract. */
 export const MAX_INPUT_FILE_BYTES = 32 * 1024 * 1024
+/** How many links one installed package's path may go through before it is refused as a loop, as the system's own limit. */
+export const MAX_INSTALLED_LINKS = 40
 /** How deeply the helper's JSON parser lets a document nest before it refuses it, so none can exhaust the stack. */
 export const MAX_JSON_DEPTH = 64
 

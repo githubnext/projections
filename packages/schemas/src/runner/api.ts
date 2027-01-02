@@ -101,7 +101,8 @@ export const SweepCellSchema = Type.Object({
 /** A history sweep. */
 export const SweepSchema = Type.Object({
   id: Type.String(),
-  status: Type.Enum(['running', 'completed', 'failed', 'cancelled']),
+  /** `canceled` from this CLI; `cancelled`, its earlier spelling, from one before 0.16 (deprecations: runner-cancelled-status). */
+  status: Type.Enum(['running', 'completed', 'failed', 'canceled', 'cancelled']),
   error: Nullable(Type.String()),
   changes: Type.Array(SweepChangeSchema),
   projections: Type.Array(SweepProjectionSchema),
@@ -459,7 +460,8 @@ export const DocumentResponseSchema = Type.Object({
  */
 export const JobResponseSchema = Type.Object({
   id: Type.String(),
-  status: Type.Enum(['running', 'completed', 'failed', 'cancelled']),
+  /** `canceled` from this CLI; `cancelled`, its earlier spelling, from one before 0.16 (deprecations: runner-cancelled-status). */
+  status: Type.Enum(['running', 'completed', 'failed', 'canceled', 'cancelled']),
   outputs: Type.Array(
     Type.Object(
       {ref: Type.String(), stdout: Type.String(), stderr: Type.String()},

@@ -2,7 +2,7 @@
 
 # Projections structural rules
 
-Structural rules for one projection, in `rules.yaml` in the projection folder, beside its definition (`.github/projections/<id>/rules.yaml`; the deprecated flat layout reads `<id>.rules.yaml`): named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md. The schema is published at its ID, `https://schemas.projections.githubnext.com/rules/v0.json`; it is generated from TypeBox
+Structural rules for one projection, in `rules.yaml` in the projection folder, beside its definition (`.github/projections/<id>/rules.yaml`): named selectors and tables, and rules that judge one extraction, each with its recorded exceptions. The projection step enforces them, and `projections enforce` runs them locally. See docs/contracts/structural-rules.md. The schema is published at its ID, `https://schemas.projections.githubnext.com/rules/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/rules/v0.json`](../../../packages/schemas/schemas/rules/v0.json).
 
 ## Document
@@ -175,13 +175,13 @@ No other properties are allowed.
 | `id` | string | Yes | The rule's ID: lowercase letters, digits and hyphens. Pattern `^[a-z0-9-]+$`. |
 | `description` | string | Yes | What it is, in a sentence a reviewer reads. Pattern `\S`. At least 1 character. |
 | `enforcement` | `"required"` or `"advisory"` | Yes | `required` fails the projection step on an unexcepted violation; `advisory` reports it as a warning. |
-| `values` | any or any | Yes | A list field contains none of (`none-of`), or only (`subset-of`), the listed values. |
+| `values` | object | Yes | A list field contains none of (`none-of`), or only (`subset-of`), the listed values. Exactly one of `none-of` or `subset-of`. |
 | `values.select` | [`entityRef`](#entityref) | Yes |  |
 | `values.field` | string | Yes | A field path: `id`, `kind`, or `data.` and the field, with `.name` per nested object. Pattern `^(id\|kind\|data(\.[^.]+)+)$`. |
 | `values.none-of` | array of string or number or boolean |  | At least 1 item. |
 | `values.subset-of` | array of string or number or boolean |  | At least 1 item. |
 | `values.message` | string |  | A CEL expression for the message, in place of the generated one. At least 1 character. |
-| `exceptions` | array of any or any |  |  |
+| `exceptions` | array of object |  |  |
 
 No other properties are allowed.
 

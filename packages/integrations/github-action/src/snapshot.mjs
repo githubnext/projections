@@ -1,5 +1,5 @@
 // Renders the projections the `snapshots` input lists as PNGs, light and dark,
-// each laid out once and drawn in both themes, from the documents collect.mjs
+// each laid out once and drawn in both color modes, from the documents collect.mjs
 // saved: the projected commit's extractions. No extractor runs again, and no
 // token is available to this step; renderers run sandboxed in the runner's own
 // Chrome. A custom renderer is repository code, so it draws only with
@@ -8,7 +8,7 @@
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {drawThemes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan} from './lib.mjs'
+import {drawColorModes, sha256, snapshotIds, snapshotIndex, snapshotName, snapshotNotes, snapshotPlan} from './lib.mjs'
 import {maxWidthInput} from './max-width.mjs'
 
 const environment = process.env
@@ -50,8 +50,8 @@ function draw(document, drawing) {
 }
 for (const render of renders) {
   const document = path.join(artifact, render.path)
-  const runs = await drawThemes(directory, render.id, drawing => draw(document, drawing), {maxWidth})
-  for (const {themes, result} of runs) {
+  const runs = await drawColorModes(directory, render.id, drawing => draw(document, drawing), {maxWidth})
+  for (const {colorModes, result} of runs) {
     if (result.stderr) process.stderr.write(result.stderr)
     if (result.status !== 0) {
       // The error's own line; a hint or the extractor's stderr may follow it.
@@ -61,7 +61,7 @@ for (const render of renders) {
         '',
       )
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
-      for (const theme of themes) failed.push({id: render.id, theme, message})
+      for (const colorMode of colorModes) failed.push({id: render.id, colorMode, message})
       continue
     }
     // Such as that the image draws the content too small to read, or cuts it off: kept with the snapshot, and warnings
@@ -70,11 +70,11 @@ for (const render of renders) {
     for (const {message} of notes.filter(note => note.severity === 'warning')) {
       console.log(`::warning title=Projection snapshot ${render.id}::${message}`)
     }
-    for (const theme of themes) {
-      const name = snapshotName(render.id, theme)
+    for (const colorMode of colorModes) {
+      const name = snapshotName(render.id, colorMode)
       snapshots.push({
         id: render.id,
-        theme,
+        colorMode,
         path: name,
         sha256: sha256(readFileSync(path.join(directory, name))),
         ...(notes.length ? {notes} : {}),
@@ -84,7 +84,7 @@ for (const render of renders) {
 }
 writeFileSync(
   path.join(directory, snapshotIndex),
-  `${JSON.stringify({format: 'projections.snapshots', version: 0, subject: manifest.subject, snapshots, skipped, failed}, null, 2)}\n`,
+  `${JSON.stringify({format: 'projections.snapshots', version: 1, subject: manifest.subject, snapshots, skipped, failed}, null, 2)}\n`,
 )
 output('directory', directory)
 output('count', snapshots.length)

@@ -5,6 +5,7 @@
 import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
 import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
+import {noticeTexts} from '../notice-texts.mjs'
 import {compareTags} from '../release.mjs'
 import {shortened} from '../shortened.mjs'
 
@@ -102,8 +103,8 @@ export const maxImageBytes = 10 * 1024 * 1024
  * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
  */
 export const maxAnimationSeconds = 15 * 60
-/** The themes each changed projection is drawn in, the comment showing the reader's. */
-export const themes = ['light', 'dark']
+/** The color modes each changed projection is drawn in, the comment showing the reader's. */
+export const colorModes = ['light', 'dark']
 
 const artifactVersions = new Set(artifactContract.versions)
 
@@ -254,12 +255,12 @@ export const maxNoticeText = 4096
 /**
  * A saved comparison's notices, in the CLI's words and order: what qualifies its changes, such as a changed extractor
  * configuration, which the CLI's attribution leads with (docs/contracts/comparisons.md), and anything else the
- * comparison says besides its changes, with an unrecorded side's note last. Within the CLI's limits (`maxNotices`,
- * `maxNoticeText`), so each is whole. Undefined when it has none, so the index leaves them out. The CLI that wrote the
+ * comparison says besides its changes, with an unrecorded side's note last: its entries' English (`noticeEntries`), else
+ * an older CLI's `notices`. Within the CLI's limits (`maxNotices`, `maxNoticeText`), so each is whole. Undefined when it has none, so the index leaves them out. The CLI that wrote the
  * comparison holds each to a nonempty string; the comment escapes them.
  */
 export function comparisonNotices(comparison) {
-  const notices = Array.isArray(comparison?.notices) ? comparison.notices.slice(0, maxNotices) : []
+  const notices = noticeTexts(comparison).slice(0, maxNotices)
   return notices.length ? notices.map(notice => String(notice).slice(0, maxNoticeText)) : undefined
 }
 
@@ -283,8 +284,13 @@ export const htmlName = id => `${id}.html`
 export const prArtifactDirectory = 'pr-artifacts'
 /** A projection's pull request artifact page, in `prArtifactDirectory`. */
 export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
-/** The largest artifact body GitHub accepts: 16 MiB (`422 body exceeds the size limit` above it). */
-export const maxPrArtifactBytes = 16 * 1024 * 1024
+/**
+ * The largest `embedded_html` artifact body GitHub accepts: 1 MiB, measured on 2026-12-31 (1,048,576 bytes are taken,
+ * one more gets a 422). The CLI's `--pr-artifact` fallback measures pages against the same contract value.
+ */
+export const maxPrArtifactBytes = artifactContract.pullRequestArtifact.maxBytes
+/** The most characters of why a projection's pull request artifact wasn't published the comment shows. */
+export const maxUnpublishedText = 300
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'
@@ -294,10 +300,11 @@ export {animationName} from '../lib.mjs'
 
 /**
  * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
- * theme, its file at `name` and a SHA-256.
+ * color mode, its file at `name` and a SHA-256.
  */
 export function listsImages(id, files, name) {
-  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  const valid = file =>
+    colorModes.includes(file?.colorMode) && file.path === name(id, file.colorMode) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
   return files === undefined || (Array.isArray(files) && files.every(valid))
 }
 

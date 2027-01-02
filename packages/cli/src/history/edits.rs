@@ -88,14 +88,15 @@ fn touched<'a>(definition: &str, files: &[String], status: &'a [StatusEntry]) ->
         .collect()
 }
 
-/// Each definition file in the project's working tree, repository-relative, by the ID it declares, with the
-/// definition: every projection folder first, then flat files, the first file for an ID winning.
+/// Each projection folder's definition file in the project's working tree, repository-relative, by the ID it
+/// declares, with the definition: the first file for an ID winning.
 pub(crate) fn definition_files(root: &Path) -> BTreeMap<String, (String, Value)> {
     let mut found = BTreeMap::new();
     for directory in crate::project::directories() {
-        let mut files = crate::layout::definition_files_on_disk(root, &directory);
-        files.sort_by_key(|(_, layout)| *layout != crate::layout::Layout::Folder);
-        for (path, _) in files {
+        for (path, layout) in crate::layout::definition_files_on_disk(root, &directory) {
+            if layout != crate::layout::Layout::Folder {
+                continue;
+            }
             let Some(definition) = read_definition(root, &path) else {
                 continue;
             };

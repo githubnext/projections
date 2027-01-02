@@ -24,7 +24,7 @@ function snapshot({dialect, rows, sources, latest}: Database, migrations: string
 
 /** Read committed migrations without importing the project's config or schema module. */
 export async function read(request: Request, options: Options): Promise<ReadResult> {
-  const folder = await locate(request, options)
+  const folder = locate(request, options)
   if ('missingInputs' in folder) return folder
 
   const {out, journal, snapshots} = folder

@@ -25,7 +25,7 @@ import {
   artifactManifest,
   artifactPath,
   artifactProblems,
-  drawThemes,
+  drawColorModes,
   eventSubject,
   expectedDigest,
   extractionPresence,
@@ -366,6 +366,11 @@ test('a batch splits into one verified document per projection, error items keep
   assert.ok(manifest.projections[1].diagnostics[0].message.endsWith("x See the run's log."))
   assert.equal(manifest.projections[2].status, 'not-produced')
   assert.equal(manifest.projections[0].notices, undefined)
+  // A result's notices are its entries' English, the manifest's strings, over an older CLI's `notices`.
+  const said = "CI hasn't projected `services` at `eeeeeee`: no run ran for it. It was extracted here instead."
+  const entry = {message: said, words: [{id: 'cli.extracted-here', args: {projection: 'services'}}]}
+  const worded = {...batch, results: [{...batch.results[0], notices: ['Older.'], noticeEntries: [entry]}]}
+  assert.deepEqual(splitBatch(worded, options).manifest.projections[0].notices, [said])
   // A comparison is never what the Action produces.
   assert.throws(() => splitBatch({...batch, operation: 'compare'}, options), /show batch/u)
   assert.throws(() => splitBatch({...batch, results: [{id: '../x', status: 'extracted', extraction}]}, options), /Invalid/u)
@@ -1889,7 +1894,7 @@ test('max-width caps each snapshot with --max-width when set, and passes nothing
   }
   const drawn = async (options, respond = () => ({status: 0, stderr: ''})) => {
     const calls = []
-    const runs = await drawThemes(
+    const runs = await drawColorModes(
       'out',
       'files',
       args => {
@@ -1904,7 +1909,7 @@ test('max-width caps each snapshot with --max-width when set, and passes nothing
   const hugging = await drawn({})
   assert.deepEqual(hugging.calls, [['--png', path.join('out', 'files.png'), '--color-mode', 'light,dark']])
   assert.deepEqual((await drawn(undefined)).calls, hugging.calls)
-  // Set: every run is capped, the one-theme runs of a CLI from before --theme light,dark too.
+  // Set: every run is capped, the one-color-mode runs of a CLI from before --theme light,dark too.
   const capped = await drawn({maxWidth: '1600'})
   assert.deepEqual(capped.calls, [['--png', path.join('out', 'files.png'), '--color-mode', 'light,dark', '--max-width', '1600']])
   // A CLI from before --color-mode named it --theme: the same run again, with --theme.
@@ -1913,10 +1918,10 @@ test('max-width caps each snapshot with --max-width when set, and passes nothing
   const named = await drawn({maxWidth: '1600'}, refusesColorMode)
   assert.deepEqual(named.calls.slice(1), [['--png', path.join('out', 'files.png'), '--theme', 'light,dark', '--max-width', '1600']])
   assert.deepEqual(
-    named.runs.map(run => [run.themes, run.result.status]),
+    named.runs.map(run => [run.colorModes, run.result.status]),
     [[['light', 'dark'], 0]],
   )
-  // A CLI from before two themes in one run, which came before --color-mode, refuses both.
+  // A CLI from before two color modes in one run, which came before --color-mode, refuses both.
   const refusesBoth = args => {
     if (args.includes('--color-mode')) return refusesColorMode(args)
     else if (args.includes('light,dark')) return {status: 2, stderr: "error: invalid value 'light,dark' for '--theme <THEME>'\n"}
@@ -2049,7 +2054,9 @@ test('the summary links the snapshots artifact, naming the projections it has sn
       {id: 'routes', status: 'extracted'},
     ],
   }
-  const snapshots = ['files', 'routes'].flatMap(id => ['light', 'dark'].map(theme => ({id, theme, path: snapshotName(id, theme)})))
+  const snapshots = ['files', 'routes'].flatMap(id =>
+    ['light', 'dark'].map(colorMode => ({id, colorMode, path: snapshotName(id, colorMode)})),
+  )
   const index = {snapshots}
   const linked = summaryMarkdown(manifest, new Map(), {snapshots: {index, artifactUrl: 'https://example.invalid/artifact'}})
   assert.match(
@@ -2210,10 +2217,10 @@ function snapshotDirectory(subject, files) {
   const snapshots = files.map(([name, content]) => {
     const bytes = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from(content)])
     writeFileSync(path.join(directory, name), bytes)
-    const [id, theme] = name.split('.')
-    return {id, theme, path: name, sha256: sha256(bytes)}
+    const [id, colorMode] = name.split('.')
+    return {id, colorMode, path: name, sha256: sha256(bytes)}
   })
-  writeFileSync(path.join(directory, snapshotIndex), JSON.stringify({format: 'projections.snapshots', version: 0, subject, snapshots}))
+  writeFileSync(path.join(directory, snapshotIndex), JSON.stringify({format: 'projections.snapshots', version: 1, subject, snapshots}))
   return directory
 }
 

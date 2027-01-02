@@ -20,6 +20,8 @@ jobs:
         with:
           # Extractors never see a token.
           persist-credentials: false
+      # @v0 follows each v0 release. To run only a release you've reviewed, pin it with a lockfile
+      # (docs/setup/pinning.md).
       - uses: githubnext/projections@v0
         with:
           retention-days: 30

@@ -43,6 +43,32 @@
           }
         }
       }
+    },
+    "swiftBuilds": {
+      "description": "The Swift built-ins' build directories (`swift-builds` in the per-user cache), present when they exist: the builds of an older Projections version, or of another build of this version, are removed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "before", "after", "removed", "busy"],
+      "properties": {
+        "path": {"type": "string"},
+        "before": {
+          "description": "Their size in bytes before pruning.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "after": {
+          "description": "Their size in bytes after pruning.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "removed": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "busy": {
+          "description": "Whether another Projections process was building or running a Swift built-in, so they were left alone.",
+          "type": "boolean"
+        }
+      }
     }
   }
 }

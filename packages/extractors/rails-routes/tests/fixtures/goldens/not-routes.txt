@@ -1,1 +1,0 @@
-A routes file has no routes.draw block: name the routes files to read with inputs.routes. First: config/routes.rb: it isn't a Rails routes file

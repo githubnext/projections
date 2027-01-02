@@ -15,7 +15,9 @@ import {
   type VersionProblem,
 } from './release.ts'
 import {pendingRemovals} from './pending-removals.ts'
+import {overdueDeprecations} from './deprecations.ts'
 import {readText} from './repo.ts'
+import {rubyReferenceProblems} from './ruby-reference.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from './guards.ts'
 
 /** package-lock.json's `packages`, each an entry whose version and dependencies are checked against its manifest. */
@@ -51,6 +53,7 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
   }
   if (!isVersion(version)) problems.push({file: 'Cargo.toml', message: `The release version ${version} is not MAJOR.MINOR.PATCH`})
   problems.push(...pendingRemovals(root, version))
+  problems.push(...overdueDeprecations(root, version))
   if (tag !== undefined) {
     const tagged = tagVersion(tag)
     const index = cargo.indexOf(`"${version}"`)
@@ -118,6 +121,8 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
       ...ownVersionProblems(manifest, version, found => `${what} is ${found}, not the release version ${version}: set ${field}`),
     )
   }
+
+  problems.push(...rubyReferenceProblems(root, version))
 
   for (const artifact of maven) {
     problems.push(

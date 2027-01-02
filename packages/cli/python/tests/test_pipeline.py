@@ -74,6 +74,10 @@ class PipelineTest(unittest.TestCase):
             Pipeline([Stage("shop/fetch", leaks)]).run(Context(None))
         self.assertIsInstance(raised.exception.__cause__, KeyError)
         self.assertEqual(summary(raised.exception), 'Stage "shop/fetch" failed with KeyError')
+        self.assertEqual(
+            _report._failure_said(raised.exception)[1],
+            [{"id": "sdk.stage-failed-with-type", "args": {"stage": '"shop/fetch"', "type": "KeyError"}}],
+        )
         # An error whose class can't be asked is no stage's failure, and the summary still says what it can.
         class Hiding(Exception):
             @property

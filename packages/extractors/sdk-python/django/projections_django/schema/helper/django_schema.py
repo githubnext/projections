@@ -67,7 +67,7 @@ def collect(request):
         unknown = sorted(set(kept) - set(installed))
         if unknown:
             raise Failure("inputs.apps names an app that isn't installed: set it to labels of the project's INSTALLED_APPS",
-                          "inputs.apps names " + ", ".join(unknown) + ", which no installed app is labelled (installed: "
+                          "inputs.apps names " + ", ".join(unknown) + ", which no installed app is labeled (installed: "
                           + ", ".join(installed) + ")")
         models = [model for model in registry if model._meta.app_label in kept]
     facts = Facts()

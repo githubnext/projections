@@ -48,15 +48,15 @@ fn run_folder(root: &Path) -> std::path::PathBuf {
     )
     .unwrap();
     fs::write(repo.join("packages/a/package.json"), r#"{"name": "a", "version": "1.0.0"}"#).unwrap();
-    fs::write(
-        definitions.join("packages.json"),
+    crate::support::write(
+        definitions.join("packages/projection.json"),
         format!(
             r#"{{"id": "packages", "title": "Packages", "extractor": "workspace-dependencies", "renderer": {{"bundle": "{BUNDLE}"}}}}"#
         ),
     )
     .unwrap();
-    fs::write(
-        definitions.join("map.json"),
+    crate::support::write(
+        definitions.join("map/projection.json"),
         r#"{"id": "map", "title": "Package map", "extractor": "workspace-dependencies", "renderer": "dependencies"}"#,
     )
     .unwrap();

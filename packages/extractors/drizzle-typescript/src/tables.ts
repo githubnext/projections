@@ -43,7 +43,7 @@ export function populateTable(dialect: Dialect, tables: ReadonlyMap<string, Tabl
         table.columns.push(column(table, row, primary?.data.columns.includes(row.name) ?? false))
         break
       case 'uniques': {
-        const declared = unique(table, row)
+        const declared = unique(dialect, table, row)
         keys.set(declared.id, declared)
         break
       }

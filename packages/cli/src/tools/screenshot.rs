@@ -109,6 +109,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     let mut cancelled = OnDrop(Some(move || stop.store(true, std::sync::atomic::Ordering::SeqCst)));
     let rendered = crate::snapshot::render_with(
         crate::snapshot::Request {
+            locale: None,
             document,
             definition_revision: Some(definition.clone()),
             renderer_bundle: input["savedBundle"].as_str().map(std::path::PathBuf::from),
@@ -176,7 +177,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         text,
         json!({"projection": projection, "scenario": input["scenario"], "before": before.filter(|_| !input["scenario"].is_string()),
             "after": (!input["scenario"].is_string()).then_some(&after), "mode": mode.map(|mode| mode.name()),
-            "progress": progress, "theme": color_mode.name(), "colorMode": color_mode.name(), "width": width, "height": height,
+            "progress": progress, "colorMode": color_mode.name(), "width": width, "height": height,
             "notices": rendered.notices.iter().chain(&rendered.warnings).chain(&rendered.incomplete).collect::<Vec<_>>(),
             "complete": rendered.incomplete.is_none(), "bytes": rendered.png.len()}),
     );

@@ -26,7 +26,7 @@ import {useKitMessages} from '../messages.js'
 import {formatKitMessage} from '../../messages.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
-import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
+import {labeledPairs} from '../../graph-canvas/relationship-fields.js'
 import {useCanvasLabels} from './canvas-labels.js'
 import {EdgeLabelLayer, EdgeLabelNote} from './edge-labels.js'
 /** The footer's selection strip: none where nothing is selectable, else reserved where a focus can fill it, else as needed. */
@@ -137,7 +137,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
   // Edge labels (`kindsAmbiguous`): each pair two kinds of relationship join is drawn as one route, with one label, where
   // a declared vocabulary names every kind; whether any pair is labelled holds for the whole comparison.
-  const labelled = useMemo(() => labelledPairs(props.model), [props.model])
+  const labelled = useMemo(() => labeledPairs(props.model), [props.model])
   const labels = useCanvasLabels({
     labelled,
     diff,

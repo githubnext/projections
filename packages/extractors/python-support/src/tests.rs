@@ -298,6 +298,15 @@ fn the_machines_program_runs_with_a_path_without_the_repository_or_a_relative_di
         machine_path(&cx).unwrap(),
         ("PATH".to_owned(), machine.to_string_lossy().into_owned())
     );
+    // With nothing kept, a search path that searches nothing, never an empty one (the working directory on Unix).
+    let cx = cx.with_environment(BTreeMap::from([(
+        "PATH".to_owned(),
+        root.join("bin").to_string_lossy().into_owned(),
+    )]));
+    assert_eq!(
+        machine_path(&cx).unwrap(),
+        ("PATH".to_owned(), projections_extractor_sdk::programs::NO_SEARCH_PATH.to_owned())
+    );
 }
 
 /// A `git` in `directory` that leaves `marker` behind when it runs, and fails.
@@ -397,6 +406,43 @@ fn a_version_managers_shim_finds_its_own_tools_never_the_repositorys() {
         .with_helpers(move || Ok(Some(helpers.clone())));
     assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
     assert!(!marker.exists(), "the repository's tool ran");
+}
+
+// Python is asked its version, and runs the program, in the run's own directory, never the project's: a shim that logs
+// where it starts sees neither the repository nor its project.
+#[cfg(unix)]
+#[test]
+fn python_and_its_version_probe_run_in_the_runs_own_directory() {
+    if !python_here() {
+        return;
+    }
+    let installed = Installed::new("from projections import result\n\nresult([], metadata={'ran': True})\n");
+    let root = installed.scratch.path().join("repository").canonicalize().unwrap();
+    let base = installed.scratch.path().canonicalize().unwrap();
+    let machine = std::env::var_os("PATH").unwrap_or_default();
+    let real = std::env::split_paths(&machine)
+        .map(|directory| directory.join("python3"))
+        .find(|file| file.is_file())
+        .unwrap();
+    let log = base.join("started-in");
+    script(
+        &base.join("shims/python3"),
+        &format!("pwd -P >> '{}'\nexec '{}' \"$@\"", log.display(), real.display()),
+    );
+    let path = std::env::join_paths([base.join("shims")]).unwrap();
+    let helpers = installed.helpers();
+    let cx = Context::new("echo", testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false))
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
+    let started = fs::read_to_string(&log).unwrap();
+    let directories: Vec<&str> = started.lines().collect();
+    // The probe, then the program, from the same directory: the run's own, outside the repository.
+    assert_eq!(directories.len(), 2, "{started}");
+    assert_eq!(directories[0], directories[1]);
+    assert!(!Path::new(directories[0]).starts_with(&root), "{started}");
 }
 
 /// A directory whose only program is the interpreter `file`, for a `PATH` holding no `git`: its own when it holds none,
@@ -595,8 +641,9 @@ fn an_interpreter_in_a_checkout_the_request_doesnt_name_is_passed_over_from_insi
         let found = resolve(interpreter, Some(&path), &inside).unwrap();
         assert_eq!(found.parent(), Some(machine.as_path()), "{interpreter}");
     }
-    // Run from elsewhere, nothing names the checkout.
+    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
+    // repository's, so it's kept out from anywhere.
     let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
     let found = resolve("python3", Some(&path), &elsewhere).unwrap();
-    assert_eq!(found.parent(), Some(checkout.join("bin").as_path()));
+    assert_eq!(found.parent(), Some(machine.as_path()));
 }

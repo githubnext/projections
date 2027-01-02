@@ -34,9 +34,13 @@ class RunTest < Minitest::Test
     status, stdout, stderr = Fixtures.run(@root) { |request| request.inputs.fetch("token-s3cr3t") }
 
     assert_equal 1, status
-    assert_equal({"protocolVersion" => 0, "failure" => {"summary" => "The extractor failed with KeyError"}},
+    words = [{"id" => "sdk.extractor-failed-with-type", "args" => {"type" => "KeyError"}}]
+    assert_equal({"protocolVersion" => 0, "failure" => {"summary" => "The extractor failed with KeyError", "words" => words}},
                  Projections::Json.parse(stdout))
     assert_includes stderr, "token-s3cr3t"
+    # Messages the extractor chose to share are its own words.
+    _, shared, = Fixtures.run(@root, summaries: :messages) { |request| request.inputs.fetch("token") }
+    refute Projections::Json.parse(shared)["failure"].key?("words")
   end
 
   def test_a_failure_the_extractor_says_is_its_summary_and_first_error

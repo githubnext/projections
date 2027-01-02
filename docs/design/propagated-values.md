@@ -1,8 +1,8 @@
 # Propagated values
 
 Status: **accepted; not implemented.** It records
-[decision 0077](../../.decisions/0077-propagated-values.md), and builds on
-presentation data, [decision 0074](../../.decisions/0074-presentation-data.md).
+[decision 0211](../../.decisions/0211-only-structured-facts-are-compared.md),
+and builds on [presentation data](presentation-data.md).
 
 Some values change only because something else changed. A Helm pod template's
 `checksum/config` annotation changes when its ConfigMap does. A chart label
@@ -12,28 +12,30 @@ of their own.
 
 ## Settled decisions this touches
 
-- [0004](../../.decisions/0004-one-engine.md): the Engine supplies the same
+- [0207](../../.decisions/0207-one-engine.md): the Engine supplies the same
   semantics to native and Wasm hosts. Propagated values are judged there.
-- [0005](../../.decisions/0005-separate-layers.md): extractors declare facts,
-  the Engine judges them, and renderers and hosts show the result. The Engine
-  attributes a propagated difference; renderers only word it.
-- [0012](../../.decisions/0012-additive-schemas.md): the new extraction and
-  comparison fields are optional and additive.
-- [0021](../../.decisions/0021-built-ins-from-public-parts.md): the Helm
-  built-in stays a composition of public parts.
-- [0043](../../.decisions/0043-public-api-fidelity.md): `contract.printed` is a
-  compatibility fact, so it is never presentation or propagated.
-- [0045](../../.decisions/0045-extractions-combine-within-one-extractor.md): a
-  cause names items in the same extraction, never another extractor's output.
-- [0046](../../.decisions/0046-layout-from-meaning.md): layout follows
+- [boundaries](../../CONTRIBUTING.md#boundaries-and-changes): extractors declare
+  facts, the Engine judges them, and renderers and hosts show the result. The
+  Engine attributes a propagated difference; renderers only word it.
+- [0212](../../.decisions/0212-schemas-evolve-additively.md): the new extraction
+  and comparison fields are optional and additive.
+- [0209](../../.decisions/0209-built-ins-from-public-parts.md): the Helm
+  built-in stays a composition of public parts, and a cause names items in the
+  same extraction, never another extractor's output.
+- [0206](../../.decisions/0206-unknown-rather-than-a-guess.md):
+  `contract.printed` is a compatibility fact, so it is never presentation or
+  propagated.
+- [0219](../../.decisions/0219-layout-from-meaning.md): layout follows
   extraction meaning, not saved positions.
-- [0074](../../.decisions/0074-presentation-data.md), presentation data:
-  propagated values share its Engine path and stay a separate concept.
-- Proposed 0083, volatile, generated, propagated and presentation values are
-  peers ([#1873](https://github.com/githubnext/projections/pull/1873)): it
-  records how the four kinds relate, and #1873 adds the canonical special values
-  page, `docs/concepts/special-values.md`. This design doesn't restate or add a
-  second one.
+- [Presentation data](presentation-data.md): propagated values share its Engine
+  path and stay a separate concept.
+- A proposed record that volatile, generated, propagated and presentation values
+  are peers, since folded into
+  [0211](../../.decisions/0211-only-structured-facts-are-compared.md)
+  ([#1873](https://github.com/githubnext/projections/pull/1873)): it records how
+  the four kinds relate, and #1873 adds the canonical special values page,
+  `docs/concepts/special-values.md`. This design doesn't restate or add a second
+  one.
 
 ## The problem
 
@@ -51,9 +53,9 @@ see it, and see why it changed.
 
 Most `data` is ordinary: a difference is a change. Four kinds of value are
 special. Each is a different reason a difference isn't news on its own. The
-record that they are peers is decision 0083,
-`.decisions/0083-special-values-are-peers.md`, and the canonical page is
-`docs/concepts/special-values.md`, both proposed in
+record that they are peers is decision 0211,
+`.decisions/0211-only-structured-facts-are-compared.md`, and the canonical page
+is `docs/concepts/special-values.md`, proposed in
 [#1873](https://github.com/githubnext/projections/pull/1873). This section and
 the table below are this design's own summary of them. Whichever of #1660 and
 #1873 merges second turns these into links.
@@ -101,10 +103,11 @@ value is a `volatile` declaration with `"generated": true`. It is defined as
 LLM-written summary", which is broader than a language model's output.
 [`generated-values.md`](generated-values.md) also describes it as volatile with
 "a different kind of tolerance". This design doesn't change that wire format.
-[#1873](https://github.com/githubnext/projections/pull/1873) would split it:
-proposed 0083 has each kind declared in its own list. The table below describes
-the concepts, not how the wire format nests them. If 0083 is accepted, a
-comparison lists generated values under `generated` rather than `varied`.
+[#1873](https://github.com/githubnext/projections/pull/1873) would split it: the
+proposed peers record has each kind declared in its own list. The table below
+describes the concepts, not how the wire format nests them. If that record is
+accepted, a comparison lists generated values under `generated` rather than
+`varied`.
 
 ## Side by side
 
@@ -120,7 +123,7 @@ comparison lists generated values under `generated` rather than `varied`.
 | Where a comparison lists it | `varied`                                                  | `varied`, with `generated` and `because`              | Nowhere                                                                          | `propagated`, with `because`                                                     |
 | Two runs at one revision    | Within or beyond its tolerance                            | Within if the basis is equal                          | Must agree                                                                       | Must agree                                                                       |
 | How views show it           | The value, marked as varied                               | A Generated label; Before's wording on request        | Drawn as content, with no change marks or rows                                   | Folded into a summary line, or under its own heading, with its cause             |
-| Identity and matching       | Never IDs, kinds, labels or endpoints                     | Same as volatile                                      | Never IDs, kinds, labels or endpoints; 0074 doesn't restrict matching further    | Never IDs, kinds, labels or endpoints, and matching must not read it             |
+| Identity and matching       | Never IDs, kinds, labels or endpoints                     | Same as volatile                                      | Never IDs, kinds, labels or endpoints; 0211 doesn't restrict matching further    | Never IDs, kinds, labels or endpoints, and matching must not read it             |
 | Canonical form and digest   | Included                                                  | Included                                              | Included                                                                         | Included                                                                         |
 
 ## Which one is it?
@@ -161,7 +164,7 @@ red flag. Treat the field as ordinary data until its meaning is settled.
 
 | Example                                                                                        | Verdict                   | Why                                                                                                                                                                                                                                                                |
 | ---------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| An API declaration's printed signature, `written` (0049), beside its structured `contract`     | Presentation              | Step 3. It's the language's own idiom, supplied for display. `contract` carries the meaning, and a real change shows there.                                                                                                                                        |
+| An API declaration's printed signature, `written` (0211), beside its structured `contract`     | Presentation              | Step 3. It's the language's own idiom, supplied for display. `contract` carries the meaning, and a real change shows there.                                                                                                                                        |
 | Helm `checksum/config` on a Deployment's pod template                                          | Propagated                | Step 4. Helm computes it from the ConfigMap, another item. The cause names that ConfigMap once the extractor recomputes the checksum. A literal rollout token matches nothing and stays data.                                                                      |
 | Helm `helm.sh/chart` label, such as `shop-2.5.3`                                               | Propagated                | Step 4. Helm writes it from the chart's name and version, a fact outside the item. The cause records the chart.                                                                                                                                                    |
 | Helm `checksum/secret` for a Secret the extraction doesn't read                                | Ordinary data, settled    | Step 4 would fit, since Helm computes it from the Secret. But it stays `(sensitive value)` and is never propagated: copying it through would let anyone holding two extractions test guesses against a weak secret offline.                                        |
@@ -274,10 +277,10 @@ An extraction carries a top-level `propagated` list next to `volatile` and
 ```
 
 - `path` is a `/data/` JSON pointer with RFC 6901 escapes. It covers the value
-  at that path, not the structure around it. It has no `*` segments for now.
-  0074 rejected wildcards because one could silence real changes. A propagated
-  difference stays listed, so the risk is smaller, but the first user doesn't
-  need one.
+  at that path, not the structure around it. It has no `*` segments for now. The
+  earlier presentation-data record rejected wildcards because one could silence
+  real changes. A propagated difference stays listed, so the risk is smaller,
+  but the first user doesn't need one.
 - `collection` is `entities` (the default) or `relationships`. `kinds` is an
   optional nonempty list of unique kinds.
 - `cause` is required. A declaration without one is invalid (`missing-cause`).
@@ -349,10 +352,10 @@ its own extraction and for its own item's kind, with the same `cause` pointer,
 and each item carries its cause. If the two versions name different pointers, or
 either item lacks its cause, the path compares as ordinary data for that pair.
 This keeps a cause path from being skipped on a side where it's ordinary data.
-This is 0074's rule, not `volatile`'s either-side rule. The earlier draft of
-this proposal used either side. A newer extractor could then demote a fact the
-older extraction counted. The cost is one comparison that straddles the change
-and counts the difference once.
+This is the presentation-data rule, not `volatile`'s either-side rule. The
+earlier draft of this proposal used either side. A newer extractor could then
+demote a fact the older extraction counted. The cost is one comparison that
+straddles the change and counts the difference once.
 
 When a propagated value or its cause differs, including when it's on one side
 only, the change lists it in a separate additive `propagated` field:

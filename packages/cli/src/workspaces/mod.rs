@@ -92,8 +92,8 @@ pub fn config_directory() -> Option<PathBuf> {
     base.map(|base| base.join("projections"))
 }
 
-/// The user configuration (`config.json`), or `{}`:
-/// `{"workspace"?: STRATEGY, "ci"?: bool, "repositories"?: {"/abs/checkout": {"workspace"?, "ci"?}}}`.
+/// The user configuration (`config.json`), or `{}`. `workspace` and `remote`
+/// can be set globally or for one repository.
 pub fn config() -> Result<Value> {
     let Some(directory) = config_directory() else {
         return Ok(json!({}));
@@ -105,6 +105,21 @@ pub fn config() -> Result<Value> {
     let value = crate::artifact::parse(std::str::from_utf8(&bytes)?).with_context(|| format!("Invalid {}", path.display()))?;
     ensure!(value.is_object(), "{} must hold an object", path.display());
     Ok(value)
+}
+
+/// Reject the removed network-use setting, naming its replacement.
+pub fn validate_config() -> Result<()> {
+    let config = config()?;
+    if config.get("ci").is_some() {
+        bail!("The user configuration setting \"ci\" was removed; use \"remote\" instead");
+    }
+    if config["repositories"]
+        .as_object()
+        .is_some_and(|repositories| repositories.values().any(|settings| settings.get("ci").is_some()))
+    {
+        bail!("A repository's user configuration setting \"ci\" was removed; use \"remote\" instead");
+    }
+    Ok(())
 }
 
 /// A setting for the checkout at `root` from the user configuration: the

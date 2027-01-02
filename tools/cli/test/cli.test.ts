@@ -166,13 +166,18 @@ test('check: a failing gate reports {file, line, message} and next, and exits 1'
   assert.equal(json.next.includes('npm run tools -- explain app/README.md'), true)
 })
 
-test('context reads purpose and invariants from the documents', async () => {
+test('context reads purpose and decisions from the documents', async () => {
   const {json} = await runJson(
     ['context', '--json'],
-    shape({purpose: isString, invariants: strings, areas: arrayOf(shape({path: isString, packages: isNumber}))}),
+    shape({purpose: isString, decisions: strings, areas: arrayOf(shape({path: isString, packages: isNumber}))}),
   )
   assert.equal(json.purpose, 'A fixture repository for the tools tests. It has two lines.')
-  assert.deepEqual(json.invariants, ['Keep the core pure.', 'Never edit generated files by hand.'])
+  assert.deepEqual(json.decisions, [
+    '0001 Keep the core pure.',
+    '0002 Never edit generated files by hand.',
+    '0004 Cache on disk',
+    '0005 Run code like a test runner',
+  ])
   assert.deepEqual(
     json.areas.map(area => [area.path, area.packages]),
     [

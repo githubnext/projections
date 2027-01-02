@@ -10,7 +10,7 @@ export function addEnums(context: SchemaContext): void {
   for (const enumeration of analysis.datamodel.enums) {
     const block = analysis.spans.blocks.get(`enum:${enumeration.name}`)
     const values = enumeration.values.map(value => value.dbName ?? value.name)
-    const data = block?.schema === undefined ? {values} : {values, namespace: block.schema}
+    const data: Record<string, DmmfJson> = block?.schema === undefined ? {values} : {values, namespace: block.schema}
     add(context, {id: enumId(analysis, enumeration), kind: 'enum', label: enumeration.dbName ?? enumeration.name, data}, block)
   }
 }

@@ -1,7 +1,9 @@
 //! `no-cycles`: strongly connected components of the selected relationships.
 
-use super::{Evaluation, Subject, Violation, and_list, code};
+use super::words::{CYCLE, SELF_RELATION};
+use super::{Evaluation, Subject, Violation};
 use crate::structural::model::*;
+use projections_engine::messages::Message;
 use projections_engine::utf16_cmp;
 use serde_json::json;
 
@@ -13,16 +15,16 @@ impl Subject<'_> {
         for (members, indexes) in self.components(&selected) {
             let ids: Vec<String> = members.iter().map(|&member| self.entity_id(member).to_owned()).collect();
             let keys = json!({"members": ids});
-            let names: Vec<String> = members.iter().map(|&member| code(self.entity_name(member))).collect();
-            let message = if names.len() == 1 {
-                format!("{} relates to itself ({}).", names[0], rule.id)
-            } else {
-                format!("{} form a cycle ({}).", and_list(&names), rule.id)
+            let names: Vec<&str> = members.iter().map(|&member| self.entity_name(member)).collect();
+            let message = match names.as_slice() {
+                [entity] => Message::new(SELF_RELATION).arg("entity", *entity),
+                _ => Message::new(CYCLE).arg("members", names),
             };
-            let message = self.custom_message(rule, &keys, &[], message)?;
+            let (message, words) = self.custom_message(rule, &keys, &[], message.arg("rule", rule.id.as_str()))?;
             evaluation.violations.push(Violation {
                 keys,
                 message,
+                words,
                 entities: ids,
                 relationships: indexes.iter().map(|&index| self.relationship_id(index)).collect(),
                 indexes,

@@ -48,9 +48,8 @@ const SIGNED_IN_TIMEOUT_MS: u64 = 10_000;
 
 impl Runner {
     /// The network use `remote` (`--remote`), the user configuration and the default allow. The configuration's
-    /// `remote` (`true`, `false` or `"auto"`, or its deprecated `ci`) applies when `remote` is unset, and else remote use
-    /// is [`Remote::Auto`] for a host (`hosting`) and off otherwise. Its `"network": "off"` turns the
-    /// network off.
+    /// `remote` (`true`, `false` or `"auto"`) applies when `remote` is unset, and else remote use is [`Remote::Auto`]
+    /// for a host (`hosting`) and off otherwise. Its `"network": "off"` turns the network off.
     pub fn configured_network(&self, remote: Remote, hosting: bool) -> super::Policy {
         let configured = |name: &str| {
             self.repository_root().ok().and_then(|root| {
@@ -65,10 +64,6 @@ impl Runner {
                 Some(Value::Bool(true)) => Remote::On,
                 Some(Value::Bool(false)) => Remote::Off,
                 Some(Value::String(text)) if text == "auto" => Remote::Auto,
-                _ if configured("ci") == Some(json!(true)) => {
-                    super::ci_deprecated("the configuration's \"ci\"");
-                    Remote::On
-                }
                 _ if hosting => Remote::Auto,
                 _ => Remote::Off,
             },

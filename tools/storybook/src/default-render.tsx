@@ -1,7 +1,7 @@
 // Story renderers for the default UI's prebuilt views, shared by its story files.
 import type {StoryContext} from '@storybook/react-vite'
 import {ComparisonExplorer} from '@githubnext/projections-host/ui'
-import {themeOf} from './theme.js'
+import {colorModeOf} from './color-mode.js'
 import {extractionChoices} from './fixtures.js'
 import {loadComparator, rules} from './runtime.js'
 import {renderDetails, sampleAnnotations, scenarioFixture, type Loaded, type ScenarioArgs} from './stories.js'
@@ -21,7 +21,7 @@ export function renderExplorer(args: ScenarioArgs, {globals, loaded}: Pick<Story
       initialAfter={extractions.at(-1)!.key}
       loadComparator={loadComparator}
       rules={rules}
-      colorMode={themeOf(globals)}
+      colorMode={colorModeOf(globals)}
       {...(args.initialMode ? {initialMode: args.initialMode} : {})}
       {...(args.initialView ? {initialView: args.initialView} : {})}
       {...(args.changesOnly !== undefined ? {changesOnly: args.changesOnly} : {})}

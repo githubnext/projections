@@ -1,5 +1,5 @@
 import {expect, test} from '@playwright/test'
-import {openStage, type OffCentreLabel, type OffPixelChild} from '@githubnext/projections-renderer-testing/playwright'
+import {openStage, type OffCenterLabel, type OffPixelChild} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {scenarios} from './scenarios.js'
 
@@ -8,15 +8,15 @@ const scenarioKeys = scenarios.map(scenario => scenario.key)
 const wrapped = 'runtime-policy/deployment (wrapped labels)'
 
 /**
- * Labels centred on their capitals: the kit's `pk-label` trims a label's text box to its capitals and baseline and pads
- * it back to its line height. The renderer checks hold every scenario to it (`label-centring`); this case shows the
+ * Labels centered on their capitals: the kit's `pk-label` trims a label's text box to its capitals and baseline and pads
+ * it back to its line height. The renderer checks hold every scenario to it (`label-centering`); this case shows the
  * probe finds the labels a line box leaves off centre, by undoing the trim, as before the rule.
  */
-test('the label-centring probe finds labels a line box leaves off centre, and none with pk-label', async ({page}, info) => {
+test('the label-centering probe finds labels a line box leaves off centre, and none with pk-label', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
   const stage = await openStage(page, harnessInspector(), {scenario: 'runtime-policy/deployment', progress: 1, comparisonMode: 'diff'})
   await stage.measure('settle')
-  expect(await stage.measure<OffCentreLabel[]>('labels')).toEqual([])
+  expect(await stage.measure<OffCenterLabel[]>('labels')).toEqual([])
   await stage.frame.locator('head').evaluate(head => {
     const style = document.createElement('style')
     style.textContent = '.pk .pk-label.pk-label { text-box: none !important; padding-block: var(--pk-label-inset, 0px) !important }'
@@ -24,7 +24,7 @@ test('the label-centring probe finds labels a line box leaves off centre, and no
   })
   await stage.measure('settle')
   // Which labels a line box leaves off centre depends on the fonts' metrics; some always are.
-  expect((await stage.measure<OffCentreLabel[]>('labels')).length).toBeGreaterThan(0)
+  expect((await stage.measure<OffCenterLabel[]>('labels')).length).toBeGreaterThan(0)
 })
 
 /**
@@ -80,7 +80,7 @@ for (const key of [...scenarioKeys, wrapped]) {
         // Its line height and inset, resolved: the least it may be (the floor of a `calc-size()` that rounds it up).
         const expected = Number.parseFloat(/([\d.]+)px\)\)$/u.exec(style.minHeight)?.[1] ?? style.minHeight)
         // Measured as laid out: a renderer that fits its drawing with a transform (database, github-actions) draws its
-        // labels scaled, as the label-centring probe allows.
+        // labels scaled, as the label-centering probe allows.
         let scale = 1
         for (let node = label.parentElement; node; node = node.parentElement) {
           const transform = getComputedStyle(node).transform
@@ -107,15 +107,15 @@ for (const key of [...scenarioKeys, wrapped]) {
 
 // A renderer that fits its drawing with a transform (database scales its content) draws its labels scaled: they are
 // measured in their own laid-out pixels, so a centred label stays centred at any scale.
-test('the label-centring probe measures labels drawn scaled as laid out', async ({page}, info) => {
+test('the label-centering probe measures labels drawn scaled as laid out', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
   const stage = await openStage(page, harnessInspector(), {scenario: 'runtime-policy/deployment', progress: 1, comparisonMode: 'diff'})
   await stage.measure('settle')
-  expect(await stage.measure<OffCentreLabel[]>('labels')).toEqual([])
+  expect(await stage.measure<OffCenterLabel[]>('labels')).toEqual([])
   await stage.frame.locator('.pk').evaluate(root => {
     for (const child of root.children) if (child instanceof HTMLElement) child.style.transform = 'scale(0.6)'
   })
-  expect(await stage.measure<OffCentreLabel[]>('labels')).toEqual([])
+  expect(await stage.measure<OffCenterLabel[]>('labels')).toEqual([])
 })
 
 // Words with a code span in them are prose, not an identifier: the label keeps the UI font (only a ValueChange marked
@@ -143,10 +143,10 @@ test('a label of mixed prose keeps the UI font around its code', async ({page}, 
 })
 
 /**
- * Centred on whole pixels: a label's line box is rounded up to a whole pixel and icons are even squares, so
+ * Centered on whole pixels: a label's line box is rounded up to a whole pixel and icons are even squares, so
  * a band's icon centres at whole gaps. Undone (a 13px icon, a 19.5px line), the probe finds it off them.
  */
-test('the centred-pixels probe finds an icon a half pixel off in its band, and none with even room', async ({page}, info) => {
+test('the centered-pixels probe finds an icon a half pixel off in its band, and none with even room', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')
   const stage = await openStage(page, harnessInspector(), {scenario: 'runtime-policy/deployment', progress: 1, comparisonMode: 'diff'})
   await stage.measure('settle')
@@ -163,12 +163,12 @@ test('the centred-pixels probe finds an icon a half pixel off in its band, and n
 })
 
 /**
- * What the centred-pixels probe holds and how it measures: an image is a box though it's inline; a box inside an
+ * What the centered-pixels probe holds and how it measures: an image is a box though it's inline; a box inside an
  * invisible container isn't seen; a box at the start of a grid row a pixel shorter than its neighbour is laid out, not
  * centred; a collapsed table cell's room is inside half of each rule it shares, the one under it drawn by the cell below
  * it, not the next row's widest.
  */
-test('the centred-pixels probe sees inline images, skips invisible and laid-out boxes and measures collapsed cells inside half their rules', async ({
+test('the centered-pixels probe sees inline images, skips invisible and laid-out boxes and measures collapsed cells inside half their rules', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'chromium-desktop', 'One engine shows the probe works; the checks run in every one.')

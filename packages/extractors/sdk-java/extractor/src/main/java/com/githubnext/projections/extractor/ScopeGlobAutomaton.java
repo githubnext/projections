@@ -126,11 +126,12 @@ final class ScopeGlobAutomaton {
 
     /**
      * Whether {@code tokens} write anything of globset's regular expression: a branch that writes nothing is left out of
-     * its alternation, so it never matches the empty path.
+     * its alternation, so it never matches the empty path. Alternatives' parser noted what each writes as it closed
+     * them, so this reads only {@code tokens}, never the groups inside them.
      */
     private static boolean expresses(List<Token> tokens) {
         for (Token token : tokens) {
-            if (token.kind() != Kind.ALTERNATES || token.branches().stream().anyMatch(ScopeGlobAutomaton::expresses)) {
+            if (token.kind() != Kind.ALTERNATES || token.written().items() > 0) {
                 return true;
             }
         }

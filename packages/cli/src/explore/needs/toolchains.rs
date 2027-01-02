@@ -25,7 +25,7 @@ pub(super) fn detect(root: &Path, files: &[String], candidate: &Value) -> Vec<su
 /// What the `definition` of the project at `project`, in the checkout at `root`, needs installed; `variable` reads
 /// this process's environment.
 fn of(root: &Path, project: &Path, files: &[String], definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
-    let mut found: Vec<String> = dotnet::need(root, project, definition).into_iter().collect();
+    let mut found: Vec<String> = dotnet::need(root, project, files, definition).into_iter().collect();
     found.extend(dotnet::runtime_need(root, project, definition));
     found.extend(python::need(root, project, definition));
     found.extend(go::need(root, project, definition));

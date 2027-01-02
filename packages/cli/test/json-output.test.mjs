@@ -19,21 +19,24 @@ const host = 'https://schemas.projections.githubnext.com/'
 
 const ajv = new Ajv2020({allErrors: true, strictTuples: false})
 for (const file of await readdir(schemas, {recursive: true})) {
-  if (file.endsWith('v0.json')) ajv.addSchema(JSON.parse(await readFile(path.join(schemas, file), 'utf8')))
+  if (/v\d+\.json$/u.test(file)) ajv.addSchema(JSON.parse(await readFile(path.join(schemas, file), 'utf8')))
 }
 const cliSchemas = (await readdir(path.join(schemas, 'cli'))).map(name => `cli/${name}`)
 /** The schemas a document was checked against, so the last test can tell which went untested. */
 const checked = new Set()
 
-/** Asserts that `text`, what the CLI printed, is one JSON document `name`'s schema accepts; returns the document. */
-function conforms(name, text) {
+/**
+ * Asserts that `text`, what the CLI printed, is one JSON document that version `version` of `name`'s schema accepts;
+ * returns the document.
+ */
+function conforms(name, text, version = 0) {
   const document = JSON.parse(text)
-  const validate = ajv.getSchema(`${host}${name}/v0.json`)
+  const validate = ajv.getSchema(`${host}${name}/v${version}.json`)
   assert.ok(validate, `no schema ${name}`)
   const errors = validate(document)
     ? []
     : validate.errors.map(error => `${error.instancePath || '/'} ${error.message} ${JSON.stringify(error.params)}`)
-  assert.deepEqual(errors, [], `${name}: the CLI's output doesn't match packages/schemas/schemas/${name}/v0.json`)
+  assert.deepEqual(errors, [], `${name}: the CLI's output doesn't match packages/schemas/schemas/${name}/v${version}.json`)
   checked.add(name)
   return document
 }
@@ -265,14 +268,13 @@ test('the viewer commands print their documents', async t => {
     t.after(() => rm(image, {force: true}))
     const {stdout, failed} = await run(root, ['view', 'screenshot', '--out', image, ...page, '--color-mode', 'dark', '--json'])
     if (!failed) {
-      const shot = conforms('cli/screenshot', stdout)
-      assert.equal(shot.format, 'projections.screenshot')
-      // The color mode drawn, also under its former name until the schema's next major version.
-      assert.deepEqual([shot.colorMode, shot.theme], ['dark', 'dark'])
+      const shot = conforms('cli/screenshot', stdout, 1)
+      assert.deepEqual([shot.format, shot.version, shot.colorMode], ['projections.screenshot', 1, 'dark'])
+      assert.equal('theme' in shot, false)
       continue
     }
     assert.equal(browser, false, `view screenshot ${page.join(' ')} failed though the CLI found a browser`)
-    if (stdout) conforms('cli/screenshot', stdout)
+    if (stdout) conforms('cli/screenshot', stdout, 1)
   }
 })
 

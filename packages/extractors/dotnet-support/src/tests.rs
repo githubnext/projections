@@ -100,6 +100,7 @@ impl Fake {
                             message: format!("{} exited with exit code 1", argv[0]),
                             stdout: failed_build.clone().unwrap().into_bytes(),
                             stderr: Vec::new(),
+                            words: Vec::new(),
                         }
                         .into());
                     }
@@ -109,6 +110,7 @@ impl Fake {
                             message: format!("{} exited with exit code 1", argv[0]),
                             stdout: failed_report.clone().unwrap_or_default().into_bytes(),
                             stderr: failed_helper.clone().unwrap().into_bytes(),
+                            words: Vec::new(),
                         }
                         .into());
                     }
@@ -329,6 +331,7 @@ fn a_failure_is_told_by_its_first_error_even_past_the_end_its_message_keeps() {
             .into(),
         stdout: output.into_bytes(),
         stderr: Vec::new(),
+        words: Vec::new(),
     }
     .into();
     assert_eq!(
@@ -345,6 +348,7 @@ fn an_error_with_an_applications_own_code_is_an_error() {
                   /r/App.csproj : error ERR_CONFIG: The configuration is broken. [/r/App.csproj]\n"
             .to_vec(),
         stderr: Vec::new(),
+        words: Vec::new(),
     }
     .into();
     assert_eq!(
@@ -363,6 +367,7 @@ fn a_warning_that_says_error_is_no_error() {
             message: "dotnet exited with exit code 1".into(),
             stdout: stdout.as_bytes().to_vec(),
             stderr: Vec::new(),
+            words: Vec::new(),
         }
         .into()
     };
@@ -867,7 +872,7 @@ fn a_programs_failure_report_is_its_failure_with_its_first_error_and_its_stderr_
     let cx = fake.context(&fixture.0.join("repository"), definition);
     let error = program(&cx, &CONTRACT, "Projections.Program.dll").unwrap_err();
     // Reported, it reaches the runner as its summary and first error, which the shared reason ends with where the
-    // whole error is (`.decisions/0034`), and the whole error is in the run's log.
+    // whole error is (`.decisions/0216`), and the whole error is in the run's log.
     let failed = error
         .downcast_ref::<projections_extractor_sdk::Failed>()
         .expect("the program's failure report");

@@ -84,13 +84,25 @@ pub fn import(cx: &Context, declared: &[String]) -> Result<Vec<Project>> {
         .collect())
 }
 
-/// Whether a checkout has `relative` on disk although it isn't one of the revision's files.
+/// Whether a checkout has `relative` (relative to the project, which `..` may leave) on disk although it isn't one of
+/// the revision's files.
 fn ignored(cx: &Context, relative: &str) -> bool {
     matches!(cx.mode(), "in-place" | "workspace")
         && cx
-            .directory()
-            .and_then(|root| path(root, relative, false, false).ok())
+            .repository_root()
+            .zip(cx.repository_path(relative).ok())
+            .and_then(|(root, repository)| path(root, &repository, false, false).ok())
             .is_some_and(|file| file.is_file())
+}
+
+/// The project files among `files` that a restore naming no projects restores: every C#, F# and Visual Basic project.
+/// `projections doctor` reads the `global.json` pins from their directories, as each restore runs from its own.
+pub fn project_files(files: &[String]) -> Vec<String> {
+    files
+        .iter()
+        .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
+        .cloned()
+        .collect()
 }
 
 /// Restores each project of the revision (`projects`, else every project file) with the repository's `dotnet`
@@ -128,12 +140,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             present
         }
         None => {
-            let found: Vec<String> = cx
-                .files()?
-                .iter()
-                .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
-                .cloned()
-                .collect();
+            let found = project_files(cx.files()?);
             // A revision without any (before the first was added) has no packages.
             let patterns = PROJECT_EXTENSIONS.map(|extension| format!("**/*{extension}"));
             cx.subject_matches_any(&patterns.each_ref().map(String::as_str), &found)?;
@@ -149,8 +156,14 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
     let mut dotnet = Dotnet::with_executable(cx, &scratch.0, Dotnet::resolve(cx, dotnet)?)?;
     let (mut assets, mut skipped) = (vec![], vec![]);
     for (index, project) in projects.iter().enumerate() {
-        let file = path(root, project, false, false)?;
-        dotnet.use_packages(cx, file.parent().unwrap_or(root), &scratch.0)?;
+        // A project may be outside the definition's project, in the repository (`../Shared/App.csproj`).
+        let file = match cx.repository_root() {
+            Some(repository) => path(repository, &cx.repository_path(project)?, false, false)?,
+            None => path(root, project, false, false)?,
+        };
+        // Each restore runs from its project's directory, whose `global.json` and `nuget.config` are its own.
+        let directory = file.parent().unwrap_or(root);
+        dotnet.use_packages(cx, directory, &scratch.0)?;
         let output = scratch.0.join("assets").join(index.to_string());
         let arguments = |windows: bool| {
             let mut arguments = vec![
@@ -174,7 +187,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             arguments
         };
         // Why a restore failed is told from all it said; only then is its report abridged.
-        let mut restore = dotnet.run_unabridged(cx, root, arguments(false), None);
+        let mut restore = dotnet.run_unabridged(cx, directory, arguments(false), None);
         let windows = restore.as_ref().is_err_and(|error| {
             projections_extractor_dotnet_support::reported_errors(error)
                 .iter()
@@ -182,7 +195,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
         });
         if windows {
             let _ = std::fs::remove_dir_all(&output);
-            restore = dotnet.run_unabridged(cx, root, arguments(true), None);
+            restore = dotnet.run_unabridged(cx, directory, arguments(true), None);
         }
         if let Err(error) = &restore {
             skipped.push(skip(project, error).unwrap_or_else(|| {

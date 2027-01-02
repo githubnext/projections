@@ -1,20 +1,20 @@
 # The Django built-ins' library, `projections_django` (packages/extractors/sdk-python/README.md). Released with
 # Projections at its version, which `npm run tools -- version` sets here as in every shipped manifest. Until it publishes
 # to PyPI, the CLI bundles it with the programs of the built-ins it is the core of
-# (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+# (docs/builtins/README.md#interim-bundling).
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "githubnext-projections-django"
-version = "0.14.0"
+version = "0.16.0"
 description = "Django for Projections extractors: the django-schema and django-migrations built-ins' library, to compose your conventions on"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.9"
-dependencies = ["githubnext-projections==0.14.0"]
+dependencies = ["githubnext-projections==0.16.0"]
 keywords = ["projections", "extractor", "django"]
 classifiers = ["Programming Language :: Python :: 3", "Framework :: Django"]
 

@@ -262,6 +262,23 @@ export const CliCachePruneSchema = define(
             'Each cache Projections keeps for extractors, trimmed least recently used entries first to three quarters of its budget when over it.',
         },
       ),
+      swiftBuilds: Type.Optional(
+        Closed(
+          {
+            path: Type.String(),
+            before: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Their size in bytes before pruning.'}),
+            after: Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Their size in bytes after pruning.'}),
+            removed: Count,
+            busy: Type.Boolean({
+              description: 'Whether another Projections process was building or running a Swift built-in, so they were left alone.',
+            }),
+          },
+          {
+            description:
+              "The Swift built-ins' build directories (`swift-builds` in the per-user cache), present when they exist: the builds of an older Projections version, or of another build of this version, are removed.",
+          },
+        ),
+      ),
     },
     {description: 'The toolchain caches `projections cache prune --json` trimmed to their budgets.'},
   ),

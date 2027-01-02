@@ -67,8 +67,8 @@ for (const [mode, query, expected] of [
         expect(geometry.rows[1]!.playbackOnly, at).toBe(true)
         expect(geometry.slider!, at).toBeGreaterThanOrEqual(0.8 * geometry.rows[1]!.width)
       }
-      // The mode region is never centred: it follows the pickers at the row's start.
-      expect(geometry.rows[0]!.centred, at).toBe(false)
+      // The mode region is never centered: it follows the pickers at the row's start.
+      expect(geometry.rows[0]!.centered, at).toBe(false)
       // Every control a person aims at is as tall as the others.
       expect(new Set(geometry.heights.map(control => control.height)), `${at}: ${JSON.stringify(geometry.heights)}`).toEqual(new Set([32]))
       // The content below starts right under the toolbar's hairline: the chrome is flat, with no gutter between them.
@@ -194,7 +194,7 @@ test('choosing Animated keeps the mode switch where it is: playback takes a seco
     await setWidth(page, width)
     const after = await toolbarGeometry(page)
     expect(after.rows.length, `at ${width}px`).toBe(2)
-    expect(after.rows[0]!.centred, `at ${width}px`).toBe(before.rows[0]!.centred)
+    expect(after.rows[0]!.centered, `at ${width}px`).toBe(before.rows[0]!.centered)
     expect(Math.abs(after.cluster!.left - before.cluster!.left), `at ${width}px`).toBeLessThanOrEqual(0.5)
   }
 })
@@ -214,15 +214,15 @@ test('with nothing at its start, the mode region leads the row at its left inset
         }),
     )
     const geometry = await toolbarGeometry(page)
-    return {centred: geometry.rows[0]!.centred, inset: geometry.cluster!.left - geometry.left}
+    return {centered: geometry.rows[0]!.centered, inset: geometry.cluster!.left - geometry.left}
   }
   for (const mode of ['Diff', 'Animated'] as const) {
     await page.getByRole('radio', {name: mode}).first().click()
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     for (const width of [1400, 700]) {
       await page.setViewportSize({width, height: 800})
-      const {centred, inset} = await placement()
-      expect(centred, `${mode} at ${width}px`).toBe(false)
+      const {centered, inset} = await placement()
+      expect(centered, `${mode} at ${width}px`).toBe(false)
       expect(inset, `${mode} at ${width}px`).toBeLessThanOrEqual(8)
     }
   }

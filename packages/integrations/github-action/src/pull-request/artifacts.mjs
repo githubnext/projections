@@ -1,15 +1,10 @@
 // What the artifact command publishes and removes, from the compare command's index and the pull request's artifacts:
 // pure, so its rules are tested without GitHub. No dependencies.
-import {projectionId} from '../lib.mjs'
-import {artifactIdSeparator, artifactNoun, maxArtifactName, maxArtifactSuffix, prArtifactPath} from './lib.mjs'
+import {markdownText, projectionId} from '../lib.mjs'
+import {artifactIdSeparator, artifactNoun, maxArtifactName, maxArtifactSuffix, maxUnpublishedText, prArtifactPath} from './lib.mjs'
 
 /** The REST API version the pull request artifact endpoints need. */
 export const artifactsApiVersion = '2026-03-10'
-/**
- * The prefix of the names this command gave artifacts before they were named after their projections' titles,
- * `<prefix>.<id>`: it removes its own as their projections' new artifacts replace them.
- */
-export const artifactNamePrefix = /^[A-Za-z0-9][\w .-]{0,99}$/u
 /**
  * An artifact name GitHub accepts: letters, numbers, combining marks, spaces, `.`, `-` and `_`, starting with a letter
  * or number and ending with a letter, number or combining mark. Its length is checked on its own (maxArtifactName).
@@ -22,8 +17,6 @@ const unstartable = /^[^\p{L}\p{N}]+/u
 const unendable = /[^\p{L}\p{N}\p{M}]+$/u
 /** A title that already ends with the noun, as a word of its own in any case: `Code Projection`. */
 const endsWithNoun = new RegExp(`(?:^|[ ._-])${artifactNoun}$`, 'iu')
-/** The noun as every name this command gives has it, a word that ends the name or comes before a space. */
-const givenNoun = new RegExp(`(?:^|[ ._-])${artifactNoun}(?: |$)`, 'iu')
 /** Separators in a title, which only ever come before an ID in a name. */
 const separators = / (?:- )+/gu
 
@@ -84,11 +77,10 @@ function fitted(label, room) {
  *   projection`. When another projection could have the same name, ignoring case (two share a title, or one was
  *   renamed from it), it adds its ID; when even that name could be another's, it isn't published.
  * - An artifact is ours only when `creator` published it and its name is exactly one this command gives a projection
- *   the index lists: from its head's title or its base's (`baseTitle`), with its ID or without, or the name it had
- *   before, `<prefix>.<id>`. Every other artifact, a person's, another workflow's, another configuration's or one for a
+ *   the index lists: from its head's title or its base's (`baseTitle`), with its ID or without. Every other artifact, a person's, another workflow's, another configuration's or one for a
  *   projection the index doesn't list, is never touched.
  * - Ours is removed when every projection whose name it could be was compared and is unchanged (`prune`), or when
- *   it's an old name of those that still change (a renamed title, or the name they had before) and each of them is
+ *   it's an old name of those that still change (a renamed title) and each of them is
  *   published under its new name (`retire`, which the caller removes only once every projection in its `after` is
  *   published). Any other projection keeps its
  *   artifact: one that still affects the pull request but has no page this time (its page failed, or it wasn't
@@ -96,13 +88,13 @@ function fitted(label, room) {
  *   is never taken for one that found nothing. A name any projection is published under is never removed.
  * @param {any} index The compare command's index (checkIndex).
  * @param {{name: string, number: number, creator?: {login?: string}}[]} existing The pull request's artifacts.
- * @param {{prefix: string, suffix?: string, creator: string}} options
+ * @param {{suffix?: string, creator: string}} options
  */
-export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
+export function artifactPlan(index, existing, {suffix = '', creator}) {
   const fold = name => name.toLowerCase()
   const named = (title, id, disambiguate) => titledArtifactName(title, id, {suffix, disambiguate})
   // Each name this command could have given a listed projection, with the projections it stands for: from its title
-  // (its ID when it has none), from its base's when that differs, and the name it had before.
+  // (its ID when it has none), and from its base's when that differs.
   const claims = new Map()
   const claimed = new Map()
   const claim = (name, id) => {
@@ -116,9 +108,6 @@ export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
       claim(named(title, projection.id, false), projection.id)
       claim(named(title, projection.id, true), projection.id)
     }
-    // An old name that reads as a new one could be another configuration's.
-    const old = `${prefix}.${projection.id}`
-    if (!givenNoun.test(old)) claim(old, projection.id)
   }
   // A name any other projection could have, ignoring case, is never published over: its artifact may be that one's.
   const free = (name, id) => Boolean(name) && [...(claimed.get(fold(name)) ?? [])].every(other => other === id)
@@ -179,4 +168,48 @@ export function prArtifactLinks(text, {server, repository, number}) {
     links[item.id] = item.url
   }
   return links
+}
+
+/**
+ * The artifact command's `unpublished` output as reasons by projection ID: why it couldn't publish each of those
+ * projections' pages this time (GitHub refused one, or it was too large), for the comment to say so. Empty, there are
+ * none; text that isn't that output is an error, as with prArtifactLinks.
+ * @returns {Record<string, string> | undefined}
+ */
+export function unpublishedArtifacts(text) {
+  if (!text) return undefined
+  const value = JSON.parse(text)
+  if (!Array.isArray(value)) {
+    throw new TypeError("pr-artifacts-unpublished isn't the artifact command's unpublished output: a JSON array")
+  }
+  const reasons = Object.create(null)
+  for (const item of value) {
+    if (typeof item?.id === 'string' && !Object.hasOwn(reasons, item.id)) reasons[item.id] = item.reason
+  }
+  return unpublishedReasons(reasons)
+}
+
+/**
+ * `reasons` (by projection ID) with only valid IDs and nonempty reasons, each shortened to maxUnpublishedText: as the
+ * artifact command's output gives them, or as a comment recorded them (comparisonIdentity).
+ * @returns {Record<string, string>}
+ */
+export function unpublishedReasons(reasons) {
+  const kept = Object.create(null)
+  if (!reasons || typeof reasons !== 'object' || Array.isArray(reasons)) return kept
+  for (const [id, reason] of Object.entries(reasons)) {
+    if (projectionId.test(id) && typeof reason === 'string' && reason.trim()) kept[id] = reason.trim().slice(0, maxUnpublishedText)
+  }
+  return kept
+}
+
+/**
+ * The comment's line saying projection `id`'s pull request artifact couldn't be published this time, and why (`unpublished`,
+ * the artifact command's reasons by ID), pointing to the run whose warning has the details; none when it was.
+ */
+export function unpublishedLine(unpublished, id, runUrl) {
+  if (!unpublished || !Object.hasOwn(unpublished, id)) return []
+  const reason = markdownText(String(unpublished[id]).slice(0, maxUnpublishedText))
+  const where = runUrl ? ` See the warning in the [comparison run](${runUrl}).` : ''
+  return ['', `This run couldn't publish it to the Artifacts tab: ${reason}.${where}`]
 }

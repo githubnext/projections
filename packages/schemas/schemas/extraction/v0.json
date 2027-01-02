@@ -43,7 +43,7 @@
       "maxItems": 256
     },
     "missingInputs": {
-      "description": "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest.",
+      "description": "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version.",
       "type": "array",
       "items": {"type": "string", "minLength": 1, "pattern": "\\S", "maxLength": 1024},
       "maxItems": 256,

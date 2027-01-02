@@ -60,7 +60,7 @@ fn reading_runtime_missing(dotnet: &Path, root: &Path) -> Option<String> {
 const MAX_PROJECTS: usize = 64;
 
 /// The .NET built-ins whose extraction a prebuilt C# program draws, and the .NET major version it runs on, or any later
-/// one. Interim, while the CLI bundles them (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+/// one. Interim, while the CLI bundles them (`docs/builtins/README.md#interim-bundling`).
 const PROGRAMS: [&str; 3] = ["dotnet-di", "dotnet-public-api", "efcore-schema"];
 const PROGRAM_RUNTIME: u64 = 10;
 
@@ -107,7 +107,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     if id == READING {
         return reading_need(root, project);
     }
-    if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::requires_trust(definition) {
+    if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     let inputs = &definition["inputs"];
@@ -125,7 +125,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     }
     let checkout = root.canonicalize().ok()?;
     let base = project.canonicalize().ok()?;
-    built(id, inputs)?.into_iter().find_map(|file| {
+    built(id, inputs, &[])?.into_iter().find_map(|file| {
         let start = project.join(&file).canonicalize().ok()?;
         // The project built, then each project it references, nearest first: its build builds them too, for the target
         // frameworks of the referencing project's build they are nearest to.

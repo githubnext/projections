@@ -1,0 +1,15 @@
+name: Workflow lint
+description: zizmor's audits of the workflows, the actions and Dependabot's configuration, with .github/zizmor.yml (docs/maintainers/linting.md#workflows)
+runs:
+  using: composite
+  steps:
+    # The pinned version, each wheel's hash checked, through the package feed (the workflow's PIP_INDEX_URL).
+    - shell: bash
+      run: |
+        python3 -m venv "$RUNNER_TEMP/zizmor"
+        "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --disable-pip-version-check --only-binary :all: --require-hashes \
+          -r .github/requirements-zizmor.txt
+    # Offline: the actions-lock job verifies the actions upstream, and the vulnerability gate reads advisories
+    # (decision 0227). Each finding is an annotation on its line.
+    - shell: bash
+      run: '"$RUNNER_TEMP/zizmor/bin/zizmor" --offline --no-progress --format github .'

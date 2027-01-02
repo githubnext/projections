@@ -45,22 +45,24 @@ export interface FoldedProps<P, F> {
  * style, `data-entity-aliases` from `aliases` and `data-fold`, and activate it with `onSelect` (or `toggle`). The cards
  * are labeled with the definition's plural noun for their kind, as the summary bar counts it. What the person opened
  * stays open while the same `document` is shown (by default the Changes scope's `all`, else `model`), the Changes
- * scope's views of it included. `options.byNeighbours: false` folds top-level items that share one namespace, such as a
- * database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbours`). A single revision folds nothing.
+ * scope's views of it included. `options.byNeighbors: false` folds top-level items that share one namespace, such as a
+ * database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbors`). A single revision folds nothing.
  */
 export function useMassFolds<
   P extends Pick<RendererProps, 'model' | 'schedule' | 'emphasis' | 'selectedId' | 'focusRequest' | 'onSelect' | 'comparing' | 'scope'>,
 >(
   props: P,
   document: unknown = props.scope?.all ?? props.model,
-  {byNeighbours = true}: Pick<MassFoldOptions, 'byNeighbours'> = {},
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled option stays until 0.17.0 (deprecations: renderer-uk-names).
+  {byNeighbors: given, byNeighbours}: Pick<MassFoldOptions, 'byNeighbors' | 'byNeighbours'> = {},
 ): MassFolding<P> {
+  const byNeighbors = given ?? byNeighbours ?? true
   const noun = useKindNoun()
   const messages = useKitMessages()
   const {model, comparing} = props
   const fold = useCallback(
-    (open: ReadonlySet<string>) => (comparing ? foldMassChanges(model, {open, noun, messages, byNeighbours}) : undefined),
-    [comparing, model, noun, messages, byNeighbours],
+    (open: ReadonlySet<string>) => (comparing ? foldMassChanges(model, {open, noun, messages, byNeighbors}) : undefined),
+    [comparing, model, noun, messages, byNeighbors],
   )
   return useFolds(props, document, fold)
 }

@@ -9,16 +9,16 @@ import {
   transitionHidden,
   transitionHung,
   type LabelContext,
-  type LabelledLinks,
+  type LabeledLinks,
   type MoveLabels,
-} from './labelled-links.js'
+} from './labeled-links.js'
 import type {DrawnLink} from './graph-link.js'
 import type {PillAlong} from '../../graph-canvas/edge-label-placement.js'
 import type {Drawing} from './drawing.js'
 
 /** What `useCanvasLabels` reads of the canvas. */
 export interface CanvasLabelsInput {
-  /** Whether the canvas labels any pair (`labelledPairs`). */
+  /** Whether the canvas labels any pair (`labeledPairs`). */
   labelled: boolean
   /** Whether the diff is drawn, one layout, rather than an animated drawing. */
   diff: boolean
@@ -52,7 +52,7 @@ interface DrawnShares {
  * pill carried from where it was drawn as the move started to where it lands, `mix` of the way along its arrow; and
  * pills in the frames between may reach past the view's bounds with the cards.
  */
-export function useCanvasLabels(input: CanvasLabelsInput): LabelledLinks {
+export function useCanvasLabels(input: CanvasLabelsInput): LabeledLinks {
   const {labelled, diff, transition, target, leaving, mix, links, drawing, labelsIn, frame, context} = input
   // Where each pill sat along its arrow in the last render committed at rest, and in the last committed at all: a move
   // carries each from where it was drawn as it starts, at rest or partway through a move it interrupts. Kept past a

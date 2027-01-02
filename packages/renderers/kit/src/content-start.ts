@@ -28,10 +28,11 @@ export interface ContentBox {
  * view (by the viewport's width), else at least that box's left side; where there is none, the start is the
  * drawing's own left side.
  *
- * `align: 'centre'` puts the top row's horizontal middle at the viewport's instead, for a layout that reads from its
+ * `align: 'center'` puts the top row's horizontal middle at the viewport's instead, for a layout that reads from its
  * top row outward (a graph laid out top to bottom), so the row is cut evenly on both sides even when it sits to one
  * side of the content (cards placed beside it, or another moment of a transition, widen the bounds). A row too wide
- * for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left.
+ * for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left. `'centre'`, its
+ * earlier spelling, opens the same way until 0.17.0 (deprecations: renderer-uk-names).
  *
  * `align: 'top-left'` opens on the drawing's top left instead: the leftmost box's left side and the top of the topmost
  * box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
@@ -51,7 +52,7 @@ export function contentStart(
   bounds: ContentBox,
   inset: number | {x: number; y: number; top?: number} = 0,
   margin = contentStartMargin,
-  align: 'left' | 'centre' | 'top-left' = 'left',
+  align: 'left' | 'center' | 'centre' | 'top-left' = 'left',
   clear = 0,
 ): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {
   if (!boxes.length) return () => ({left: 0, top: 0})
@@ -83,14 +84,14 @@ export function contentStart(
   }
 }
 
-/** `contentStart`'s `'left'` and `'centre'` openings, on the top row of `boxes`. */
+/** `contentStart`'s `'left'` and `'center'` openings, on the top row of `boxes`. */
 function rowStart(
   boxes: readonly ContentBox[],
   bounds: ContentBox,
   pad: {x: number; y: number},
   above: number,
   margin: number,
-  align: 'left' | 'centre',
+  align: 'left' | 'center' | 'centre',
   clear: number,
 ): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {
   const top = Math.min(...boxes.map(box => box.y))
@@ -118,7 +119,7 @@ function rowStart(
     // The scroll range is the bounds and `inset` on each side; an edge at `bounds.x` scrolls by `inset`.
     const end = width ? bounds.x + bounds.width + (pad.x - width) / scale : Infinity
     const within = (edge: number) => Math.max(least, Math.min(end, edge))
-    const start = within(align === 'centre' ? Math.min(x, middle - width / scale / 2) : x)
+    const start = within(align === 'left' ? x : Math.min(x, middle - width / scale / 2))
     const reached = cards.filter(box => box.y < y + height / scale)
     const cuts = (edge: number) => reached.some(box => box.x < edge - pixelTolerance && edge + pixelTolerance < box.x + box.width)
     const edges = [start, ...reached.flatMap(box => [box.x - across, box.x + box.width + across]).map(within)].filter(edge => !cuts(edge))
@@ -158,7 +159,7 @@ export function focusStart(
   bounds: ContentBox,
   inset: number | {x: number; y: number; top?: number},
   margin: number,
-  align: 'left' | 'centre' | 'top-left',
+  align: 'left' | 'center' | 'centre' | 'top-left',
   orientation: 'vertical' | 'horizontal',
 ): (view: {scale: number; width?: number; height?: number}) => {left: number; top: number} {
   const {cards} = focus

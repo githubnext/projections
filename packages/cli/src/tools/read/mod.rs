@@ -175,8 +175,8 @@ pub(super) async fn run_job(service: &Service, body: &Value) -> Result<Value, Fa
                 let diagnostic = &job["diagnostics"][0];
                 let mut message = diagnostic["message"]
                     .as_str()
-                    .unwrap_or(if status == "cancelled" {
-                        "The job was cancelled"
+                    .unwrap_or(if status == "canceled" {
+                        "The job was canceled"
                     } else {
                         "The job failed"
                     })

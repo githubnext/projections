@@ -199,14 +199,15 @@ says `hello`, and then:
   comment box beside it;
 - shows a comment's item (`focus`), and tells you whether stored anchors are
   still there and unchanged (`query`, answered with `anchorStatus` and digests);
-- takes your color mode and colors (`theme`), over any
+- takes your color mode and, as a theme seed, your theme (`theme`), over any
   [theme](../runner/html-pages.md#theme) the page was written or linked with
-  (its font families stay, since the message carries no fonts).
+  (its font families stay where your seed gives none).
 
 The artifact says nothing until your `hello`, answers only your page's origin,
-and takes only colors, counts and anchors from it: no code, HTML or CSS crosses.
-The contract's [security model](../contracts/embedding-bridge.md#security-model)
-spells out what crosses and why. This is a whole embedder:
+and takes only a theme seed, counts and anchors from it: no code, HTML or CSS
+crosses. The contract's
+[security model](../contracts/embedding-bridge.md#security-model) spells out
+what crosses and why. This is a whole embedder:
 
 ```html
 <iframe id="projection" sandbox="allow-scripts" src="change.html" style="width: 100%; height: 600px"></iframe>
@@ -263,6 +264,6 @@ spells out what crosses and why. This is a whole embedder:
 The frame's origin is opaque (it is sandboxed without `allow-same-origin`), so
 your page posts to it with `'*'` and checks `event.source` to know a message is
 the frame's. That is safe here: the messages you send hold only anchors, counts
-and colors, never a comment's text. For a fuller page, with a comment sidebar,
-popovers beside the selection, outdated comments and a theme picker, open
-[`examples/embedding/embedder.html`](../../examples/embedding/README.md).
+and a theme seed, never a comment's text. For a fuller page, with a comment
+sidebar, popovers beside the selection, outdated comments and a theme picker,
+open [`examples/embedding/embedder.html`](../../examples/embedding/README.md).

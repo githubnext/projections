@@ -2,7 +2,7 @@
 // `settle` the state changes a render implies (a new subject starts over; a renderer's declared controls take the
 // definition's defaults). Both are pure, so React may render and discard a read; only `commit` keeps what one used.
 import {noChangesWords} from '@githubnext/projections-renderer-sdk/presentation'
-import {definitionNouns} from '../summary-nouns.js'
+import {definitionNouns, hiddenNouns} from '../summary-nouns.js'
 import {isControlValue, type AnnotationMark, type RendererOptions, type SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrame} from '../frame.js'
 import {type ComparisonMode, type Side, twoPaneMode} from '../modes.js'
@@ -17,7 +17,7 @@ import {resolveTarget, rowTargets, type ProjectionSelection, type ProjectionTarg
 import {themeStyle} from '../theme.js'
 import {resolveSummaryFilter, rowViolations, verificationAnnotations, verificationView} from '../verification.js'
 import {type RequestChange, type ValueOf, speedRange, unit} from './controllable.js'
-import {createHostEnvironment, locale, mediumOf, noMedia, viewSelectable, type Media} from './environment.js'
+import {createHostEnvironment, mediumOf, noMedia, viewLocale, viewSelectable, type Media} from './environment.js'
 import {bothPanesDrawn, createRowFilter, filterActions, filterState} from './filtering.js'
 import {initialInteraction, type Interaction, type InteractionEvent} from './interaction.js'
 import {createMemos} from './memo.js'
@@ -217,6 +217,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const drawnOf = memo(bothPanesDrawn)
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
   const localizedOf = memo(definitionNouns)
+  const hiddenNounsOf = memo(hiddenNouns)
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
   const pathsOf = memo(selectedPaths)
@@ -265,7 +266,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const summaryItems = reporting.find(pane => pane.summary)?.summary
     // The figures as the renderer words them, which the host's filters and scope notices read, and as the bar says them.
     const counted = summaryOf(subject, summaryItemsOf(summaryItems))
-    const summary = localizedOf(counted, options.definitionCatalogs, locale())
+    const summary = localizedOf(counted, options.definitionCatalogs, viewLocale(options))
     // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
     // Each pane's own, together: a pane may draw context the other doesn't.
     const drawnContext = drawnOf(reporting[0]?.scopeContext, reporting[1]?.scopeContext)
@@ -273,8 +274,10 @@ export function createDerive(primitives: ProjectionPrimitives) {
       visibleRows,
       filter,
       counts: scopeCounts,
-      hidden: scopeHidden,
+      hidden: countedHidden,
     } = rowFilter(rows, subject, rowFilters, counted, changesScope, drawnContext)
+    // What the scope hides, counted by the renderer's words, said in the bar's: the definition's nouns where it has them.
+    const scopeHidden = hiddenNounsOf(countedHidden, summary)
     const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion})
     const paint = paintState({renderer, comparing, mode, progress, panes, stage: payloads})
     const controls = panes[paneKeys[0] ?? 'main'].controls
@@ -362,6 +365,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       connector: value('connector'),
       selectable,
       medium: mediumOf(options),
+      locale: viewLocale(options),
       search: filters.search,
       selectedId,
       selection,

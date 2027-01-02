@@ -95,7 +95,9 @@ module GitHubNext
           stage.call(context)
         rescue StandardError, ScriptError
           failure = StageFailedError.new(stage.name)
-          FailureSummary.stage_failed(failure, failure.message)
+          # The stage's name, quoted as its summary quotes it.
+          FailureSummary.stage_failed(failure, failure.message,
+                                      Words.message(Words::STAGE_FAILED, stage: Json.generate(stage.name)))
           raise failure
         end
         context.finish if context.is_a?(Context)

@@ -30,7 +30,7 @@ import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/depe
 import {drawnNouns} from '../node_modules/.cache/test/dependencies/drawn-nouns.js'
 import {foldLabel} from '@githubnext/projections-renderer-kit/policy'
 import {namedGroups} from '../node_modules/.cache/test/dependencies/groups.js'
-import {isNeighbourGroup} from '../../kit/dist/scope-neighbourhood.js'
+import {isNeighborGroup} from '../../kit/dist/scope-neighborhood.js'
 import {subsetContext} from '../../kit/dist/scope-context.js'
 import {transitionTiming} from '../../kit/dist/graph-transition/timing.js'
 
@@ -1679,11 +1679,11 @@ test('a workspace member whose own version changes groups its unchanged dependen
     drawnNouns(all, declared(all)),
   )
   const view = dependencyView(scoped, scheduleSteps(scoped), new Set(), 'primary', all)
-  const cards = view.model.entities.filter(row => isNeighbourGroup(row.id)).map(row => [row.after.kind, row.after.label])
+  const cards = view.model.entities.filter(row => isNeighborGroup(row.id)).map(row => [row.after.kind, row.after.label])
   // express and zod are packages; @shop/web, a workspace member, is a workspace.
   assert.deepEqual(cards, [['package', 'Unchanged: 2 packages and 1 workspace']])
   // Its link is named from the revisions, in the same words.
-  const group = view.model.entities.find(row => isNeighbourGroup(row.id))
+  const group = view.model.entities.find(row => isNeighborGroup(row.id))
   assert.equal(scoped.after.entities.find(entity => entity.id === group.id)?.label, 'Unchanged: 2 packages and 1 workspace')
 })
 

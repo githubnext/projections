@@ -1,12 +1,12 @@
 import {ChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
-import {DonutCentre} from './centre.js'
+import {DonutCenter} from './center.js'
 import {donutSlice} from './timeline.js'
 import {Delta} from './marks.js'
 import {ring, sliceSemantics, unchanged, type Arc, type RowPresentation} from './presentation.js'
 import type {Series} from './series.js'
 import {isDrawn} from '@githubnext/projections-renderer-kit'
 import {isInteractive} from './presence.js'
-import {leastShareArc, percentScale, donutCentre, shareRing} from './constants.js'
+import {leastShareArc, percentScale, donutCenter, shareRing} from './constants.js'
 
 /**
  * The end of a slice carries the change so far, hatched over the slice itself: the part gained (light hatch) or the
@@ -33,7 +33,7 @@ function SliceChange({
   return (
     <path
       className={`stat-arc-change ${delta > 0 ? 'gain' : 'loss'}`}
-      d={donutSlice(donutCentre, shareRing.outer, shareRing.inner, arc.end - portion, arc.end)}
+      d={donutSlice(donutCenter, shareRing.outer, shareRing.inner, arc.end - portion, arc.end)}
       fill={`url(#${patternId}-${delta > 0 ? 'gain' : 'loss'})`}
       opacity={emphasis}
     />
@@ -56,7 +56,7 @@ function Slice({item, arc, total, patternId, p}: {item: Series; arc: Arc; total:
     >
       <title>{`${item.label}: ${count(value(item))} ${noun}`}</title>
       <path
-        d={donutSlice(donutCentre, shareRing.outer, shareRing.inner, arc.start, arc.end)}
+        d={donutSlice(donutCenter, shareRing.outer, shareRing.inner, arc.start, arc.end)}
         data-projections-edge=""
         data-projections-category={item.id}
         fill={item.color}
@@ -89,7 +89,7 @@ export function ShareChart({shown, total, patternId, p}: {shown: readonly Series
             <Slice key={item.id} item={item} arc={arc} total={total} patternId={patternId} p={p} />
           ))}
         </svg>
-        <DonutCentre value={count(total)} compact={p.compact(total)} label={noun} />
+        <DonutCenter value={count(total)} compact={p.compact(total)} label={noun} />
       </div>
       <ul className="statistics-values" aria-label={`${noun} by ${p.grouping}`}>
         {shown.map(item => {

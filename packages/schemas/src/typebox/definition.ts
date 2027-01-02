@@ -133,7 +133,7 @@ export const ScriptedExtractorSchema = define(
       builtin: Type.String({
         minLength: 1,
         description:
-          'The built-in extractor the script composes, which must offer scripts: `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`, `terraform-modules` or `github-actions-jobs`.',
+          'The built-in extractor the script composes, which must offer scripts: docs/guides/starlark-scripts.md lists those that do.',
       }),
       script: Type.Unsafe<string>({
         description:

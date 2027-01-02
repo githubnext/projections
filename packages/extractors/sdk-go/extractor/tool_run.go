@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"syscall"
 	"unicode/utf8"
 )
 
@@ -77,14 +76,18 @@ func (e *ToolError) Summary() string {
 		return "Extractor tool stdout is not UTF-8"
 	}
 	if e.ExitCode < 0 {
-		var exited *exec.ExitError
-		var state *os.ProcessState
-		if errors.As(e.Err, &exited) {
-			state = exited.ProcessState
-		}
-		return e.Tool + " was stopped by " + stoppedBy(state)
+		return e.Tool + " was stopped by " + stoppedBy(e.state())
 	}
 	return fmt.Sprintf("%s exited with exit code %d", e.Tool, e.ExitCode)
+}
+
+// state is how its process ended, as os/exec's error says it; nil when it has none.
+func (e *ToolError) state() *os.ProcessState {
+	var exited *exec.ExitError
+	if errors.As(e.Err, &exited) {
+		return exited.ProcessState
+	}
+	return nil
 }
 
 // Error is its [ToolError.Summary] then, for a tool that exited, what it said: the end of its stderr or, when that is
@@ -112,39 +115,6 @@ func (e *ToolError) said() string {
 // Unwrap is os/exec's error, when it has one.
 func (e *ToolError) Unwrap() error { return e.Err }
 
-// signalNames are the signals every platform Go runs on names, by their POSIX names; [platformSignals] has the rest a
-// platform names.
-var signalNames = map[syscall.Signal]string{
-	syscall.SIGHUP: "SIGHUP", syscall.SIGINT: "SIGINT", syscall.SIGQUIT: "SIGQUIT", syscall.SIGILL: "SIGILL",
-	syscall.SIGTRAP: "SIGTRAP", syscall.SIGABRT: "SIGABRT", syscall.SIGBUS: "SIGBUS", syscall.SIGFPE: "SIGFPE",
-	syscall.SIGKILL: "SIGKILL", syscall.SIGSEGV: "SIGSEGV", syscall.SIGPIPE: "SIGPIPE", syscall.SIGALRM: "SIGALRM",
-	syscall.SIGTERM: "SIGTERM",
-}
-
-// stoppedBy is what stopped the process that ended as state says, said after "was stopped by": its signal's name when
-// the platform knows it (SIGKILL), else "signal" and its number, or "a signal" when state doesn't say which.
-func stoppedBy(state *os.ProcessState) string {
-	if state == nil {
-		return "a signal"
-	}
-	status, ok := state.Sys().(syscall.WaitStatus)
-	if !ok || !status.Signaled() {
-		return "a signal"
-	}
-	return signalName(status.Signal())
-}
-
-// signalName is signal's name when the platform knows it (SIGKILL), else "signal" and its number.
-func signalName(signal syscall.Signal) string {
-	if name, known := signalNames[signal]; known {
-		return name
-	}
-	if name, known := platformSignals[signal]; known {
-		return name
-	}
-	return fmt.Sprintf("signal %d", int(signal))
-}
-
 // tooMuch is what tool writing written bytes (-1: more than [MaxStdout]) past limit says: the command's own MaxStdout
 // when that was limit, below the extraction's (extraction, 0 for none), else the definition's execution.maxOutputBytes.
 func tooMuch(tool string, limit, written, extraction int) string {
@@ -164,12 +134,14 @@ func tooMuch(tool string, limit, written, extraction int) string {
 
 // sizeText is bytes for people: 64 MiB, 1.5 MiB, 812 KiB, 96 bytes.
 func sizeText(bytes int) string {
-	const kibibyte, mebibyte = 1024, 1024 * 1024
+	const kibibyte, mebibyte, tenths = 1024, 1024 * 1024, 10
 	switch {
 	case bytes >= mebibyte && bytes%mebibyte == 0:
 		return fmt.Sprintf("%d MiB", bytes/mebibyte)
 	case bytes >= mebibyte:
-		return fmt.Sprintf("%.1f MiB", float64(bytes)/mebibyte)
+		// In whole tenths, a half rounded up, as the SDKs' catalog's :kit:bytes rounds it: never a float's approximation.
+		whole := bytes/mebibyte*tenths + (bytes%mebibyte*tenths+mebibyte/2)/mebibyte
+		return fmt.Sprintf("%d.%d MiB", whole/tenths, whole%tenths)
 	case bytes >= kibibyte:
 		return fmt.Sprintf("%d KiB", bytes/kibibyte)
 	}

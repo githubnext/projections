@@ -92,7 +92,7 @@ fn the_copy_holds_the_listed_regular_files_and_nothing_else() {
 fn a_cancelled_run_stops_copying() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("a.txt"), "a").unwrap();
-    let cancelled = || anyhow::bail!("Cancelled");
+    let cancelled = || anyhow::bail!("Canceled");
     assert!(copy(root.path(), paths(&["a.txt"]), false, &cancelled).is_err());
 }
 
@@ -135,10 +135,11 @@ fn links_and_special_files_are_left_out_and_named() {
         copied.omitted,
         ["inner.txt", "linked/other.txt", "linked/secret.txt", "src/linked.txt", "src/pipe"]
     );
-    assert!(
-        copied.limitation().is_some_and(|limitation| limitation
-            .ends_with("left out these links or special files: inner.txt, linked/other.txt, linked/secret.txt, src/linked.txt, src/pipe."))
-    );
+    assert!(copied.limitation().is_some_and(|limitation| {
+        limitation
+            .english()
+            .ends_with("left out these links or special files: inner.txt, linked/other.txt, linked/secret.txt, src/linked.txt, src/pipe.")
+    }));
 }
 
 #[cfg(windows)]

@@ -48,6 +48,8 @@ mod options;
 mod pipeline;
 mod pyproject;
 mod requirement;
+#[cfg(feature = "scripts")]
+pub mod script;
 pub mod setuptools;
 mod version;
 
@@ -186,7 +188,15 @@ impl<'c> Database<'c> {
                 .find(|file| present.contains(file.as_str()))
                 .unwrap_or_else(|| manifest_path.clone())
         };
-        if !cx.subject_exists(&anchor)? {
+        // A file the revision lists is recorded as the subject by its listed name, which may hold a `\` where the
+        // system allows one. A manifest the revision lacks is checked as the declared path it's derived from.
+        let exists = if present.contains(anchor.as_str()) {
+            cx.subject_found(&anchor, true);
+            true
+        } else {
+            cx.subject_exists(&anchor)?
+        };
+        if !exists {
             return Ok(());
         }
         self.present = true;
@@ -265,7 +275,7 @@ impl<'c> Database<'c> {
             return Ok(());
         }
         let (manager, lockfile) = (self.manager, self.lockfile.as_ref());
-        let graph = graph(&self.projects, lockfile)?;
+        let mut graph = graph(&self.projects, lockfile)?;
         let mut metadata = json!({
             "manager": manager.map(Manager::name),
             "lockfile": lockfile.filter(|_| manager != Some(Manager::Requirements)).map(|l| &l.path),
@@ -315,6 +325,9 @@ impl<'c> Database<'c> {
         if let Value::Object(metadata) = metadata {
             self.metadata.extend(metadata);
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.project_ids.extend(graph.projects);

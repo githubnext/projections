@@ -9,25 +9,25 @@ it.
 
 ## Decisions
 
-Settled decisions, invariants and principles are records in
-[`.decisions/`](.decisions/README.md). Before feature work or a bug fix, run
-`tools decisions --changed` (and `tools decisions <topic>` for the area), and
-follow what it returns. When a decision changes, add a record that supersedes it
-in the same pull request. A design proposal cites the records it touches and
-never reopens one silently ([proposals](docs/design/proposals/README.md)).
+Settled decisions are records in [`.decisions/`](.decisions/README.md). Before
+feature work or a bug fix, run `tools decisions --changed` (and
+`tools decisions <topic>` for the area), and follow what it returns. A design
+proposal cites the records it touches and never reopens one silently
+([proposals](docs/design/proposals/README.md)).
 
-A record states what stays true once the work is done (a lasting rule, design or
-principle), never a one-time migration, move, plan or schedule: those go in the
-pull request, an issue or a design proposal. Before writing one, check whether
-an existing record already states the rule, and cite or supersede it rather than
-adding a near-duplicate.
+A decision record states, in one or two sentences, a choice about the project
+that contributors could reasonably make differently and that shapes how they
+design a change ([0200](.decisions/0200-what-a-decision-record-is.md)). Records
+are never designs, plans or procedures: those go in the docs, the pull request,
+an issue or a design proposal. A record is superseded only when the project's
+thinking changes, not when its mechanics do; then add a record that supersedes
+it in the same pull request. Before writing one, check whether an existing
+record already states it.
 
-## Invariants
+## Own commit
 
-Each is a decision record, listed in
-[CONTRIBUTING.md](CONTRIBUTING.md#invariants), and `tools context` prints them.
-This one ([0003](.decisions/0003-ci-job-projects-own-commit.md)) shapes every CI
-design, so it's here too:
+One decision ([0203](.decisions/0203-ci-job-projects-own-commit.md)) shapes
+every CI design, so it's here too:
 
 **A CI job projects only the commit it checked out.**
 
@@ -69,7 +69,10 @@ that runs the same commands from anywhere, using the checkout you are in.
   root README prose. That must be human authored. If root README changes are
   needed, ask the human user to provide verbatim content or edit the file.
 - Start every session with `tools context`: purpose, areas, toolchains, git
-  state, changed packages and the invariants (kept in `.decisions/`).
+  state, changed packages and the decisions (kept in `.decisions/`).
+- A failing check is evidence to investigate, never a reason to weaken it: don't
+  loosen a deadline, drop an assertion, substitute a fixture or raise a recorded
+  debt ceiling.
 - Find your way with `tools map`, `tools explain <path>` and
   `tools docs search <words>`.
 - Everything that ships, or that something shipped depends on, lives in
@@ -101,6 +104,12 @@ that runs the same commands from anywhere, using the checkout you are in.
   [changelog.d/README.md](changelog.d/README.md)) and check it with
   `tools changelog`. For pull requests users won't notice, apply the
   `no changelog` label instead.
+- Deprecating something (rather than removing it at once) adds its entry to
+  [`.deprecations.yaml`](.deprecations.yaml), with the release it must be gone
+  by, and every deprecation marker in code names that entry:
+  ``@deprecated Use `newName` (deprecations: old-name).``. Removing it deletes
+  the entry. A release can't be cut while an entry is due by it (see
+  [deprecating something](CONTRIBUTING.md#deprecating-something)).
 - Run `npm ci` only in a fresh checkout or when `tools doctor` says
   `node_modules` doesn't match the lockfile.
 - Built-in renderers follow the same rules as custom ones: the
@@ -142,7 +151,7 @@ that runs the same commands from anywhere, using the checkout you are in.
   `height`. A layout engine's coordinates (a graph card's `left` and `top`, a
   tooltip at the pointer) keep `left` and `top` with a disable comment saying
   so. `npm run check:styles` and lint (`logical/inline-styles`) enforce it
-  ([0094](.decisions/0094-css-logical-properties.md)).
+  ([linting](docs/maintainers/linting.md)).
 - Browser suites run only as `tools test <workspace> --browser <project>`: one
   project at a time, never in parallel.
 - Format with `npm run format` (oxfmt), never `npx prettier`, which applies its
@@ -163,13 +172,13 @@ that runs the same commands from anywhere, using the checkout you are in.
 GitHub Copilot cloud agent runs on an Ubuntu GitHub Actions runner prepared by
 [`copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml) before
 the agent's first step. It installs the Node version from `.node-version`, Ruby
-3.3 (the Ruby SDK's floor, which rails-schema's program runs on) and the Rust
-toolchain pinned in `rust-toolchain.toml` (with Clippy, rustfmt, and the Wasm
-target), runs `npm ci`, and installs Considered. Next, it builds every workspace
-with `npm run build` (native engine, CLI, and Storybook included) and installs
-Playwright's Chromium and WebKit with their system packages. Compiled Rust
-dependencies come from a cache saved only by runs on `main`. Setup also exports
-CI's release profile (`CARGO_PROFILE_RELEASE_LTO=false` and
+3.3 (the Ruby SDK's floor, which the Rails built-ins' programs run on) and the
+Rust toolchain pinned in `rust-toolchain.toml` (with Clippy, rustfmt, and the
+Wasm target), runs `npm ci`, and installs Considered. Next, it builds every
+workspace with `npm run build` (native engine, CLI, and Storybook included) and
+installs Playwright's Chromium and WebKit with their system packages. Compiled
+Rust dependencies come from a cache saved only by runs on `main`. Setup also
+exports CI's release profile (`CARGO_PROFILE_RELEASE_LTO=false` and
 `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`); without them, the next build
 recompiles the CLI and every crate under it. Setup finishes with `tools doctor`,
 so the session log shows what's ready and what's missing.

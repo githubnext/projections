@@ -27,8 +27,14 @@ use backend::{Backend, encode, request_params};
 pub(crate) use frame::{Frame, read_frame};
 pub(crate) use session::{Inflight, spawn_tracked};
 
-/// The protocol version `initialize` reports.
-pub const PROTOCOL: u64 = 1;
+/// The protocol version `initialize` reports to a host that asks for it
+/// (`{"protocol": 2}`): a canceled job's, sweep's or prepare run's `status` is
+/// `canceled`.
+pub const PROTOCOL: u64 = 2;
+/// The protocol a host that names none is answered in: [`PROTOCOL`], but a
+/// canceled job's, sweep's or prepare run's `status` is spelled `cancelled`,
+/// until 0.17.0 (deprecations: stdio-protocol-1).
+pub const EARLIER_PROTOCOL: u64 = 1;
 /// The longest request line accepted, in bytes.
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 /// The largest response body relayed, in bytes (before base64): a saved
@@ -44,6 +50,36 @@ pub(crate) const INVALID_PARAMS: i64 = -32602;
 pub(crate) const INTERNAL_ERROR: i64 = -32603;
 const SERVER_BUSY: i64 = -32000;
 const REQUEST_CANCELLED: i64 = -32800;
+
+/// The protocol a host's `initialize` asks for (`{"protocol": n}`):
+/// [`PROTOCOL`] for it or a later one, else [`EARLIER_PROTOCOL`].
+pub(crate) fn spoken(params: &Value) -> u64 {
+    match params.get("protocol").and_then(Value::as_u64) {
+        Some(asked) if asked >= PROTOCOL => PROTOCOL,
+        _ => EARLIER_PROTOCOL,
+    }
+}
+
+/// Routes whose replies carry a job's, sweep's or prepare run's `status`.
+const STATUS_ROUTES: [&str; 4] = ["/api/jobs", "/api/enforce", "/api/prepare", "/api/sweep"];
+
+/// A `request`'s reply as `protocol` says it: under [`EARLIER_PROTOCOL`], a
+/// job's, sweep's or prepare run's `status` of `canceled` spelled `cancelled`,
+/// as it was. Only those routes' replies, and only that field, change.
+pub(crate) fn in_protocol(protocol: u64, path: &str, mut reply: Value) -> Value {
+    let route = path.split('?').next().unwrap_or_default();
+    let carries = STATUS_ROUTES
+        .iter()
+        .any(|prefix| route == *prefix || route.starts_with(&format!("{prefix}/")));
+    if protocol == EARLIER_PROTOCOL && carries {
+        for pointer in ["/body/status", "/body/sweep/status"] {
+            if let Some(status) = reply.pointer_mut(pointer).filter(|status| *status == "canceled") {
+                *status = json!("cancelled");
+            }
+        }
+    }
+    reply
+}
 
 /// Whether `path` is a server-relative path the backend answers: under
 /// `/api/`, `/renderers/`, `/custom-renderers/` or `/inspector/`, with no fragment,

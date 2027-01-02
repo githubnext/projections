@@ -38,7 +38,8 @@ func reportFailure(stdout io.Writer, err error, request *Request, summaries Summ
 	if resultWritten {
 		return
 	}
-	_ = publish(stdout, FailureReport(failedWith(err, summaries), request))
+	failed, words := summarized(err, summaries)
+	_ = publish(stdout, failureReport(failed, words, request))
 	resultWritten = true
 }
 

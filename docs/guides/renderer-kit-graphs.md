@@ -225,7 +225,7 @@ entity row whose ID `isMassFold`), the items it presents (`aliases`). Draw the
 card in its status's style with its `label`, `data-fold`,
 `data-projections-action` and `data-entity-aliases`, and draw a fold's links
 without a `data-entity-id`, since they stand for no item of the host's. Pass
-`{byNeighbours: false}` as its third argument when the top-level items share one
+`{byNeighbors: false}` as its third argument when the top-level items share one
 namespace, as a schema's tables do, so they fold by status and kind alone rather
 than only when they share their neighbours.
 
@@ -506,7 +506,7 @@ the drawn document, for any renderer that marks its regions
 **Gap centring.** Where an arrow runs through the gap between two boundaries'
 facing outlines (`boundaryGaps`: one's right side and another's left, or one's
 bottom and another's top, with nothing between them), the run lies on the gap's
-centre line (`gapCentre`), as far from one outline as the other. Arrows drawn
+centre line (`gapCenter`), as far from one outline as the other. Arrows drawn
 together that share a gap would lie on one another there. `boxEdge` reports each
 arrow's runs through gaps as `gaps`. Pass them to `gapLanes`, which spreads runs
 that overlap along a gap evenly about its centre line, `trackSpacing` apart

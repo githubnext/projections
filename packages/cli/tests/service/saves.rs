@@ -79,7 +79,7 @@ async fn prepare_full_content(fixture: &Fixture) -> (PathBuf, Vec<u8>, u64) {
         "execution": {"timeoutMs": 300000},
     }))
     .unwrap();
-    (repo.join(".projections/example.json"), definition, start)
+    (repo.join(".projections/example/projection.json"), definition, start)
 }
 
 fn labels(job: &Value) -> String {

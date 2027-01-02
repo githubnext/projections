@@ -84,9 +84,18 @@ final class ExtractorTest {
         }, Files.createTempDirectory("projections-java-sdk"));
         assertEqual(1, ran.exit());
         assertEqual(
-                "The extractor failed with java.lang.IllegalStateException",
-                ran.stdout().object("failure").string("summary"));
+                "{\"summary\":\"The extractor failed with java.lang.IllegalStateException\",\"words\":"
+                        + "[{\"id\":\"sdk.extractor-failed-with-type\",\"args\":{\"type\":\"java.lang.IllegalStateException\"}}]}",
+                ran.stdout().object("failure").toJson());
         assertTrue(ran.stderr().contains("token s3cr3t rejected"), "the whole error is on stderr");
+    }
+
+    @Test
+    void reportsAFailureInTheExtractorsOwnWordsWithoutTheSdks() throws Exception {
+        Ran ran = run(request -> {
+            throw Extractor.fail("No pom.xml in the project");
+        }, Files.createTempDirectory("projections-java-sdk"));
+        assertEqual("{\"summary\":\"No pom.xml in the project\"}", ran.stdout().object("failure").toJson());
     }
 
     @Test

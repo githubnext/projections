@@ -39,6 +39,9 @@ public final class LiveTest {
             "helper-not-json", "The extractor failed with java.lang.IllegalStateException",
             "helper-model-mismatch", "The extractor failed with java.lang.IllegalStateException");
 
+    /** The words of each summary {@link #JAVA_SUMMARY} gives, the SDKs' messages that say it. */
+    private static final String JAVA_WORDS = "[{\"id\":\"sdk.extractor-failed-with-type\",\"args\":{\"type\":\"java.lang.IllegalStateException\"}}]";
+
     /** What the Rust SDK's summary of such an error is, which {@link #JAVA_SUMMARY} replaces. */
     private static final String RUST_SUMMARY = "The extractor failed";
 
@@ -113,6 +116,7 @@ public final class LiveTest {
             assertEqual(RUST_SUMMARY, golden.object("failure").string("summary"));
             assertEqual(null, golden.object("failure").get("first"));
             golden.object("failure").put("summary", JsonString.of(summary));
+            golden.object("failure").put("words", Json.parse(JAVA_WORDS));
         } else if (SUMMARY_ONLY.contains(name)) {
             assertEqual(List.of("summary"), List.copyOf(golden.object("failure").keySet()));
         }

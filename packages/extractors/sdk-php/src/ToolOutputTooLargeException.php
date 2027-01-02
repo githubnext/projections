@@ -16,6 +16,9 @@ final class ToolOutputTooLargeException extends ToolException
 
     private const int MEBIBYTE = 1024 * 1024;
 
+    /** Tenths in one, for a size said in tenths of a mebibyte. */
+    private const int TENTHS = 10;
+
     /**
      * @param int $limit the most it could write: the run's own `maxStdout`, when that was lower, else the extraction's
      * @param int|null $written how much it wrote, or null when that was more than `Contract::MAX_STDOUT`
@@ -62,7 +65,12 @@ final class ToolOutputTooLargeException extends ToolException
         if ($count >= self::MEBIBYTE && $count % self::MEBIBYTE === 0) {
             return intdiv($count, self::MEBIBYTE) . ' MiB';
         } elseif ($count >= self::MEBIBYTE) {
-            return sprintf('%.1f MiB', $count / self::MEBIBYTE);
+            // In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a float's
+            // approximation, nor half to even.
+            $tenths = intdiv($count, self::MEBIBYTE) * self::TENTHS
+                + intdiv($count % self::MEBIBYTE * self::TENTHS + intdiv(self::MEBIBYTE, 2), self::MEBIBYTE);
+
+            return intdiv($tenths, self::TENTHS) . '.' . $tenths % self::TENTHS . ' MiB';
         } elseif ($count >= self::KIBIBYTE) {
             return intdiv($count, self::KIBIBYTE) . ' KiB';
         } else {

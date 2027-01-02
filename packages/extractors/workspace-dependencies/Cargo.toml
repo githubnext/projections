@@ -8,10 +8,13 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
-projections-extractor-node-workspace = { path = "../node-workspace" }
+# `scripts`: a definition may compose the built-in with a Starlark script (experimental).
+projections-extractor-node-workspace = { path = "../node-workspace", features = ["scripts"] }
 projections-extractor-sdk = { path = "../sdk" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
+projections-engine = { path = "../../engine" }
 projections-comparator-default = { path = "../../comparators/default" }
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
+tempfile = "3"

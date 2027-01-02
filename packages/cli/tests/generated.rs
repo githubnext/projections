@@ -73,8 +73,8 @@ impl Repository {
         fs::write(root.path().join("summarize.mjs"), SUMMARIZE).unwrap();
         fs::write(root.path().join("class.txt"), "class Cart { add() {} }").unwrap();
         fs::write(root.path().join("model.txt"), "fake@1").unwrap();
-        fs::write(
-            root.path().join(".projections/summaries.json"),
+        crate::support::write(
+            root.path().join(".projections/summaries/projection.json"),
             serde_json::to_vec(&json!({"id": "summaries", "renderer": "graph",
                 "extractor": {"command": ["node", "summarize.mjs"], "sources": ["summarize.mjs"]},
                 "execution": {"determinism": determinism}}))
@@ -187,8 +187,8 @@ fn check_passes_a_reworded_rerun_and_warns_about_pure_generated_values() {
 
     let pure = Repository::new("pure");
     fs::copy(
-        pure.path().join(".projections/summaries.json"),
-        repository.path().join(".projections/summaries.json"),
+        pure.path().join(".projections/summaries/projection.json"),
+        repository.path().join(".projections/summaries/projection.json"),
     )
     .unwrap();
     let step = check(&[]);

@@ -9,7 +9,7 @@ version: 0
 
 selectors:
   entities:
-    labelled:
+    labeled:
       description: Relationships that carry an edge label, the names of their pair's kinds.
       kind: property
       where: has(item.data.label)
@@ -30,7 +30,7 @@ rules:
       removing the exception.
     enforcement: required
     values:
-      select: labelled
+      select: labeled
       field: data.label.hidden
       none-of: [drawn, before, after, diff, animated]
       message: >-

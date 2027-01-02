@@ -1,6 +1,7 @@
 // Runs the checks against one subject.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckId, CheckResult, StageState, StageSubject} from '../types.js'
+import {currentChecks} from '../types/check-id.js'
 import {adviceChecks, checkTitles, allChecks, ownCraftChecks, type CheckDriver, type CheckOptions} from './catalog.js'
 import {defaultMaxEntities, defaultPhoneWidth, stageOverflowWidths} from '../constants.js'
 import {Skip, Passed, progressModes, unanswered, type Settings, type Checks} from './support.js'
@@ -31,7 +32,7 @@ export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly
  * own craft (`ownCraftChecks`), which its harness holds it to.
  */
 export function selectedChecks(options: Pick<CheckOptions, 'checks' | 'builtInRenderer'>): readonly CheckId[] {
-  if (options.checks) return options.checks
+  if (options.checks) return currentChecks(options.checks)
   return options.builtInRenderer === true ? allChecks.filter(id => !ownCraftChecks.includes(id)) : allChecks
 }
 
@@ -68,7 +69,7 @@ function thrownOutcome(error: unknown): Pick<CheckResult, 'status' | 'details'> 
  * loaded again only when a check acts on it.
  */
 export async function runChecks(stage: CheckDriver, subject: StageSubject, options: CheckOptions = {}): Promise<CheckResult[]> {
-  const unknown = (options.checks ?? []).filter(id => !(allChecks as readonly string[]).includes(id))
+  const unknown = currentChecks(options.checks ?? []).filter(id => !(allChecks as readonly string[]).includes(id))
   if (unknown.length) throw new Error(`No renderer check is named ${unknown.join(', ')}; the checks are ${allChecks.join(', ')}`)
   const driver = sharingPresentations(stage, selectedChecks(options))
   const results: CheckResult[] = []

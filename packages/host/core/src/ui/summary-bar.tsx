@@ -1,6 +1,6 @@
 import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 'react'
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
-import {presenceLabel, summaryDeltas, summaryDeltaWords, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
+import {presenceLabel, summaryDeltas, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
 import {iconMaskStyle, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
 import {ChangeMark, Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import {summaryFactIconVariant} from '../constants.js'
@@ -8,6 +8,8 @@ import type {ProjectionController} from '../projection.js'
 import {
   figureText,
   figuresSentence,
+  summaryDeltaCount,
+  summaryDeltaLabel,
   summaryDeltaTitle,
   summaryFactTitle,
   summaryFilterable,
@@ -34,10 +36,10 @@ const deltaTone: Record<SummaryDelta, string> = {
  * `~`) and the number, in the count's text, so the number keeps the bar's baseline. `hidden` where the words
  * beside it say it to assistive technology.
  */
-const DeltaCount = ({delta, count, hidden}: {delta: SummaryDelta; count: number; hidden?: boolean}) => (
+const DeltaCount = ({delta, count, locale, hidden}: {delta: SummaryDelta; count: number; locale: string; hidden?: boolean}) => (
   <span className="ph-cap" {...(hidden ? {'aria-hidden': true} : {})}>
     <ChangeMark change={delta} />
-    {count.toLocaleString()}
+    {count.toLocaleString(locale)}
   </span>
 )
 
@@ -159,7 +161,7 @@ function Fact({
       {figure.icon && (
         <span aria-hidden="true" data-icon={figure.icon} data-icon-variant={iconVariant} style={factIcon(figure.icon, iconVariant)} />
       )}
-      <span className="ph-cap">{figureText(figure, figure.count, undefined, words)}</span>
+      <span className="ph-cap">{figureText(figure, figure.count, p.locale, words)}</span>
     </>
   )
   const filterable = summaryFilterable(figure)
@@ -204,8 +206,8 @@ function Fact({
             className={cn('pj:inline-flex pj:h-5 pj:items-center pj:px-0.5 pj:whitespace-nowrap pj:tabular-nums', deltaTone[delta])}
             data-summary-delta={delta}
           >
-            <DeltaCount delta={delta} count={figure[delta]} hidden />
-            <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
+            <DeltaCount delta={delta} count={figure[delta]} locale={p.locale} hidden />
+            <span className="pj:sr-only">{summaryDeltaCount(delta, figure[delta], words)}</span>
           </span>
         ))}
     </li>
@@ -242,7 +244,7 @@ function Figure({
   }
   const toggle = (status?: SummaryDelta) => p.setSummaryFilter(summaryToggle(p.summaryFilter, figure, status).next)
   const pressed = (status?: SummaryDelta) => summaryToggle(p.summaryFilter, figure, status).pressed
-  const total = figureText(figure, figure.count, undefined, words)
+  const total = figureText(figure, figure.count, p.locale, words)
   const tab = measure ? -1 : undefined
   const still = p.medium === 'static'
   return (
@@ -279,8 +281,8 @@ function Figure({
             key={delta}
             still={
               <span className={cn(figureStill, 'pj:shrink-0 pj:px-0.5 pj:tabular-nums', deltaTone[delta])} data-summary-delta={delta}>
-                <DeltaCount delta={delta} count={figure[delta]} hidden />
-                <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
+                <DeltaCount delta={delta} count={figure[delta]} locale={p.locale} hidden />
+                <span className="pj:sr-only">{summaryDeltaCount(delta, figure[delta], words)}</span>
               </span>
             }
           >
@@ -288,13 +290,13 @@ function Figure({
               type="button"
               className={cn(buttonClass(menu), 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])}
               aria-pressed={pressed(delta)}
-              aria-label={`${figureText(figure, figure[delta], undefined, words)} ${delta}`}
+              aria-label={summaryDeltaLabel(figure, delta, words)}
               title={summaryDeltaTitle(figure, delta, pressed(delta), words)}
               data-summary-delta={delta}
               tabIndex={tab}
               onClick={() => toggle(delta)}
             >
-              <DeltaCount delta={delta} count={figure[delta]} />
+              <DeltaCount delta={delta} count={figure[delta]} locale={p.locale} />
             </button>
           </Interactive>
         ))}
@@ -309,14 +311,17 @@ function Figure({
  */
 function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) {
   const words = useHostMessages()
-  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
+  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden, words) : undefined
   if (!short) return null
   return (
     // Narrower than its words, it cuts them with an ellipsis (the whole sentence is its tooltip), never the figures' "…".
     // It clips only across: `ph-cap` trims its box to the capitals and baseline, so hiding the overflow both ways (as
     // `truncate` does) would cut its descenders.
     <span data-summary-fixed="" data-scope-hidden="" className="pj:flex pj:min-w-0 pj:items-center pj:gap-1">
-      <span className="ph-cap pj:min-w-0 pj:overflow-x-clip pj:text-ellipsis pj:whitespace-nowrap" title={scopeHiddenText(p.scopeHidden)}>
+      <span
+        className="ph-cap pj:min-w-0 pj:overflow-x-clip pj:text-ellipsis pj:whitespace-nowrap"
+        title={scopeHiddenText(p.scopeHidden, words)}
+      >
         {short}
       </span>
       <Interactive>
@@ -334,14 +339,15 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
  * another scope shows, or when Changes hides nothing.
  */
 function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
-  const words = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
-  if (!words) return null
+  const words = useHostMessages()
+  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden, words) : undefined
+  if (!short) return null
   return (
     // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).
     <li data-summary-figure="" data-summary-wraps="" data-scope-hidden="" className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center">
       {!first && <Separator />}
       <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
-        <span className="ph-cap">{words}</span>
+        <span className="ph-cap">{short}</span>
       </span>
     </li>
   )
@@ -416,13 +422,13 @@ function SummaryBarContent({
   const figures = p.summary
   const within = p.comparing ? (p.variation?.within ?? 0) : 0
   const regenerated = p.comparing ? (p.variation?.regenerated ?? 0) : 0
-  const sentence = figuresSentence(figures, p.comparing, undefined, p.presence, words)
+  const sentence = figuresSentence(figures, p.comparing, p.locale, p.presence, words)
   const lead = presenceLabel(p.presence)
   const rules = verificationFitKey(p)
   const fitted = useSummaryFit(
     bar,
     figures.length,
-    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
+    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden, words) ?? '') : ''}`,
     room,
   )
   // A static medium (an image) can't open the "…" popover: its bar wraps, showing every figure.
@@ -469,7 +475,7 @@ function SummaryBarContent({
       {/* Tight, the figures' "…" keeps its room, unless the presence lead is here to give way instead. */}
       <span
         className={cn(
-          'ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1',
+          'ph-summary-center pj:flex pj:min-w-0 pj:items-center pj:gap-1',
           !lead && !wrapping && 'pj:in-data-tight:shrink-0',
           wrapping && 'pj:flex-wrap pj:justify-center',
         )}
@@ -494,8 +500,8 @@ function SummaryBarContent({
               <button
                 type="button"
                 className={cn(figureButton, 'ph-summary-more pj:size-5 pj:justify-center pj:px-0 pj:[&_svg]:size-3.5')}
-                aria-label={`${hidden.length.toLocaleString()} more`}
-                title={`${hidden.length.toLocaleString()} more`}
+                aria-label={`${hidden.length.toLocaleString(p.locale)} more`}
+                title={`${hidden.length.toLocaleString(p.locale)} more`}
               >
                 <Ellipsis aria-hidden="true" />
               </button>
@@ -539,7 +545,7 @@ function SummaryBarContent({
               still={
                 <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-regenerated={regenerated}>
                   <Sparkle aria-hidden="true" />
-                  <span className="ph-cap">{regenerated.toLocaleString()} regenerated</span>
+                  <span className="ph-cap">{regenerated.toLocaleString(p.locale)} regenerated</span>
                 </span>
               }
             >
@@ -552,7 +558,7 @@ function SummaryBarContent({
                 onClick={() => p.setRegeneratedOnly(!p.regeneratedOnly)}
               >
                 <Sparkle aria-hidden="true" />
-                <span className="ph-cap">{regenerated.toLocaleString()} regenerated</span>
+                <span className="ph-cap">{regenerated.toLocaleString(p.locale)} regenerated</span>
               </button>
             </Interactive>
           </span>
@@ -563,7 +569,7 @@ function SummaryBarContent({
               still={
                 <span className={cn(figureStill, 'pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')} data-varied-within={within}>
                   <Activity aria-hidden="true" />
-                  <span className="ph-cap">{within.toLocaleString()} varied within tolerance</span>
+                  <span className="ph-cap">{within.toLocaleString(p.locale)} varied within tolerance</span>
                 </span>
               }
             >
@@ -576,7 +582,7 @@ function SummaryBarContent({
                 onClick={() => p.setVariedOnly(!p.variedOnly)}
               >
                 <Activity aria-hidden="true" />
-                <span className="ph-cap">{within.toLocaleString()} varied within tolerance</span>
+                <span className="ph-cap">{within.toLocaleString(p.locale)} varied within tolerance</span>
               </button>
             </Interactive>
           </span>

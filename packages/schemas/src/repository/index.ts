@@ -13,6 +13,12 @@ export interface RepositorySchema {
 
 export const repositorySchemas: RepositorySchema[] = [
   {name: 'portability', title: 'Portability exceptions', files: '.portability.yaml', schema: tooling.PortabilitySchema},
+  {
+    name: 'privileged-triggers',
+    title: 'Privileged workflow triggers',
+    files: '.github/privileged-triggers.yaml',
+    schema: tooling.PrivilegedTriggersSchema,
+  },
   {name: 'change-hues', title: 'Change hue exceptions', files: '.change-hues.yaml', schema: tooling.ChangeHuesSchema},
   {name: 'built-ins', title: 'Built-ins from public parts', files: '.built-ins/*/*.yaml', schema: tooling.BuiltInsSchema},
   {
@@ -22,6 +28,7 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.StagesPendingSchema,
   },
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
+  {name: 'deprecations', title: 'Scheduled removals', files: '.deprecations.yaml', schema: tooling.DeprecationsSchema},
   {name: 'upgrade-cases', title: 'Upgrade test cases', files: 'tools/scripts/upgrade/cases.yaml', schema: tooling.UpgradeCasesSchema},
   {
     name: 'upgrade-known',
@@ -120,7 +127,7 @@ export const repositorySchemas: RepositorySchema[] = [
   {
     name: 'sdk-protocol',
     title: 'Extractor SDK protocol cases',
-    files: 'packages/schemas/fixtures/sdk/protocol.json',
+    files: 'packages/schemas/fixtures/sdk/{protocol,scope-globs,declared-paths}.json',
     schema: fixtures.ExtractorHelpersSchema,
   },
   {

@@ -1,6 +1,6 @@
 import {filterFieldWidth, filterButtonWidth} from '../../constants.js'
 
-/** The room a centred row's end half has beyond the actions in it: the half's width less theirs. */
+/** The room a centered row's end half has beyond the actions in it: the half's width less theirs. */
 function endRoom(toolbar: HTMLElement): number {
   const mode = toolbar.querySelector('[data-toolbar-region="mode"]')
   const end = toolbar.querySelector('[data-toolbar-region="end"]')
@@ -13,11 +13,11 @@ function endRoom(toolbar: HTMLElement): number {
 /**
  * Whether the filter can expand in the toolbar's first row: only when the row's flexible room (the spacer and, with
  * playback in the row, the slider beyond its minimum) can take the field, so opening it never makes the row re-plan and
- * move the Filter block while it is in use; otherwise it opens in a popover. In a centred row, the room is what the end
- * half holds beyond the actions, so the mode region stays centred.
+ * move the Filter block while it is in use; otherwise it opens in a popover. In a centered row, the room is what the end
+ * half holds beyond the actions, so the mode region stays centered.
  */
-export function filterFitsRow(toolbar: HTMLElement, plan: {centred: boolean; sliderMin: number}): boolean {
-  if (plan.centred) return endRoom(toolbar) >= filterFieldWidth - filterButtonWidth
+export function filterFitsRow(toolbar: HTMLElement, plan: {centered: boolean; sliderMin: number}): boolean {
+  if (plan.centered) return endRoom(toolbar) >= filterFieldWidth - filterButtonWidth
   const row = toolbar.querySelector(':scope > .ph-toolbar-row')
   const width = (selector: string) => row?.querySelector(`:scope > ${selector}`)?.getBoundingClientRect().width ?? 0
   const slider = row?.querySelector(':scope > [data-toolbar-region="playback"] .ph-progress')?.getBoundingClientRect().width

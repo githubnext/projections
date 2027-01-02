@@ -2,7 +2,7 @@
 // CC BY 4.0 by Microsoft; see THIRD_PARTY_NOTICES.md), so renderer icons match the VS Code UI around them. The
 // projection parts are Projections' own icons (brand/parts, drawn at codicon weight), as the extension's are, and the
 // badge icons (badgeIconNames) are the SDK's badge glyphs: an icon set's glyph scaled into a disc has neither its
-// stroke nor its centre, so every host cuts the same glyphs, one stroke, centred.
+// stroke nor its center, so every host cuts the same glyphs, one stroke, centered.
 //   node scripts/icons.mjs
 import {readFileSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'

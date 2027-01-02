@@ -8,7 +8,7 @@ const Text = Type.String({minLength: 1, pattern: '\\S'})
 const RepositoryPath = Type.String({minLength: 1, pattern: '^[^/\\\\][^\\\\]*$', description: 'A repository-relative path.'})
 
 /**
- * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0019's stage rules yet, by rule;
+ * `.built-ins/stages-pending.json`: the extractor libraries that don't follow decision 0209's stage rules yet, by rule;
  * the lists only shrink (tools/scripts/check-built-ins/stages.mjs).
  */
 export const StagesPendingSchema = Closed({
@@ -19,7 +19,8 @@ export const StagesPendingSchema = Closed({
 
 /**
  * `packages/schemas/removed-in-v1.json`: every node a v0 schema marks deprecated, with what replaces it and how v1's
- * upgrade step handles it (decision 0093; tools/scripts/check-removed-in-v1.mjs).
+ * upgrade step handles it (docs/maintainers/schema-publishing.md#replacing-a-field;
+ * tools/scripts/check-removed-in-v1.mjs).
  */
 export const RemovedInV1Schema = Closed({
   description: Text,
@@ -51,6 +52,66 @@ export const RemovedInV1Schema = Closed({
   ),
 })
 
+const LocationPath = Type.String({
+  minLength: 1,
+  pattern: '^[^/\\\\][^\\\\]*$',
+  description: 'A repository-relative path, or a glob (`*` within a path segment, `**` across them), that must match a file or directory.',
+})
+
+/** A release version, MAJOR.MINOR.PATCH, such as `0.16.0`, that `description` says the meaning of. */
+const releaseVersion = (description: string) => Type.String({pattern: '^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$', description})
+
+/**
+ * `.deprecations.yaml`: everything deprecated that is scheduled for removal, with the release it must be gone by.
+ * `npm run tools -- version` refuses to bump to that release while the entry is there, and `tools check` (the
+ * `deprecations` gate) checks each entry's locations and that every deprecation marker in `packages/` names one
+ * (docs/maintainers/scheduled-removals.md).
+ */
+export const DeprecationsSchema = Closed({
+  deprecations: Type.Array(
+    Closed({
+      id: Type.String({
+        pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$',
+        description: 'A stable name for the entry, which deprecation markers in code name: `(deprecations: <id>)`.',
+      }),
+      kind: Type.Union(
+        [
+          Type.Literal('api', {description: 'A function, type, option or export of a published package, crate or SDK'}),
+          Type.Literal('flag', {description: 'A command-line flag or argument, or a query parameter of a CLI endpoint'}),
+          Type.Literal('setting', {description: "A configuration key or input: the user configuration, a definition's, an Action's"}),
+          Type.Literal('value', {description: 'A value Projections writes or emits: a status, a name or an ID in its output'}),
+          Type.Literal('schema', {description: 'A field or value of a JSON Schema, left out of a new version of that schema'}),
+          Type.Literal('protocol', {description: 'A message or field of a protocol between a host and what it embeds or runs'}),
+          Type.Literal('layout', {description: 'A file layout or format Projections reads from a repository'}),
+          Type.Literal('built-in', {description: 'A built-in extractor or renderer, or a library one is built from'}),
+        ],
+        {description: 'What sort of thing is deprecated.'},
+      ),
+      what: Type.String({minLength: 1, pattern: '\\S', description: 'What is deprecated, by the name its users know it by.'}),
+      replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaces it, as its users would move to it.'}),
+      deprecated: releaseVersion('The release that first shipped it deprecated.'),
+      remove: releaseVersion(
+        'The release it must be gone by: `npm run tools -- version` refuses to bump to it, or to anything later, while this entry remains.',
+      ),
+      locations: Type.Array(
+        Type.Union([
+          LocationPath,
+          Closed({
+            path: LocationPath,
+            contains: Type.String({minLength: 1, description: 'Text a file the path matches must contain, such as the deprecated name.'}),
+          }),
+        ]),
+        {minItems: 1, description: 'Where it lives: what its removal deletes or edits. A location that no longer matches fails the check.'},
+      ),
+      note: Type.Optional(
+        Type.String({minLength: 1, pattern: '\\S', description: 'Why the removal waits for this release, or what it takes.'}),
+      ),
+      decision: Type.Optional(Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the deprecation.'})),
+      issue: Type.Optional(Type.Integer({minimum: 1, description: 'The issue that describes the removal, in this repository.'})),
+    }),
+  ),
+})
+
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */
 export const PortabilitySchema = Closed({
   allow: Type.Array(
@@ -58,6 +119,26 @@ export const PortabilitySchema = Closed({
       path: RepositoryPath,
       rule: Type.String({pattern: '^[a-z][a-z0-9-]*$', description: "A rule's name in tools/scripts/check-portability.mjs."}),
       reason: Type.String({minLength: 1, pattern: '\\S', description: 'Why the code is right on Linux, macOS and Windows.'}),
+    }),
+  ),
+})
+
+/**
+ * `.github/privileged-triggers.yaml`: the workflows that may run on pull_request_target or workflow_run, each with why
+ * (tools/scripts/check-workflow-triggers.mjs).
+ */
+export const PrivilegedTriggersSchema = Closed({
+  allow: Type.Array(
+    Closed({
+      workflow: Type.String({pattern: '^\\.github/workflows/[^/]+\\.ya?ml$', description: 'The workflow file, from the repository root.'}),
+      trigger: Type.Union([Type.Literal('pull_request_target'), Type.Literal('workflow_run')], {
+        description: 'The privileged trigger it runs on.',
+      }),
+      reason: Type.String({
+        minLength: 1,
+        pattern: '\\S',
+        description: "Why it needs the base repository's token on a pull request's behalf.",
+      }),
     }),
   ),
 })
@@ -153,6 +234,14 @@ export const SdkSchema = Closed({
   manifest: Type.Optional(RepositoryPath),
   driver: Closed({build: Type.Optional(SdkCommand), run: SdkCommand}),
   tiers: Type.Array(Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}), {minItems: 1, uniqueItems: true}),
+  linkFree: Type.Optional(
+    Type.Array(Type.Enum(['linux', 'macos', 'windows']), {
+      minItems: 1,
+      uniqueItems: true,
+      description:
+        "The systems on which the SDK reads the revision's files only from the runner's copy with no links in it (extractor.linkFree), which the conformance runner then gives its driver.",
+    }),
+  ),
   /** The built-ins check's adapter for the language, when a built-in's library may be in this SDK. */
   gate: Type.Optional(Type.String({pattern: '^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$'})),
 })
@@ -331,6 +420,7 @@ export const UpgradeCasesSchema = Closed({
             Type.Literal('java'),
             Type.Literal('dotnet'),
             Type.Literal('dotnet-programs'),
+            Type.Literal('swift'),
           ]),
           {
             minItems: 1,

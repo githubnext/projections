@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # The Rails library's development tasks: `rake check` (every file parses, and the library loads, without a warning),
-# `rake test` (its tests, among them the golden test of every rails-schema golden; `TESTOPTS=--name=/pattern/` for
-# some), and `rake` for both. The SDK's library is beside it, in `../lib`.
+# `rake test` (its tests, among them the golden tests of every rails-schema and rails-routes golden;
+# `TESTOPTS=--name=/pattern/` for some), and `rake` for both. The SDK's library is beside it, in `../lib`.
 
 require "open3"
 require "rake/testtask"
@@ -16,7 +16,7 @@ end
 
 desc "Check that every Ruby file parses and the library loads, each without a warning"
 task :check do
-  files = FileList["lib/**/*.rb", "test/**/*.rb", "../cmd/rails-schema/*.rb", "*.gemspec", "Rakefile"]
+  files = FileList["lib/**/*.rb", "test/**/*.rb", "../cmd/*/*.rb", "*.gemspec", "Rakefile"]
   problems = files.filter_map do |file|
     _, said, status = Open3.capture3(RbConfig.ruby, "-wc", file)
     "#{file}: #{said.strip}" unless status.success? && said.empty?

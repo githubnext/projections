@@ -3,7 +3,7 @@
 //! from the same revision) are enforced against the extraction.
 
 use super::{Execution, Format, install_cancellation, present, reported, write_sarif};
-use crate::{colour::Paint, help_text, runtime, verification, verification::sarif};
+use crate::{color::Paint, help_text, runtime, verification, verification::sarif};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde_json::{Value, json};

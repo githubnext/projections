@@ -8,8 +8,8 @@ description: "Interim support for the Elixir built-ins: the bridge that runs the
 [`ecto-schema`](../ecto-schema/README.md) and
 [`phoenix-routes`](../phoenix-routes/README.md); it registers no extractor
 itself. It holds `program`, interim
-([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
-the bridge from a Rust built-in to its Elixir extractor, deleted when the Elixir
+([interim bundling](../../../docs/builtins/README.md#interim-bundling)): the
+bridge from a Rust built-in to its Elixir extractor, deleted when the Elixir
 extractors publish to hex.pm and move out of the CLI. The built-ins read Elixir
 source in their programs, with
 [`githubnext_projections_elixir`](../sdk-elixir/elixir/README.md)'s reader.
@@ -47,9 +47,15 @@ and checked against its schema and `validate`.
 
 ### Requirements
 
-- Elixir 1.16 or newer on Erlang/OTP 25 or newer, `elixir` on `PATH`, outside
-  the examined repository. One the repository holds or links to is passed over,
-  since the repository controls what it runs. Nothing is installed.
+- Elixir 1.16 or newer on Erlang/OTP 25 or newer, `elixir` on `PATH`, in an
+  absolute directory outside the examined repository. `elixir`, and the programs
+  the program's `PATH` holds (`erl`, `git`, `dirname`, `basename` and
+  `readlink`; on Windows `erl.exe`, `git`, `reg` and `findstr`), are found as
+  the runner finds a program it starts without `--trust`
+  ([program search](../../../docs/runner/program-search.md)): one in a relative
+  `PATH` directory, or that the repository or another checkout of it (its main
+  checkout, a linked worktree) holds or links to, is passed over. Nothing is
+  installed.
 - Nothing else. A distribution of Projections ships the SDK's sources, the
   programs and the libraries' sources (`helpers/elixir-extractors`); a source
   checkout runs them from `packages/extractors/sdk-elixir`.
@@ -62,4 +68,5 @@ cargo test -p projections-extractor-elixir-support
 
 The bridge's tests run stand-in programs with the machine's Elixir and the SDK,
 read the failure one reports, say what an Elixir too old is, pass over one
-inside the repository, and say when a distribution lacks a program.
+inside the repository or another checkout of it, and say when a distribution
+lacks a program.

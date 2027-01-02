@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import {mkdir, mkdtemp, rm, symlink, writeFile} from 'node:fs/promises'
+import {mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {dirname, join} from 'node:path'
+import {dirname, join, posix} from 'node:path'
 import {test, type TestContext} from 'node:test'
 import {extraction, Request} from '@githubnext/projections-sdk/extractor'
 import {fixtureRequest, isolated} from '@githubnext/projections-sdk/extractor/testing'
-import {locate, safePath} from '../src/locate.ts'
+import {isObject} from '../src/json.ts'
+import {configName, locate, migrationRoot, safePath} from '../src/locate.ts'
+import {fixtures} from './fixtures.ts'
 
 async function project(t: TestContext, files: Record<string, string>) {
   const root = await mkdtemp(join(tmpdir(), 'drizzle-locate-'))
@@ -31,15 +33,15 @@ test('out selects a folder, config paths are relative to the config, and neither
     'worker/drizzle/init/migration.sql': '',
   })
   const find = (options: Parameters<typeof locate>[1]) => isolated(() => locate(fixtureRequest(root), options))
-  await assert.rejects(find({}), /several folders .*apps\/db, worker\/drizzle/u)
-  assert.deepEqual(await find({config}), {
+  assert.throws(() => find({}), /several folders .*apps\/db, worker\/drizzle/u)
+  assert.deepEqual(find({config}), {
     out: 'apps/db',
     journal: 'apps/db/meta/_journal.json',
     snapshots: ['apps/db/meta/0001_snapshot.json'],
   })
   const worker = {out: 'worker/drizzle', snapshots: ['worker/drizzle/init/snapshot.json']}
-  assert.deepEqual(await find({config, out: './worker/drizzle/'}), worker)
-  assert.deepEqual(await find({config: 'worker/drizzle.config.json'}), worker)
+  assert.deepEqual(find({config, out: './worker/drizzle/'}), worker)
+  assert.deepEqual(find({config: 'worker/drizzle.config.json'}), worker)
 })
 
 test('only a journal or a snapshot next to migration.sql establishes presence', async t => {
@@ -51,11 +53,11 @@ test('only a journal or a snapshot next to migration.sql establishes presence', 
     'drizzle/partial/snapshot.json': '{}',
   })
   for (const options of [{}, {out: 'drizzle'}, {config: 'drizzle.config.ts'}, {config: 'missing.js'}]) {
-    const result = await isolated(() => locate(fixtureRequest(root), options))
+    const result = isolated(() => locate(fixtureRequest(root), options))
     assert.deepEqual(result, {missingInputs: [options.config === 'missing.js' ? options.config : 'drizzle']})
   }
   const bare = await project(t, {'tests/snapshot.json': '{}'})
-  assert.deepEqual(await locate(fixtureRequest(bare), {}), {missingInputs: ['**/meta/_journal.json', '**/snapshot.json']})
+  assert.deepEqual(locate(fixtureRequest(bare), {}), {missingInputs: ['**/meta/_journal.json', '**/snapshot.json']})
 })
 
 test('a computed out warns about the fallback without running the config', async t => {
@@ -63,7 +65,7 @@ test('a computed out warns about the fallback without running the config', async
   const root = await project(t, {[config]: 'throw Error("do not import"); export default {out: process.env.OUT}'})
   const messages: string[] = []
   t.mock.method(process.stderr, 'write', (message: string) => messages.push(message))
-  const result = await isolated(() => locate(fixtureRequest(root), {config}))
+  const result = isolated(() => locate(fixtureRequest(root), {config}))
   assert.deepEqual(result, {missingInputs: ['drizzle']})
   assert.match(messages.join(''), /drizzle.config.ts.*inputs\.out/u)
 })
@@ -76,7 +78,7 @@ test('a discovered migration folder needs no fallback for a computed out', async
   })
   const messages: string[] = []
   t.mock.method(process.stderr, 'write', (message: string) => messages.push(message))
-  const result = await isolated(() => locate(fixtureRequest(root), {}))
+  const result = isolated(() => locate(fixtureRequest(root), {}))
   assert.deepEqual(result, {out: 'db/migrations', journal, snapshots: []})
   assert.deepEqual(messages, [])
 })
@@ -93,8 +95,8 @@ test('RC snapshots win over a stale journal and stay in migration order', async 
   })
   const messages: string[] = []
   t.mock.method(process.stderr, 'write', (message: string) => messages.push(message))
-  await isolated(async () => {
-    assert.deepEqual(await locate(fixtureRequest(root), {}), {out: '.', snapshots: ['2026_a/snapshot.json', '2026_b/snapshot.json']})
+  isolated(() => {
+    assert.deepEqual(locate(fixtureRequest(root), {}), {out: '.', snapshots: ['2026_a/snapshot.json', '2026_b/snapshot.json']})
     assert.equal(extraction().presence, 'present')
   })
   assert.match(messages.join(''), /ignoring the 0\.x meta\/_journal\.json/u)
@@ -105,7 +107,7 @@ test('paths stay inside the project, including config outputs and directory link
   for (const path of ['../other', '..\\other', 'C:/other', '/other']) {
     await assert.rejects(safePath(root, path), /outside the project/u)
   }
-  await assert.rejects(locate(fixtureRequest(root), {}), /outside the project/u)
+  assert.throws(() => locate(fixtureRequest(root), {}), /outside the project/u)
   const outside = await project(t, {'schema.ts': ''})
   await symlink(outside, join(root, 'linked'), 'junction')
   await assert.rejects(safePath(root, 'linked/schema.ts'), /outside the project/u)
@@ -116,8 +118,22 @@ test('a scope excluding an explicit input is a definition error', async t => {
   const root = await project(t, {'drizzle.config.ts': '{}', 'drizzle/meta/_journal.json': '{}'})
   const fixture = fixtureRequest(root).toJSON()
   const scoped = new Request({...fixture, repository: {...fixture.repository, scope: ['other'], declaredScope: ['other']}})
-  await assert.rejects(locate(scoped, {out: 'drizzle'}), /scope/u)
-  await assert.rejects(locate(scoped, {config: 'drizzle.config.ts'}), /scope/u)
+  assert.throws(() => locate(scoped, {out: 'drizzle'}), /scope/u)
+  assert.throws(() => locate(scoped, {config: 'drizzle.config.ts'}), /scope/u)
   const config = 'other/drizzle.config.ts'
-  assert.deepEqual(await isolated(() => locate(scoped, {config})), {missingInputs: [config]})
+  assert.deepEqual(
+    isolated(() => locate(scoped, {config})),
+    {missingInputs: [config]},
+  )
+})
+
+// The same cases as the drizzle-schema crate's test reads, so what explore finds there and what this reads agree.
+test('configs and migration folders are found as the drizzle-schema crate finds them', async () => {
+  const cases: unknown = JSON.parse(await readFile(join(fixtures, 'discovery.json'), 'utf8'))
+  assert.ok(isObject(cases) && Array.isArray(cases.files))
+  const files = cases.files.map(String).filter(file => !file.split('/').includes('node_modules'))
+  const listed = new Set(files)
+  const migrations = new Set(files.flatMap(file => migrationRoot(file, listed) ?? []))
+  assert.deepEqual([...migrations].toSorted(), cases.migrations)
+  assert.deepEqual(files.filter(file => configName.test(posix.basename(file))).toSorted(), cases.configs)
 })

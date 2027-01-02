@@ -45,16 +45,30 @@ function recordMigration(source: Source, seen: Set<string>, tips: Map<string, So
   tips.set(id, source)
 }
 
-function singleTip(tips: Map<string, Source>, dialect: Dialect): Source {
+/** What Drizzle Kit itself says of a history with several latest migrations: `reconstruct()` refuses it. */
+async function kitOnUnmerged(history: Source[]): Promise<string> {
+  try {
+    await reconstruct(Object.fromEntries(history.map(source => [folder(source), source.json])))
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+  return 'drizzle-kit reconstructed the history without naming one latest migration'
+}
+
+/**
+ * The history's one latest migration. With several, which branches leave unmerged (or merged by none yet), the
+ * extraction fails: reading one would drop the others' changes, and combining them is Drizzle Kit's to do, never a guess.
+ */
+async function singleTip(tips: Map<string, Source>, dialect: Dialect, history: Source[]): Promise<Source> {
   const tip = tips.values().next().value
   if (!tip) throw new Error('No migration snapshots found')
   if (tips.size === 1) return tip
 
   const names = [...tips.values()].map(folder).join(', ')
-  const hint = dialect === 'postgresql' ? ' The Rust drizzle-schema extractor also checks open branches for conflicts.' : ''
+  const kit = dialect === 'postgresql' ? ` Drizzle Kit: ${await kitOnUnmerged(history)}` : ''
   throw new DrizzleError(
-    'Drizzle found unmerged migrations. Resolve any conflicts and include a merge migration.',
-    `Multiple unmerged migrations (${names}).${hint}`,
+    'The Drizzle migration history has unmerged migrations. Merge them with Drizzle Kit (drizzle-kit generate) and commit the merge migration.',
+    `The history has unmerged latest migrations: ${names}.${kit}`,
   )
 }
 
@@ -84,7 +98,7 @@ export async function readFolders(request: Request, sources: string[]): Promise<
   }
 
   if (!dialect) throw new Error('No migration snapshots found')
-  const tip = singleTip(tips, dialect)
+  const tip = await singleTip(tips, dialect, history)
   try {
     const rows = dialect === 'postgresql' ? await postgres(history, tip) : fullRows(tip)
     return {dialect, rows, latest: folder(tip), sources}

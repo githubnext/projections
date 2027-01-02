@@ -1,0 +1,6 @@
+{
+  "extends": "../drizzle-typescript/tsconfig.json",
+  // The built-in's TypeScript entry, which the drizzle-schema program bundles and its typecheck covers too.
+  "compilerOptions": {"rootDir": "src", "noEmit": true},
+  "include": ["src/*.ts"]
+}

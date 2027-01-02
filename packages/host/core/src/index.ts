@@ -43,10 +43,11 @@ export type {
   ScopeHidden,
   StageBinding,
 } from './projection.js'
-export {paintState, paintedAtFrameSize} from './projection/paint.js'
+export {paintState, paintedAtFrameSize, unpaintedPane, type UnpaintedPane} from './projection/paint.js'
 export type {PaintState, Painted} from './projection/paint.js'
 export {ProjectionStage} from './stage.js'
-export {nothingHiddenTitle, scopeHiddenShort, scopeHiddenText} from './scope.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The English title stays exported until it is removed.
+export {nothingHiddenNote, nothingHiddenTitle, scopeHiddenShort, scopeHiddenText} from './scope.js'
 export {arrangementHysteresis, paneArrangement, paneGeometry} from './stage/arrangement.js'
 export {PaneLabel} from './stage/labels.js'
 export {ProjectionLegend} from './stage/legend.js'
@@ -65,6 +66,8 @@ export {
   summaryToggle,
   summaryToggleTitle,
   summaryDeltaTitle,
+  summaryDeltaLabel,
+  summaryDeltaCount,
   figureText,
   useSummaryFit,
 } from './summary.js'
@@ -119,9 +122,11 @@ export type {
   ViewKind,
 } from './view-model.js'
 export {useViewChoice} from './view-choice.js'
-export {formatRevisionLabel, parseRevisionLabel, revisionAge, revisionLabelName} from './revision-label.js'
+export {formatRevisionLabel, revisionAge, revisionLabelText, sideLabel, revisionName} from './revision-label.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- stays exported for hosts that send only a label's text.
+export {parseRevisionLabel, revisionLabelName} from './revision-label.js'
 export {networkSource, networkSources} from './network-source.js'
-export type {RevisionLabelParts} from './revision-label.js'
+export type {RevisionFacts, RevisionLabelParts} from './revision-label.js'
 export {handlePlaybackShortcut, isPlaybackShortcut, rovingIndex, spaceKeeping} from './keyboard.js'
 export type {KeyEventLike} from './keyboard.js'
 export type {ViewChoice} from './view-choice.js'
@@ -165,10 +170,9 @@ export type {
   EmbeddingAnnotation,
   EmbeddingCapability,
   EmbeddingRect,
-  EmbeddingThemeColorKey,
-  EmbeddingThemeColors,
+  EmbeddingSeed,
 } from './embedding/protocol.js'
-export {embeddingTheme, embeddingThemeColors, embeddingThemeTokens} from './embedding/theme.js'
+export {embeddingThemeSeed} from './embedding/theme.js'
 export type {EmbeddingTheme} from './embedding/theme.js'
 export * as embeddingLimits from './embedding/constants.js'
 export type {ProjectionStageProps} from './stage.js'
@@ -239,7 +243,7 @@ export type {AppThemeRules} from './app-theme.js'
 export {copilotCanvasThemeTokens, copilotCanvasVariableNames, readCopilotCanvasTheme} from './copilot-canvas-theme.js'
 export type {CopilotCanvasTheme, CopilotCanvasVariables} from './copilot-canvas-theme.js'
 export {formatThemeSeed, parseThemeSeed, parseThemeSeedText, themeSeedKeys, themeSeedMaxLength, themeSeedTokens} from './theme-seed.js'
-export type {ThemeSeed, ThemeSeedColors, ThemeSeedResult} from './theme-seed.js'
+export type {ThemeSeed, ThemeSeedMode, ThemeSeedResult} from './theme-seed.js'
 export {githubThemeTokens} from './github-theme.js'
 export {builtInThemeNames, builtInThemes, isBuiltInThemeName} from './built-in-themes.js'
 export type {BuiltInTheme, BuiltInThemeName} from './built-in-themes.js'
@@ -371,4 +375,5 @@ export {
   type HostMessageWithArguments,
   type HostSpokenSlotId,
   type HostWordId,
+  type RevisionAgeUnit,
 } from './messages.js'

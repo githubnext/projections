@@ -2,7 +2,7 @@ import type {Preview} from '@storybook/react-vite'
 
 const preview: Preview = {
   globalTypes: {
-    theme: {
+    colorMode: {
       description: 'Color mode of the UI and its renderer frames',
       toolbar: {
         title: 'Color mode',
@@ -31,7 +31,7 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: {theme: 'light', vscodeTheme: 'dark-modern'},
+  initialGlobals: {colorMode: 'light', vscodeTheme: 'dark-modern'},
   parameters: {
     layout: 'fullscreen',
     backgrounds: {disable: true},

@@ -106,6 +106,7 @@ fn restore(project: &str, mut assets: Value) -> Result<Option<Value>, Failure> {
         message: "dotnet exited with exit code 1".into(),
         stdout: said.as_bytes().to_vec(),
         stderr: Vec::new(),
+        words: Vec::new(),
     };
     match project {
         "Mobile.csproj" => Err(failure(

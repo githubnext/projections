@@ -159,25 +159,25 @@ test('needs carried to new plans by a key, and shifted alike when the shown plan
   const sign = plan => plan.id
   const form = plan => plan.form
   const from = [
-    {id: 'centre', form: 'centre'},
+    {id: 'center', form: 'center'},
     {id: 'start', form: 'start'},
     {id: 'start, short', form: 'short'},
   ]
   const to = [
-    {id: 'centre, two rows', form: 'centre'},
-    {id: 'centre, two rows, overflow', form: 'centre'},
+    {id: 'center, two rows', form: 'center'},
+    {id: 'center, two rows, overflow', form: 'center'},
     {id: 'start, two rows', form: 'start'},
     {id: 'merged, two rows', form: 'merged'},
   ]
   const formNeeds = new Map([
-    ['centre', 900],
+    ['center', 900],
     ['start', 700],
   ])
-  // Each new plan takes the need of its form, so returning to the centre still needs the hysteresis.
+  // Each new plan takes the need of its form, so returning to the center still needs the hysteresis.
   const carried = carryNeeds(from, to, from[1], formNeeds, sign, form)
   assert.deepEqual(Object.fromEntries(carried), {
-    'centre, two rows': 900,
-    'centre, two rows, overflow': 900,
+    'center, two rows': 900,
+    'center, two rows, overflow': 900,
     'start, two rows': 700,
   })
   // Nothing carries when the shown plan's form is gone.
@@ -185,13 +185,13 @@ test('needs carried to new plans by a key, and shifted alike when the shown plan
   // The shown plan measures 40px more: every known need moves with it.
   shiftNeeds(carried, 'start, two rows', 740)
   assert.deepEqual(Object.fromEntries(carried), {
-    'centre, two rows': 940,
-    'centre, two rows, overflow': 940,
+    'center, two rows': 940,
+    'center, two rows, overflow': 940,
     'start, two rows': 740,
   })
   // Unknown before, it moves nothing.
   shiftNeeds(carried, 'merged, two rows', 300)
-  assert.equal(carried.get('centre, two rows'), 940)
+  assert.equal(carried.get('center, two rows'), 940)
 })
 
 test('focus that moves into a control’s own popup is still the control’s: choosing an item may remount it', async () => {

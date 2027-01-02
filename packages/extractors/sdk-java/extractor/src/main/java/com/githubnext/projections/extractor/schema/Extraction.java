@@ -154,7 +154,9 @@ public final class Extraction extends JsonRecord {
     /**
      * Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
      * extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
-     * notice. Part of the digest. Null when it is absent; otherwise the record's own list, which writes it.
+     * notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as
+     * a constraint: a schema never narrows within its major version. Null when it is absent; otherwise the record's own
+     * list, which writes it.
      */
     public List<String> missingInputs() {
         return list("missingInputs", Codec.STRING);
@@ -163,7 +165,8 @@ public final class Extraction extends JsonRecord {
     /**
      * Sets declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
      * extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
-     * notice. Part of the digest. Null removes it.
+     * notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as
+     * a constraint: a schema never narrows within its major version. Null removes it.
      */
     public Extraction missingInputs(List<? extends String> value) {
         setList("missingInputs", value, Codec.STRING);

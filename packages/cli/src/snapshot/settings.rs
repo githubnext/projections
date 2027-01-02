@@ -75,7 +75,7 @@ pub fn matte(value: &str) -> Result<String> {
     let hex = value.strip_prefix('#').unwrap_or_default();
     ensure!(
         matches!(hex.len(), 3 | 6) && hex.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        "--matte must be a colour as #rgb or #rrggbb, for example #ffffff or #0d1117"
+        "--matte must be a color as #rgb or #rrggbb, for example #ffffff or #0d1117"
     );
     Ok(value.to_ascii_lowercase())
 }
@@ -85,7 +85,7 @@ pub fn matte(value: &str) -> Result<String> {
 pub struct Focus {
     /// `changes` (a comparison's changed items) or `all`; omitted, the view opens at its start, a diff included.
     pub on: Option<FocusOn>,
-    /// The selection ID of one item to open on, centred with what it connects to.
+    /// The selection ID of one item to open on, centered with what it connects to.
     pub entity: Option<String>,
     /// Fit what is focused whatever its text size, instead of stopping at the renderer's smallest readable text.
     pub fit: bool,

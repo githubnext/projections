@@ -11,10 +11,11 @@ This file guides you, a coding agent, to add the Projections GitHub Action to th
 3. Decide where the step belongs, as “Where it goes” below explains. The default is a step in the job that already sets up the toolchains and installs the dependencies (in a repository with one build, test and lint workflow, that job), after its install, build and test steps, so nothing is installed twice and the step can read what they produced.
 4. Propose a workflow of its own only when no job sets up what the extractors need, every projection only reads files, or the job can’t take the step.
 5. Adapt the step to that job: change its checkout to `persist-credentials: false`; guard the step with `if:` when the workflow runs on events other than `pull_request` and `push`; run it in one matrix entry only; add `working-directory` for a project in a subdirectory.
-6. Keep the default shallow checkout: the step projects only the commit the job checked out and never compares. Only when the person asks for pull request comments, add the pull request workflow ([Pull request comments](#pull-request-comments)) in a workflow of its own, never on this step.
-7. Add `trust: true` only for projections that need it, in a job with read-only permissions and no secrets. Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.
-8. Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests) and what it projects (below). Write it only once they agree; never change CI on your own.
-9. Commit only if they ask. After the change is merged, each push and pull request run uploads its commit’s extractions, which `projections compare --remote` and viewers compare.
+6. Pin the step the way the repository pins its other actions, as [Pin the Action](https://github.com/githubnext/projections/blob/main/docs/setup/pinning.md) explains. With a `.github/workflows/actions.lock`, propose running `gh actions-lock` after the change. Where its workflows pin actions to commit SHAs, pin the step to a release’s commit SHA and set `version` to that release. Otherwise use `@v0`, and tell the person it follows each v0 release and how to pin it. Where the repository pins its actions, call a pull request workflow you add by a release’s commit SHA too, since a lockfile doesn’t pin it.
+7. Keep the default shallow checkout: the step projects only the commit the job checked out and never compares. Only when the person asks for pull request comments, add the pull request workflow ([Pull request comments](#pull-request-comments)) in a workflow of its own, never on this step.
+8. Add `trust: true` only for projections that need it, in a job with read-only permissions and no secrets. Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.
+9. Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests) and what it projects (below). Write it only once they agree; never change CI on your own.
+10. Commit only if they ask. After the change is merged, each push and pull request run uploads its commit’s extractions, which `projections compare --remote` and viewers compare.
 
 Once you've [adopted](https://github.com/githubnext/projections/blob/main/docs/setup/quick-start.md#step-3-adopt-the-useful-ones) the
 projections worth keeping, wire them into CI so every pull request and push
@@ -43,6 +44,11 @@ page. If you'd rather wire it up yourself, read on.
 ```yaml
 - uses: githubnext/projections@v0
 ```
+
+`@v0` follows each v0 release, which then runs in your repository without your
+review. To run only a release you've reviewed, [pin the Action](https://github.com/githubnext/projections/blob/main/docs/setup/pinning.md): the
+steps with GitHub's workflow dependency lockfile, and the pull request workflow
+by a release's full commit SHA.
 
 Make sure the job's checkout doesn't persist credentials:
 
@@ -251,7 +257,9 @@ runner's OS and architecture from GitHub Releases and verifies its `.sha256`
 digest and its attestation, with no token
 ([where the CLI comes from](https://github.com/githubnext/projections/blob/main/docs/setup/action-cli.md#where-it-comes-from)). By default, it
 installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
-`v0` points to. A commit SHA, branch, or `@latest` installs the latest release.
+`v0` points to. A commit SHA, branch, or `@latest` installs the latest release,
+so a step [pinned to a commit SHA](https://github.com/githubnext/projections/blob/main/docs/setup/pinning.md#without-a-lockfile-a-commit-sha)
+sets `version`.
 
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
@@ -387,7 +395,7 @@ to the original repo-visualizer Action's `should_push`. Unchanged images don't
 create empty commits, nothing is pushed if the branch moved in the meantime, and
 commits made with `GITHUB_TOKEN` won't trigger recursive workflows. Set `branch`
 to commit them to a dedicated branch instead of the default branch. Embed them
-with a picture element so they adapt to the reader's theme:
+with a picture element so they adapt to the reader's color mode:
 
 ```html
 <picture>
@@ -547,11 +555,13 @@ pull request run's artifact with the base branch's, draws what changed and keeps
 one comment linking the images, each in a job with only the permission it needs,
 and never checks out or extracts the pull request. It needs only
 `contents: read`; an opt-in images step shows the images in the comment by
-committing them to a branch. [Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md)
-shows the workflow and what each job does, and
-[Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a Mermaid diagram
-instead. [Pull request artifacts](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-artifacts.md) adds an interactive
-viewer of each changed projection to the pull request's **Artifacts** tab.
+committing them to a branch. To pin it, call it by a release's
+[commit SHA](https://github.com/githubnext/projections/blob/main/docs/setup/pinning.md#the-pull-request-workflows-a-commit-sha).
+[Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md) shows the workflow and what
+each job does, and [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a
+Mermaid diagram instead. [Pull request artifacts](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-artifacts.md)
+adds an interactive viewer of each changed projection to the pull request's
+**Artifacts** tab.
 
 **Migrating from `comment: true`.** 0.8.0 removed the step's `comment` input,
 which posted the run's own summary, and a step that still sets it fails, showing

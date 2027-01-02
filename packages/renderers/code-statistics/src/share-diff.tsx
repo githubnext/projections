@@ -1,10 +1,10 @@
 import {ChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
-import {DonutCentre} from './centre.js'
+import {DonutCenter} from './center.js'
 import {DiffValue, StatNote} from './diff.js'
 import {donutSlice} from './timeline.js'
 import {ring, sliceSemantics, type RowPresentation} from './presentation.js'
 import type {Series} from './series.js'
-import {sliver, percentScale, donutCentre, diffRings} from './constants.js'
+import {sliver, percentScale, donutCenter, diffRings} from './constants.js'
 
 const percent = (amount: number, sum: number) => (sum > 0 ? Math.round((amount / sum) * percentScale) : 0)
 
@@ -53,7 +53,7 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
                   <path
                     className="stat-ring-slice before"
                     data-projections-edge=""
-                    d={donutSlice(donutCentre, diffRings.before.outer, diffRings.before.inner, before.start, before.end)}
+                    d={donutSlice(donutCenter, diffRings.before.outer, diffRings.before.inner, before.start, before.end)}
                     data-projections-category={item.id}
                     fill={item.color}
                   />
@@ -62,7 +62,7 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
                   <path
                     className="stat-ring-slice after"
                     data-projections-edge=""
-                    d={donutSlice(donutCentre, diffRings.after.outer, diffRings.after.inner, after.start, after.end)}
+                    d={donutSlice(donutCenter, diffRings.after.outer, diffRings.after.inner, after.start, after.end)}
                     data-projections-category={item.id}
                     fill={item.color}
                   />
@@ -71,7 +71,7 @@ function Rings({shown, total, totalBefore, totalAfter, p}: ShareProps) {
             )
           })}
       </svg>
-      <DonutCentre
+      <DonutCenter
         value={count(totalAfter)}
         compact={p.compact(totalAfter)}
         label={noun}

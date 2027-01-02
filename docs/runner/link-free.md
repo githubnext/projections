@@ -30,7 +30,7 @@ ignores the difference, since a read of either could find the other's file;
 point `TMPDIR` at a case-sensitive file system for such a revision. The copy is
 made for every run on a system the definition names, whatever version of its
 runtime the command starts, so name only the systems that need it
-([0072](../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+([0218](../../.decisions/0218-declared-paths-stay-in-the-repository.md)).
 
 ## Built-ins
 
@@ -42,9 +42,13 @@ from a copy on macOS and Windows, where PHP can't tell a file it opened from one
 a link led to
 ([the PHP SDK](../../packages/extractors/sdk-php/README.md#reading-the-revision)),
 and so does `jpa-schema`, written in Java, whose program the machine's Java
-runs, which may be 17 to 21. On Linux, and for a commit read from Git objects,
-nothing changes. The limits above hold: a copy over 50,000 files or the copy
-limit's bytes fails, saying to narrow it with `execution.scope`.
+runs, which may be 17 to 21, and `swift-public-api`, written in Swift, reads
+saved symbol graphs (`symbolGraphPath`) from one on Windows, where Foundation
+has no open that refuses a link
+([the Swift SDK](../../packages/extractors/sdk-swift/README.md#why-it-is-built-this-way)).
+On Linux, and for a commit read from Git objects, nothing changes. The limits
+above hold: a copy over 50,000 files or the copy limit's bytes fails, saying to
+narrow it with `execution.scope`.
 
 ## In the request
 

@@ -251,7 +251,7 @@
               "required": ["id", "status", "error", "changes", "projections", "cells"],
               "properties": {
                 "id": {"type": "string"},
-                "status": {"enum": ["running", "completed", "failed", "cancelled"]},
+                "status": {"enum": ["running", "completed", "failed", "canceled", "cancelled"]},
                 "error": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                 "changes": {
                   "type": "array",
@@ -1009,7 +1009,7 @@
       "required": ["id", "status", "outputs", "diagnostics"],
       "properties": {
         "id": {"type": "string"},
-        "status": {"enum": ["running", "completed", "failed", "cancelled"]},
+        "status": {"enum": ["running", "completed", "failed", "canceled", "cancelled"]},
         "outputs": {
           "type": "array",
           "items": {

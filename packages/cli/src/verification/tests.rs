@@ -1,5 +1,5 @@
 use super::{batch_item, enforce, overall, painted_enforce, rule_outcome, verification};
-use crate::colour::Paint;
+use crate::color::Paint;
 use serde_json::{Value, json};
 
 /// A failing verification with one result of each outcome, and every note a verification can carry.
@@ -144,7 +144,7 @@ fn a_rule_outcome_agrees_with_its_mark_and_names_the_exceptions_that_fail_it() {
 #[test]
 fn an_enforcement_is_coloured_only_when_asked() {
     let document = json!({"enforcement": "fail", "projections": [failing()]});
-    let painted = painted_enforce(&document, Paint::COLOUR);
+    let painted = painted_enforce(&document, Paint::COLOR);
     assert!(painted.starts_with("\x1b[31m✗\x1b[0m layers (.github/projections/layers.rules.yaml): \x1b[31mfail\x1b[0m\n"));
     assert!(painted.contains("      \x1b[2m· api depends on db. (excepted at /rules/0/exceptions/0)\x1b[0m\n"));
     assert!(painted.contains("  \x1b[33m!\x1b[0m size [advisory]"));

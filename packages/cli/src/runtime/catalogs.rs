@@ -11,8 +11,8 @@ use crate::{artifact, layout};
 impl Runner {
     /// `definition`'s catalogs in `revision` (`messages/<locale>.json` in its
     /// projection's folder), by locale, checked as [`Runner::scan`] checks
-    /// them; `None` when it has none, as a flat, built-in or trial definition
-    /// never does. They are recorded with its extractions
+    /// them; `None` when it has none, as a built-in or trial definition never
+    /// does. They are recorded with its extractions
     /// (`provenance.definitionCatalogs`), never in its digest.
     pub(super) fn definition_catalogs(&self, revision: &Revision, definition: &Value) -> Result<Option<Value>> {
         let Some((directory, id)) = catalogs_home(revision, definition) else {
@@ -25,19 +25,8 @@ impl Runner {
     /// Checks the catalogs of `file`, the definition of projection `id` in
     /// definition directory `directory`, against it: a definition's catalogs
     /// are part of it. Their error is a [`CatalogFailure`], which
-    /// [`invalid_file`] reports at the catalog's file. A flat definition has
-    /// none.
-    pub(super) fn check_catalogs(
-        &self,
-        revision: &Revision,
-        directory: &str,
-        file: &layout::DefinitionFile,
-        id: &str,
-        definition: &Value,
-    ) -> Result<()> {
-        if file.layout != layout::Layout::Folder {
-            return Ok(());
-        }
+    /// [`invalid_file`] reports at the catalog's file.
+    pub(super) fn check_catalogs(&self, revision: &Revision, directory: &str, id: &str, definition: &Value) -> Result<()> {
         self.read_catalogs(revision, directory, id, definition)?;
         Ok(())
     }

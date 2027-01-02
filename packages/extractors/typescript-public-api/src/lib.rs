@@ -22,7 +22,7 @@ pub fn descriptor() -> Descriptor {
         description: "TypeScript compiler public export model",
         schema: "api/v0",
         renderer: "api",
-        trust: Trust::None,
+        trust: Trust::WhenExecutingTools,
         access: projections_extractor_sdk::Access::Checkout,
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"tsconfig":"tsconfig.json path","tsconfigs":"Several tsconfig.json paths, instead of tsconfig","entrypoints":"Source paths, an export subpath-to-source map (null excludes a subpath, as in exports), or several packages' maps in an array"}),
@@ -33,8 +33,9 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
+/// Always: it loads the TypeScript compiler installed in the repository (`node_modules`), which is repository code.
 pub fn requires_trust(_inputs: &Value) -> bool {
-    false
+    true
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the

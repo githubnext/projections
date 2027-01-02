@@ -155,7 +155,9 @@ impl Workflow {
             "Its front matter can't be read, so gh-aw can't compile it: {}",
             reason.replace('`', "'")
         );
-        workflow.findings.push(finding_with("invalid", json!({"reason": reason}), message));
+        workflow
+            .findings
+            .push(finding_with("invalid", crate::lock::literal(json!({"reason": reason})), message));
         workflow.invalid = Some(reason.to_owned());
         workflow
     }

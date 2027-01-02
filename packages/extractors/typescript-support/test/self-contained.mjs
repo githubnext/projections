@@ -26,7 +26,9 @@ try {
     [],
     'The helper imports only Node.js built-ins',
   )
-  assert.doesNotMatch(text, /@githubnext\/projections-/u, 'No Projections npm packages are referenced')
+  // No Projections npm package is named as a module, even one loaded indirectly; prisma-schema's failures may name
+  // @githubnext/projections-prisma, which the helper bundles, in their words.
+  assert.doesNotMatch(text, /(["'\x60])@githubnext\/projections-[\w./-]*\1/u, 'No Projections npm packages are referenced')
 
   const helper = path.join(root, 'helper/extractor.mjs')
   await mkdir(path.dirname(helper), {recursive: true})

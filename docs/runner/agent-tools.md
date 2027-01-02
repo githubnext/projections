@@ -254,8 +254,8 @@ app's theme
 
 In Claude Code's Preview pane (the Claude app), `preview_start` only launches
 servers declared in `.claude/launch.json`. Have the agent add an entry that runs
-the viewer in the foreground on a fixed port with Claude's palette, start it,
-and navigate the Preview tab to the full URL printed by
+the viewer in the foreground on a fixed port in the claude theme, start it, and
+navigate the Preview tab to the full URL printed by
 `projections view show --theme claude` (the bare port only displays a prompt
 asking for the full link):
 
@@ -319,7 +319,7 @@ If an app embeds the viewer in its own browser pane—for instance, a custom age
 harness—it cannot push a theme the way the Copilot app or VS Code does, so the
 viewer's default whites and greys can clash with the surrounding UI. Instead,
 the agent can pass a **theme seed**: a small set of colors and font families for
-each color mode from which the viewer derives its full palette (stage, cards,
+each color mode from which the viewer derives its whole theme (stage, cards,
 bands, rules, focus ring, accent, and contrast-corrected change colors), just as
 it does for the Copilot app.
 

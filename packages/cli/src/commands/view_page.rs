@@ -36,7 +36,7 @@ pub async fn screenshot(
     );
     let mode = match color_mode {
         Some(color_mode) => color_mode.snapshot(),
-        None if defaults["theme"] == "dark" => crate::snapshot::ColorMode::Dark,
+        None if super::view_result::shown_color_mode(&defaults)? == Some("dark") => crate::snapshot::ColorMode::Dark,
         None => crate::snapshot::ColorMode::Light,
     };
     let size = |given: Option<u32>, key: &str, fallback: u32| {
@@ -61,7 +61,7 @@ pub async fn screenshot(
     eprintln!("Wrote {}", out.display());
     let projection = defaults["projection"].as_str().unwrap_or_default();
     if json_output {
-        let result = json!({"format": "projections.screenshot", "version": 0, "page": true, "viewer": name, "projection": projection, "theme": mode.name(), "colorMode": mode.name(),
+        let result = json!({"format": "projections.screenshot", "version": 1, "page": true, "viewer": name, "projection": projection, "colorMode": mode.name(),
             "width": width, "height": height, "notices": shot.notices, "bytes": shot.png.len()});
         println!("{result}");
     } else {

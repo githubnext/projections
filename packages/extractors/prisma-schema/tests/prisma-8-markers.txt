@@ -1,0 +1,18 @@
+# Whether a schema source is Prisma 8, as `is_prisma_8` (src/lib.rs) and @githubnext/projections-prisma's `isPrisma8`
+# both read it: each line is `marked` or `unmarked`, a tab, and the source as a JSON string.
+marked	"// use prisma-8"
+marked	"// use prisma-8\nmodel A {}"
+marked	"  //use   prisma-8\nmodel A {}"
+marked	"\uFEFF// use prisma-next"
+marked	"// use prisma-8 "
+marked	"\n\n// use prisma-8\t"
+marked	"// use prisma-next\r\n"
+unmarked	"// use prisma-80"
+unmarked	"/// use prisma-8"
+unmarked	"model A {}\n// use prisma-8"
+unmarked	"// useprisma-8"
+unmarked	"# use prisma-8"
+unmarked	"// use prisma-7"
+unmarked	"\u0085// use prisma-8"
+unmarked	"// use prisma-8\u0085"
+unmarked	""

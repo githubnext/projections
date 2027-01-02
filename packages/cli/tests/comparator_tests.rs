@@ -139,8 +139,8 @@ fn repository() -> tempfile::TempDir {
         if !comparator.is_null() {
             definition["comparator"] = comparator;
         }
-        fs::write(
-            root.join(format!(".projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".projections/{id}/projection.json")),
             serde_json::to_vec(&definition).unwrap(),
         )
         .unwrap();
@@ -396,7 +396,11 @@ fn revision_cases_extract_with_the_working_tree_definition_or_are_skipped() {
         let definition = json!({"id": "deps", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "extract.sh"], "sources": ["extract.sh"]},
             "comparator": "tools/priority.comparator.yaml"});
-        fs::write(root.join(".projections/deps.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+        crate::support::write(
+            root.join(".projections/deps/projection.json"),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
         git(root, &["add", "."]);
         git(root, &["commit", "--quiet", "-m", "Extractor"]);
         let (with_trust, _) = step(root, "deps", &["--trust"]);

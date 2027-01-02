@@ -149,6 +149,10 @@ pub fn report(error: &anyhow::Error) -> Value {
         if !stderr.is_empty() {
             report["stderr"] = json!(stderr);
         }
+        // Its summary as its SDK's messages, when the SDK said it in its own words.
+        if let Some(words) = crate::runtime::reported_words(error) {
+            report["words"] = words;
+        }
         return report;
     }
     if let Some(diagnostics) = engine_diagnostics(error) {

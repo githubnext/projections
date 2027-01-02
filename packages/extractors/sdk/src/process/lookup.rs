@@ -36,10 +36,12 @@ impl Lookup {
         }
     }
 
-    /// The file `program` starts as, run in `cwd` with `environment`: one with a directory as it is; a bare name found
+    /// The file `program` starts as, run in `cwd` with `environment`: one with a directory as it is under trust, and
+    /// without trust only as the absolute path it names from `cwd`, outside the examined repository, the directory it
+    /// runs in and this process's, and the checkout each of those is in ([`programs::named_path`]); a bare name found
     /// on the `PATH` it runs with ([`programs::path_of`]), outside relative directories, and without trust outside the
-    /// examined repository, the directory it runs in and this process's, and the checkout each of those is in, and on
-    /// Windows only as an `.exe`. Under trust, a batch file (`npm.cmd`) found on Windows runs as the runner starts one:
+    /// same directories, and on Windows only as an `.exe`. Under trust, a batch file (`npm.cmd`) found on Windows runs
+    /// as the runner starts one:
     /// with `NoDefaultCurrentDirectoryInExePath`, and its `PATH` without relative directories.
     /// A tool whose environment has no `PATH` at all is found on this process's own, by the same rules, as Rust's own
     /// lookup would find it there; an empty `PATH` searches nothing.
@@ -68,6 +70,20 @@ impl Lookup {
         fallback: Option<&std::ffi::OsStr>,
         windows: bool,
     ) -> std::io::Result<Found> {
+        let here = std::env::current_dir().ok();
+        self.find_here(program, cwd, environment, fallback, windows, here.as_deref())
+    }
+
+    /// [`Lookup::find_with`] for a process running in `here`, which a tool without trust is never started from.
+    pub(crate) fn find_here(
+        &self,
+        program: &str,
+        cwd: &Path,
+        environment: &BTreeMap<String, String>,
+        fallback: Option<&std::ffi::OsStr>,
+        windows: bool,
+        here: Option<&Path>,
+    ) -> std::io::Result<Found> {
         let as_written = || Found {
             program: PathBuf::from(program),
             environment: Vec::new(),
@@ -79,36 +95,42 @@ impl Lookup {
                 "{program} names a drive or a stream, which a tool never runs as without --trust: name the tool's .exe"
             )));
         }
-        if program.is_empty() || programs::has_directory(program) || (windows && program.contains(':')) {
+        if program.is_empty() || (self.trusted && programs::runs_as_written(program, windows)) {
             return Ok(as_written());
         }
         // Only a missing `PATH` falls back; an empty one, as any empty entry, searches nothing.
         let path = programs::path_of(environment, windows)
             .or_else(|| fallback.map(std::ffi::OsStr::to_os_string))
             .unwrap_or_default();
+        if programs::runs_as_written(program, windows) {
+            // Without trust, a path is started only outside the repository, by the absolute path checked; a batch file's
+            // own bare commands are never found there either.
+            let excluded = self.excluded(cwd, here);
+            let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
+            let found = programs::named_path(program, cwd, &excluded).map_err(|refused| match refused {
+                programs::Refused::Inside(reason) => missing(format!("{reason}: name one outside them, or pass --trust")),
+                programs::Refused::Unrunnable(reason) => missing(reason),
+            })?;
+            let environment = batch_environment(&found, &path, &excluded, windows);
+            return Ok(Found {
+                program: found,
+                environment,
+            });
+        }
         if self.trusted {
             let found = programs::search(program, &path, windows, Some(&[])).ok_or_else(|| {
                 missing(format!(
                     "{program} isn't on PATH outside relative directories, which are never searched for a tool: install it on PATH, or name its directory by its absolute path"
                 ))
             })?;
-            let batch = windows && programs::is_batch(&found.to_string_lossy());
-            let environment = if batch { batch_environment(&path, windows) } else { Vec::new() };
+            let environment = batch_environment(&found, &path, &[], windows);
             return Ok(Found {
                 program: found,
                 environment,
             });
         }
-        let here = std::env::current_dir().ok();
-        let places: Vec<&Path> = self
-            .repository
-            .iter()
-            .map(PathBuf::as_path)
-            .chain([cwd])
-            .chain(here.as_deref())
-            .collect();
-        let checkouts: Vec<PathBuf> = places.iter().map(|place| programs::enclosing_checkout(place)).collect();
-        let excluded: Vec<&Path> = places.iter().copied().chain(checkouts.iter().map(PathBuf::as_path)).collect();
+        let excluded = self.excluded(cwd, here);
+        let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let refused = || {
             missing(format!(
                 "{program} isn't on PATH outside the examined repository, the directory it runs in and relative directories, which a tool never runs from without --trust: install it elsewhere on PATH"
@@ -120,6 +142,14 @@ impl Lookup {
             program,
             environment: Vec::new(),
         })
+    }
+
+    /// The directories a tool run in `cwd` by a process running in `here` is never started from without trust: the
+    /// examined repository's, `cwd`, `here` whether or not it is in a checkout, and the checkout each of those is in
+    /// ([`programs::excluded_from`]).
+    fn excluded(&self, cwd: &Path, here: Option<&Path>) -> Vec<PathBuf> {
+        let places: Vec<&Path> = self.repository.iter().map(PathBuf::as_path).chain([cwd]).collect();
+        programs::excluded_from(&places, here)
     }
 }
 
@@ -138,10 +168,14 @@ fn untrusted_name(program: &str, windows: bool) -> Option<String> {
     }
 }
 
-/// What a batch file runs with on Windows: `NoDefaultCurrentDirectoryInExePath`, so `cmd.exe` never searches the
-/// directory it runs in for the bare commands it runs, and its `PATH` without relative directories.
-fn batch_environment(path: &std::ffi::OsStr, windows: bool) -> Vec<(String, String)> {
-    let kept = std::env::join_paths(programs::kept_directories(path, &[], windows))
+/// What `program` runs with when it is a batch file on `windows` (`.bat`, `.cmd`, in any case): `NoDefaultCurrentDirectoryInExePath`,
+/// so `cmd.exe` never searches the directory it runs in for the bare commands it runs, and its `PATH` without relative
+/// directories or one in `excluded`, so it never finds them in the repository either. Nothing for any other program.
+fn batch_environment(program: &Path, path: &std::ffi::OsStr, excluded: &[&Path], windows: bool) -> Vec<(String, String)> {
+    if !(windows && programs::is_batch(&program.to_string_lossy())) {
+        return Vec::new();
+    }
+    let kept = std::env::join_paths(programs::kept_directories(path, excluded, windows))
         .map(|kept| kept.to_string_lossy().into_owned())
         .unwrap_or_default();
     vec![

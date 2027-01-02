@@ -17,7 +17,7 @@ pub(super) const SHORTENED_START_CHARS: usize = 100;
 pub(super) const SHORTENED_MIN_SUMMARY_CHARS: usize = 40;
 
 /// What starts the sentence that ends every shared failure, saying where the whole error is ([`super::shared::pointer`]):
-/// the run's log in CI, else the file the CLI wrote it to (`.decisions/0034`).
+/// the run's log in CI, else the file the CLI wrote it to (`.decisions/0216`).
 pub(super) const WHOLE_ERROR: &str = "The whole error is in ";
 
 /// How a shared failure names the run's log: a CI job's log, linked when CI says where it is
@@ -34,7 +34,7 @@ pub(super) const UNREPORTED: &str =
 pub(super) const ENVELOPE_SUFFIX_STARTS: &[&str] = &[" First: ", " It didn't report why.", " The whole error is in "];
 
 /// What a process the runner stopped because the run was cancelled failed with.
-pub(super) const CANCELLED: &str = "Operation was cancelled";
+pub(super) const CANCELLED: &str = "Operation was canceled";
 
 /// The variable GitHub Actions sets to `true` in every job, where a line of a step's output can be a workflow command.
 pub(super) const GITHUB_ACTIONS: &str = "GITHUB_ACTIONS";
@@ -112,3 +112,13 @@ pub(super) const RESULT_WATCH_MS: u64 = 20;
 /// The smallest a container's per-file size limit (`--ulimit fsize`) is: what its `/tmp` tmpfs already holds, so the
 /// limit, there to bound the result directory, never bounds a file the container could write before.
 pub(super) const MIN_CONTAINER_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// How long the runner waits, once a process and every one in its group have ended, for their output to end: nothing
+/// left in a pipe takes longer to read. A pipe still open then is held by a process outside the group (a daemon it
+/// started, a credential helper), and waiting for it could last forever.
+pub(super) const READER_BOUND: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// How the runner resolves and matches a scope, as `projections check` records with each scope it verifies: a record
+/// made by another (a file input that held a directory of its name, a built-in's bracketed path read as a glob) no
+/// longer vouches for a scope. Raise it whenever resolving or matching a scope changes.
+pub(super) const SCOPE_RESOLUTION: u64 = 2;

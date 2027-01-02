@@ -118,7 +118,7 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     // On what it focuses, the most of it where it doesn't fit the view (a phone's view of jobs fanning out of a trigger):
     // the most of the jobs it names first (a diff's changed jobs), then of the jobs at the ends of the needs it names.
     const changed = focused.filter(box => named?.has(box.id))
-    const align = orientation === 'horizontal' ? 'top-left' : 'centre'
+    const align = orientation === 'horizontal' ? 'top-left' : 'center'
     return focused.length
       ? focusStart({cards: focused, changed}, area, drawnPadding, openingMargin, align, orientation)
       : contentStart(boxes, area, drawnPadding, openingMargin, align)

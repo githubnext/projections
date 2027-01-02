@@ -10,7 +10,7 @@ export interface ViewToolbarProps {
   props: Pick<
     VscodeProjectionViewProps,
     | 'toolbarStart'
-    | 'centreModes'
+    | 'centerModes'
     | 'actions'
     | 'comparator'
     | 'comparisonMade'

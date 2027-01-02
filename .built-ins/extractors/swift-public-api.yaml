@@ -1,7 +1,8 @@
 parts:
   extractors/swift-public-api:
-    library: [packages/extractors/swift-api]
-    entry: [packages/extractors/swift-public-api/src/lib.rs]
-    composition: defaults
-    conformance: packages/extractors/swift-api/tests/extend.rs
+    library: [packages/extractors/swift-api/Sources/ProjectionsSwiftAPI]
+    entry: [packages/extractors/swift-public-api/src/lib.rs, packages/extractors/swift-api/Sources/SwiftPublicAPI/main.swift]
+    runtime: packages/extractors/swift-runtime
+    composition: SwiftAPI.defaults
+    conformance: packages/extractors/swift-api/Tests/ProjectionsSwiftAPITests/ExtendTests.swift
 pending: []

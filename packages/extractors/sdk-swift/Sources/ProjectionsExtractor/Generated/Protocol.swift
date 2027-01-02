@@ -597,7 +597,8 @@ public struct Extraction: Codable, Hashable, Sendable {
 
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
     /// extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
-    /// notice. Part of the digest.
+    /// notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state
+    /// as a constraint: a schema never narrows within its major version.
     public var missingInputs: [String]?
 
     /// Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the

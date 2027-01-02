@@ -25,7 +25,17 @@ export interface PlacedEdgeLabel {
   label: EdgeLabel
   /** Its pill's box. */
   box: LabelBox
-  /** Where its text is centered: on its route, or beside it for a pill hung from its first letter. */
+  /**
+   * Where its text is centered: on its route, or beside it for a pill hung from its first letter. Every label
+   * `placeEdgeLabels` places has it; it is optional only so a label made with `centre` alone stays valid until 0.17.0,
+   * which makes it required.
+   */
+  center?: Point
+  /**
+   * `center` under its earlier, UK spelling.
+   *
+   * @deprecated Use `center` (deprecations: renderer-uk-names).
+   */
   centre: Point
   /** The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. */
   anchor: Point
@@ -194,12 +204,12 @@ export interface EdgeLabelObstacles {
 export function placeEdgeLabels(
   requests: readonly EdgeLabelRequest[],
   obstacles: EdgeLabelObstacles,
-): {placed: PlacedEdgeLabel[]; hidden: EdgeLabel[]} {
+): {placed: (PlacedEdgeLabel & {center: Point})[]; hidden: EdgeLabel[]} {
   const {gap, sampleSpacing, endClearance, borderClearance} = edgeLabelMetrics
   const measure = obstacles.measure ?? estimate
   const outlines = obstacles.outlines ?? []
   const samples = [...obstacles.lines].map(([key, route]) => ({key, points: sampleSpline(route, sampleSpacing)}))
-  const placed: PlacedEdgeLabel[] = []
+  const placed: (PlacedEdgeLabel & {center: Point})[] = []
   const order = requests.toSorted((a, b) => a.label.key.localeCompare(b.label.key))
   const {frame} = obstacles
   const fits = (box: LabelBox, own: ReadonlySet<string>, clearance = 0) =>
@@ -263,13 +273,13 @@ function pillAt(
   label: Pick<EdgeLabel, 'parts'>,
   measure: TextMeasure,
   scale: number | undefined,
-): ((anchor: Point, hang: number) => Omit<PlacedEdgeLabel, 'label'>) & {size: {width: number; height: number}} {
+): ((anchor: Point, hang: number) => Omit<PlacedEdgeLabel, 'label'> & {center: Point}) & {size: {width: number; height: number}} {
   const size = pillSize(label, measure, scale)
   const shift = hangShift(label, size, measure)
   const at = (anchor: Point, hang: number) => {
-    const centre = {x: anchor.x + shift * hang, y: anchor.y}
-    const box = {x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), ...size}
-    return {centre, anchor, hang, box}
+    const center = {x: anchor.x + shift * hang, y: anchor.y}
+    const box = {x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2), ...size}
+    return {center, centre: center, anchor, hang, box}
   }
   return Object.assign(at, {size})
 }

@@ -39,7 +39,7 @@ interface ControlBase {
 /**
  * A setting the host draws for the renderer. By `type`:
  *
- * - `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labelled), `default` among
+ * - `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labeled), `default` among
  *   them; its value is the chosen `value`.
  * - `toggle`: a boolean, `default` on or off.
  * - `range`: a number from `min` to `max` (`min < max`) in `step` increments (`step > 0`), `default` within them,

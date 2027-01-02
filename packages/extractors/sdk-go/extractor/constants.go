@@ -6,6 +6,9 @@ import "regexp"
 // reason is one line someone reads, and the failure report stays well inside the runner's bound.
 const maxSummaryChars = 1000
 
+// maxWords is the most messages a failure's words have, as the schemas allow one words list (maxWordsMessages).
+const maxWords = 4
+
 // maxHeldErrors is how many errors a failure's summary searches an error's tree for a failure or a failed program.
 const maxHeldErrors = 256
 
@@ -30,7 +33,7 @@ var genericErrors = []string{"*errors.errorString", "*fmt.wrapError", "*fmt.wrap
 var typeName = regexp.MustCompile(`^[*\[\]A-Za-z0-9_./]{1,128}$`)
 
 // Summaries is what a failure report's summary shares of an error the extractor didn't report with [Fail]
-// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+// (.decisions/0216-shared-summaries-hold-authored-words.md). Either way the whole error goes to stderr, the run's log
 // the summary points to.
 type Summaries int
 

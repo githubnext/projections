@@ -11,12 +11,14 @@ mod reads;
 mod relations;
 mod select;
 mod values;
+mod words;
 
 pub use completeness::Completeness;
 
 use super::cel::{TableKeys, cel, root, run};
 use super::model::*;
 use cel::{Context, Value as Cel};
+use projections_engine::messages::Message;
 use projections_engine::utf16_cmp;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -33,6 +35,8 @@ pub const MAX_VIOLATIONS: usize = 10_000;
 pub struct Violation {
     pub keys: Value,
     pub message: String,
+    /// A generated message's ID and arguments, which `message` is the English of; none for a rule's own `message`.
+    pub words: Option<Message>,
     pub entities: Vec<String>,
     pub relationships: Vec<String>,
     /// The relationships' indexes, for an exception's `via`.
@@ -106,22 +110,6 @@ fn code(text: &str) -> String {
     }
     out.push('`');
     out
-}
-
-/// A value as prose: a string as code, anything else as code of its JSON.
-fn value_code(value: &Value) -> String {
-    match value {
-        Value::String(text) => code(text),
-        other => code(&other.to_string()),
-    }
-}
-
-fn and_list(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [init @ .., last] => format!("{} and {last}", init.join(", ")),
-    }
 }
 
 /// What generated messages call each entity: its label, as a person knows it, unless it could be mistaken for
@@ -269,15 +257,19 @@ impl Subject<'_> {
         pairs
     }
 
-    /// What relates `source` to `target` through the relationships at `indexes`, as a clause: `` `a` depends on `b` ``,
-    /// with `suffix` after the target (`relations::clause`).
-    pub(super) fn relation(&self, source: usize, target: usize, indexes: &[usize], suffix: &str) -> String {
+    /// The relation message `id` for `source` and `target`, related through the relationships at `indexes`: the
+    /// entities' names, the kind it is worded by (`relations::worded_kind`) and every kind.
+    pub(super) fn relation(&self, id: &'static str, source: usize, target: usize, indexes: &[usize]) -> Message {
         let kinds: BTreeSet<&str> = indexes
             .iter()
             .map(|&index| self.relationships[index]["kind"].as_str().unwrap_or_default())
             .collect();
         let kinds: Vec<&str> = kinds.into_iter().collect();
-        relations::clause(&code(self.entity_name(source)), &code(self.entity_name(target)), &kinds, suffix)
+        Message::new(id)
+            .arg("source", self.entity_name(source))
+            .arg("target", self.entity_name(target))
+            .arg("kind", relations::worded_kind(&kinds))
+            .arg("kinds", kinds)
     }
 
     /// One violation between a pair of entities. `path` is the entities from `source` to `target` a `never` rule
@@ -289,7 +281,7 @@ impl Subject<'_> {
         target: usize,
         indexes: Vec<usize>,
         path: Option<&[usize]>,
-        message: String,
+        message: Message,
     ) -> Result<Violation, String> {
         let from = self.entity_id(source).to_owned();
         let to = self.entity_id(target).to_owned();
@@ -299,30 +291,29 @@ impl Subject<'_> {
         if let Some(path) = &path {
             variables.push(("path", path));
         }
-        let message = self.custom_message(rule, &keys, &variables, message)?;
+        let (message, words) = self.custom_message(rule, &keys, &variables, message)?;
         Ok(Violation {
             keys,
             message,
+            words,
             entities: if from == to { vec![from] } else { vec![from, to] },
             relationships: indexes.iter().map(|&index| self.relationship_id(index)).collect(),
             indexes,
         })
     }
 
-    /// A rule's own `message`, when it has one, in place of the generated one.
+    /// A rule's own `message`, when it has one, in place of the generated one, which is otherwise said in English
+    /// and kept as words.
     pub(super) fn custom_message(
         &self,
         rule: &Rule,
         keys: &Value,
         variables: &[(&str, &Cel)],
-        generated: String,
-    ) -> Result<String, String> {
+        generated: Message,
+    ) -> Result<(String, Option<Message>), String> {
         let Some(message) = &rule.message else {
-            return Ok(generated);
+            return Ok((words::english(&generated)?, Some(generated)));
         };
-        if matches!(rule.body, Body::Must { .. }) {
-            return Ok(generated);
-        }
         let violation = cel(keys);
         let mut bound: Vec<(&str, &Cel)> = vec![("violation", &violation)];
         bound.extend_from_slice(variables);
@@ -334,7 +325,7 @@ impl Subject<'_> {
         }
         match run(&self.scope, &bound, message)? {
             Cel::String(text) if text.trim().is_empty() => Err(format!("The rule's message `{}` returned an empty string", message.source)),
-            Cel::String(text) => Ok(text.as_ref().clone()),
+            Cel::String(text) => Ok((text.as_ref().clone(), None)),
             other => Err(format!("The rule's message returned {:?}, not a string", other.type_of())),
         }
     }

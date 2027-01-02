@@ -24,7 +24,7 @@ type Style = CSSProperties & Record<`--${string}`, string | number>
 
 const diffCache = new WeakMap<ComparisonModel, Map<string, OutputDiff>>()
 
-/** A changed line's marker: its change's icon (decision 0044: never a text `−` or `+`). */
+/** A changed line's marker: its change's icon (packages/renderers/README.md#change-marks: never a text `−` or `+`). */
 const marks: Partial<Record<LineKind, 'added' | 'removed'>> = {delete: 'removed', insert: 'added'}
 const spoken: Record<LineKind, string> = {equal: '', delete: 'Removed: ', insert: 'Added: '}
 

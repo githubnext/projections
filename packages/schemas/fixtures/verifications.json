@@ -57,7 +57,22 @@
               "from": "ui-admin",
               "message": "`ui-admin` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
               "reason": "The admin console reads the database until it moves to the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-admin",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -71,7 +86,22 @@
               },
               "from": "ui-dashboard",
               "message": "`ui-dashboard` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-dashboard",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -89,7 +119,22 @@
                 "exception": "/rules/0/exceptions/1",
                 "why": "a relationship of the violation is outside the entry's `via`"
               },
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-reports",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -103,7 +148,22 @@
               },
               "from": "ui-settings",
               "message": "`ui-settings` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-settings",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -138,7 +198,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "fs"
+              "value": "fs",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "fs"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "api",
@@ -154,7 +229,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "ui-settings",
@@ -166,7 +256,22 @@
               },
               "field": "data.capabilities",
               "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "ui-settings",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -203,7 +308,22 @@
               "from": "api",
               "message": "`api` depends on `db` directly (few-dependencies). The API depends on little.",
               "reason": "The API needs the database and nothing else.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The API depends on little.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "few-dependencies",
+                    "source": "api",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -268,7 +388,19 @@
                 "db",
                 "worker"
               ],
-              "message": "`db` and `worker` form a cycle (acyclic)."
+              "message": "`db` and `worker` form a cycle (acyclic).",
+              "words": [
+                {
+                  "args": {
+                    "members": [
+                      "db",
+                      "worker"
+                    ],
+                    "rule": "acyclic"
+                  },
+                  "id": "rules.cycle"
+                }
+              ]
             }
           ]
         }
@@ -338,7 +470,22 @@
               "from": "ui-admin",
               "message": "`ui-admin` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
               "reason": "The admin console reads the database until it moves to the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-admin",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -352,7 +499,22 @@
               },
               "from": "ui-dashboard",
               "message": "`ui-dashboard` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-dashboard",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -370,7 +532,22 @@
                 "exception": "/rules/0/exceptions/1",
                 "why": "a relationship of the violation is outside the entry's `via`"
               },
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-reports",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -384,7 +561,22 @@
               },
               "from": "ui-settings",
               "message": "`ui-settings` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-settings",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -419,7 +611,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "fs"
+              "value": "fs",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "fs"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "api",
@@ -435,7 +642,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "ui-settings",
@@ -447,7 +669,22 @@
               },
               "field": "data.capabilities",
               "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "ui-settings",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -484,7 +721,22 @@
               "from": "api",
               "message": "`api` depends on `db` directly (few-dependencies). The API depends on little.",
               "reason": "The API needs the database and nothing else.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The API depends on little.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "few-dependencies",
+                    "source": "api",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -542,7 +794,19 @@
                 "db",
                 "worker"
               ],
-              "message": "`db` and `worker` form a cycle (acyclic)."
+              "message": "`db` and `worker` form a cycle (acyclic).",
+              "words": [
+                {
+                  "args": {
+                    "members": [
+                      "db",
+                      "worker"
+                    ],
+                    "rule": "acyclic"
+                  },
+                  "id": "rules.cycle"
+                }
+              ]
             }
           ]
         }
@@ -609,7 +873,22 @@
               "from": "ui-admin",
               "message": "`ui-admin` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
               "reason": "The admin console reads the database until it moves to the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-admin",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -623,7 +902,22 @@
               },
               "from": "ui-dashboard",
               "message": "`ui-dashboard` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-dashboard",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -641,7 +935,22 @@
                 "exception": "/rules/0/exceptions/1",
                 "why": "a relationship of the violation is outside the entry's `via`"
               },
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-reports",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -655,7 +964,22 @@
               },
               "from": "ui-settings",
               "message": "`ui-settings` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-settings",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -690,7 +1014,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "fs"
+              "value": "fs",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "fs"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "api",
@@ -706,7 +1045,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "ui-settings",
@@ -718,7 +1072,22 @@
               },
               "field": "data.capabilities",
               "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "ui-settings",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -753,7 +1122,22 @@
               "from": "api",
               "message": "`api` depends on `db` directly (few-dependencies). The API depends on little.",
               "reason": "The API needs the database and nothing else.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The API depends on little.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "few-dependencies",
+                    "source": "api",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -818,7 +1202,19 @@
                 "db",
                 "worker"
               ],
-              "message": "`db` and `worker` form a cycle (acyclic)."
+              "message": "`db` and `worker` form a cycle (acyclic).",
+              "words": [
+                {
+                  "args": {
+                    "members": [
+                      "db",
+                      "worker"
+                    ],
+                    "rule": "acyclic"
+                  },
+                  "id": "rules.cycle"
+                }
+              ]
             }
           ]
         }
@@ -878,7 +1274,22 @@
               "from": "ui-admin",
               "message": "`ui-admin` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
               "reason": "The admin console reads the database until it moves to the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-admin",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -892,7 +1303,22 @@
               },
               "from": "ui-dashboard",
               "message": "`ui-dashboard` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-dashboard",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -910,7 +1336,22 @@
                 "exception": "/rules/0/exceptions/1",
                 "why": "a relationship of the violation is outside the entry's `via`"
               },
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-reports",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             },
             {
               "evidence": {
@@ -924,7 +1365,22 @@
               },
               "from": "ui-settings",
               "message": "`ui-settings` depends on `db` directly (ui-never-uses-db). The UI reaches the database only through the API.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The UI reaches the database only through the API.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "ui-never-uses-db",
+                    "source": "ui-settings",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -959,7 +1415,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "fs"
+              "value": "fs",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "fs"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "api",
@@ -975,7 +1446,22 @@
                 "exception": "/rules/1/exceptions/0",
                 "why": "2 violations on `api`, more than the budget of 1"
               },
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "api",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             },
             {
               "entity": "ui-settings",
@@ -987,7 +1473,22 @@
               },
               "field": "data.capabilities",
               "message": "`ui-settings` has `net` in `data.capabilities`, one of `fs` and `net` (no-network).",
-              "value": "net"
+              "value": "net",
+              "words": [
+                {
+                  "args": {
+                    "entity": "ui-settings",
+                    "field": "data.capabilities",
+                    "listed": [
+                      "fs",
+                      "net"
+                    ],
+                    "rule": "no-network",
+                    "value": "net"
+                  },
+                  "id": "rules.value-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -1022,7 +1523,22 @@
               "from": "api",
               "message": "`api` depends on `db` directly (few-dependencies). The API depends on little.",
               "reason": "The API needs the database and nothing else.",
-              "to": "db"
+              "to": "db",
+              "words": [
+                {
+                  "args": {
+                    "description": "The API depends on little.",
+                    "kind": "depends",
+                    "kinds": [
+                      "depends"
+                    ],
+                    "rule": "few-dependencies",
+                    "source": "api",
+                    "target": "db"
+                  },
+                  "id": "rules.relation-forbidden"
+                }
+              ]
             }
           ]
         },
@@ -1087,7 +1603,19 @@
                 "db",
                 "worker"
               ],
-              "message": "`db` and `worker` form a cycle (acyclic)."
+              "message": "`db` and `worker` form a cycle (acyclic).",
+              "words": [
+                {
+                  "args": {
+                    "members": [
+                      "db",
+                      "worker"
+                    ],
+                    "rule": "acyclic"
+                  },
+                  "id": "rules.cycle"
+                }
+              ]
             }
           ]
         }

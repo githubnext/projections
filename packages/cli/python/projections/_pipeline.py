@@ -57,7 +57,10 @@ def guarantees(extractor: str, **keys: str) -> Any:
     """An extractor's guarantees, to export as constants beside its stage names: each of `keys` under `extractor`, so
     `guarantees("prisma", TABLES_READ="tables-read").TABLES_READ` is `"prisma/guarantee/tables-read"`. Name each for the
     state it promises (`tables-read`, not `tables`), and document what holds once it's given. Fails, with the SDK
-    contract's words, on an extractor or name that isn't lowercase words joined by hyphens."""
+    contract's words, on an extractor or name that isn't lowercase words joined by hyphens, even with no names."""
+    # Checked on its own, so an extractor with no guarantees yet is still checked; the message then names no guarantee.
+    if not isinstance(extractor, str) or not _NAME.match(extractor):
+        raise ValueError(_say("guarantee_name", extractor=extractor, name=""))
     values = {constant: guarantee(extractor, key) for constant, key in keys.items()}
     names = namedtuple("Guarantees", list(keys))  # noqa: PYI024 - its fields are the caller's constants
     return names(**values)

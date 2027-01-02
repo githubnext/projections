@@ -98,6 +98,9 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual((names.TABLES_READ, names.USES_DRAWN), ("prisma/guarantee/tables-read", "prisma/guarantee/uses-drawn"))
         with self.assertRaisesRegex(ValueError, "not `prisma` and `TablesRead`"):
             projections.guarantees("prisma", TABLES_READ="TablesRead")
+        for extractor in ("Prisma", ""):
+            with self.assertRaisesRegex(ValueError, f"not `{extractor}` and ``"):
+                projections.guarantees(extractor)
 
     def test_a_replacement_keeps_every_check_the_stage_it_replaces_declares(self):
         stripped = projections.guarantee("typescript-public-api", "internal-stripped")

@@ -228,7 +228,7 @@ def guarantees(extractor: str, **keys: str) -> Any
 An extractor's guarantees, to export as constants beside its stage names: each of `keys` under `extractor`, so
 `guarantees("prisma", TABLES_READ="tables-read").TABLES_READ` is `"prisma/guarantee/tables-read"`. Name each for the
 state it promises (`tables-read`, not `tables`), and document what holds once it's given. Fails, with the SDK
-contract's words, on an extractor or name that isn't lowercase words joined by hyphens.
+contract's words, on an extractor or name that isn't lowercase words joined by hyphens, even with no names.
 
 ### `log`
 

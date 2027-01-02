@@ -85,9 +85,13 @@ a wrapper skips the stage it wraps: a replacement that gives a guarantee without
 a check of its own keeps the replaced stage's. Without a check, the stage's
 declaration is what the pipeline relies on. A stage that declares none is
 checked for none. Rust's `pipeline::Guarantee`
-(`Guarantee::new(extractor, name)`, `.checked(…)`, `Stage::gives` and
-`Stage::needs`) implements it, and the conformance suite's `guarantees` family
-holds each SDK that declares the tier to it.
+(`Guarantee::new(extractor, name)`, `Guarantee::from_value(value)`,
+`.checked(…)`, `Stage::gives` and `Stage::needs`) implements it, and the
+conformance suite's `guarantees` family holds each SDK that declares the tier to
+it. A Starlark script declares them alike, with
+`stage(name, run, needs = [...], gives = [...])`, and a built-in's module
+exports its guarantees as `GUARANTEES`; the Starlark crate's own test runs the
+same family.
 
 An **entry** is a named starting point and the steps it runs. A stage adds it
 before the stage that reaches it; a late addition is an error. A **graph**

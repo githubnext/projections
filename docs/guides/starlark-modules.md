@@ -319,19 +319,23 @@ def owners(context):
   `scip.REFERENCES` and `scip.GRAPH`; a factory for each
   (`scip.index(index = None, indexer = None, root = None)`,
   `scip.documents(root = None)`, `scip.definitions()`, `scip.references()`,
-  `scip.graph()`); and `scip.VERSION`. An index stage runs the indexer only as
-  the definition's `inputs.indexer` and `inputs.root` say.
+  `scip.graph()`); its guarantees, `scip.GUARANTEES.INDEX_READ`,
+  `DOCUMENTS_READ`, `DEFINITIONS_FOUND`, `REFERENCES_FOUND` and `GRAPH_DRAWN`
+  (checked: every connection is drawn), which its stages give in that order,
+  each stage needing the one before; and `scip.VERSION`. An index stage runs the
+  indexer only as the definition's `inputs.indexer` and `inputs.root` say.
 - **The context** is the graph context the lockfile readers share (above), over
-  the files and which refers to which, after `scip.GRAPH`. What the index says
-  of a reference (`references`, `symbolCount`, `symbols`) stays as it says it,
-  and only the index draws a `references` relationship.
+  the files and which refers to which, after a stage that gives
+  `scip.GUARANTEES.GRAPH_DRAWN`. What the index says of a reference
+  (`references`, `symbolCount`, `symbols`) stays as it says it, and only the
+  index draws a `references` relationship.
 
 ```python
 load("@projections/scip", "scip")
 load("@projections/sdk/extractor", "stage")
 
 def pipeline(options, inputs):
-    return scip.defaults(options).after(scip.GRAPH, stage("acme/owners", owners))
+    return scip.defaults(options).after(scip.GRAPH, stage("acme/owners", owners, needs = [scip.GUARANTEES.GRAPH_DRAWN]))
 
 def owners(context):
     for file in context.entities(kind = "file"):
@@ -350,12 +354,16 @@ def owners(context):
   `counts.defaults(options)`; the stage names `counts.FILES`, `counts.COUNTS`,
   `counts.LANGUAGES` and `counts.ENTITIES`; a factory for each
   (`counts.files(include = None, exclude = None, default_excludes = None, languages = None, tests = None)`,
-  `counts.counts()`, `counts.languages()`, `counts.entities()`); and
-  `counts.VERSION`. The files stage's factory reads its options as the
-  definition's inputs of the same names, and selects only among the files the
-  built-in reads.
+  `counts.counts()`, `counts.languages()`, `counts.entities()`); its guarantees,
+  `counts.GUARANTEES.FILES_SELECTED`, `FILES_COUNTED`, `LANGUAGES_ADDED_UP`
+  (checked: every counted file's language is added up) and `ENTITIES_DRAWN`
+  (checked: every language is drawn), which its stages give in that order, each
+  stage needing the one before; and `counts.VERSION`. The files stage's factory
+  reads its options as the definition's inputs of the same names, and selects
+  only among the files the built-in reads.
 - **The context** is its own, and what it can do depends on where the stage
-  runs. Each read returns copies:
+  runs: after `COUNTS` means after a stage that gives
+  `counts.GUARANTEES.FILES_COUNTED`, and so on. Each read returns copies:
 
 | Method                         | Where the stage runs                 | What it does                                                                                                                                           |
 | ------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -430,9 +438,12 @@ checks each program and keys its cache by them; a script that gives
 - **`load("@projections/command-results", "results")`** gives
   `results.defaults(options)`; the stage names `results.COMMANDS`, `results.RUN`
   and `results.ENTITIES`; a factory for each (`results.commands()`,
-  `results.run()`, `results.entities()`); and `results.VERSION`.
-- **The context** is its own, over what each command printed, after
-  `results.RUN`. Each read returns copies:
+  `results.run()`, `results.entities()`); its guarantees,
+  `results.GUARANTEES.COMMANDS_READ`, `OUTPUTS_CAPTURED` (checked: every command
+  has an output, so a stage in place of the run stage can't pass for it) and
+  `OUTPUTS_DRAWN` (checked: every output is drawn); and `results.VERSION`.
+- **The context** is its own, over what each command printed, after a stage that
+  gives `results.GUARANTEES.OUTPUTS_CAPTURED`. Each read returns copies:
 
 | Method                   | Where the stage runs           | What it does                                                                                                                 |
 | ------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |

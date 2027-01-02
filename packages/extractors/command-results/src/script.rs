@@ -8,13 +8,16 @@
 //! definition names them. After the run stage, its context reads each output, replaces its text (checked as a command's
 //! own output is), sets values of its own, leaves one out, and reports warnings.
 
-use crate::pipeline::{Pipeline, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, commands, entities, run_stage};
-use crate::{Captured, Command, check_output, extract, options, read_commands};
+use crate::pipeline::{
+    GUARANTEE_COMMANDS_READ, GUARANTEE_OUTPUTS_CAPTURED, GUARANTEE_OUTPUTS_DRAWN, Pipeline, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN,
+    Stage, commands, defaults, entities, guarantees, run_stage,
+};
+use crate::{Captured, Command, Options, check_output, extract, options, read_commands};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Diagnostic};
 use projections_extractor_starlark::{
-    Binding, Composed, Runtime, builtin_stage, compose, literal_to_starlark, new_pipeline, parsed, runs_as_defined, to_data, to_json,
-    to_starlark,
+    Binding, Composed, Declared, Given, Runtime, builtin_stage, compose, declared_by, export_guarantees, literal_to_starlark, make_stages,
+    new_pipeline, parsed, runs_as_defined, to_data, to_json, to_starlark,
 };
 use serde_json::{Value as Json, json};
 use starlark::any::ProvidesStaticType;
@@ -42,8 +45,27 @@ pub const BINDING: Binding = Binding {
     module: SCRIPT_MODULE,
     symbol: "results",
     version: SCRIPT_VERSION,
-    members: results_module,
+    members,
+    declarations,
 };
+
+/// The members of `results`: the module's, and the guarantees its stages give.
+fn members(builder: &mut GlobalsBuilder) {
+    results_module(builder);
+    export_guarantees(
+        builder,
+        &[
+            ("COMMANDS_READ", GUARANTEE_COMMANDS_READ),
+            ("OUTPUTS_CAPTURED", GUARANTEE_OUTPUTS_CAPTURED),
+            ("OUTPUTS_DRAWN", GUARANTEE_OUTPUTS_DRAWN),
+        ],
+    );
+}
+
+/// What the built-in's stages give and need.
+fn declarations() -> Vec<Declared> {
+    declared_by(&defaults(&Options::default()))
+}
 
 /// The values the entities stage draws on an output from what its command printed and how the definition presents it:
 /// never a script's to set as a value (`text` changes through `text`).
@@ -70,22 +92,9 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let inputs = crate::options::script_inputs(definition);
     let options = json!({"commands": inputs.get("commands").cloned().unwrap_or(Json::Null)});
     let (stages, runtime) = compose(script, &BINDING, &options, &inputs)?;
-    // A stage after the run stage reads what it captured, and once the entities stage has run, it's drawn: a pipeline
-    // may leave either out, so each is whether that stage ran.
-    let (mut captured, mut drawn) = (false, false);
-    let mut made_stages = Vec::with_capacity(stages.len());
-    for stage in stages {
-        let named = |wanted: &str| matches!(&stage, Composed::Builtin { name, .. } if name == wanted);
-        let (runs, draws) = (named(STAGE_RUN), named(STAGE_ENTITIES));
-        let window = match (captured, drawn) {
-            (false, _) => Window::BeforeRun,
-            (true, false) => Window::Captured,
-            (true, true) => Window::Drawn,
-        };
-        made_stages.push(made(stage, &runtime, window, &defined)?);
-        captured |= runs;
-        drawn |= draws;
-    }
+    // A stage after one that captures the outputs reads them, and once one draws them, they're drawn: each is what a
+    // stage before it gave, not which stages ran.
+    let made_stages = make_stages(stages, &guarantees(), |stage, given| made(stage, &runtime, window(given), &defined))?;
     let pipeline = Pipeline::from(made_stages);
     let extraction = extract(cx, |_| pipeline);
     for warning in runtime.take_warnings() {
@@ -94,12 +103,23 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     extraction
 }
 
+/// The window of a stage after the stages that gave `given`.
+fn window(given: &Given) -> Window {
+    if !given.has(GUARANTEE_OUTPUTS_CAPTURED) {
+        Window::BeforeRun
+    } else if given.has(GUARANTEE_OUTPUTS_DRAWN) {
+        Window::Drawn
+    } else {
+        Window::Captured
+    }
+}
+
 /// The stage `composed` names: one of the built-in's own, made by its factory, or the script's, run over the context in
 /// `window`.
 fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window, defined: &[Command]) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options, defined),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |results| {
@@ -208,7 +228,7 @@ fn host<'a, 'e>(eval: &'a mut Evaluator<'_, '_, 'e>) -> anyhow::Result<&'a mut H
         .and_then(|extra| extra.downcast_mut::<Host<'e>>())
         .ok_or_else(|| anyhow!("The context is only usable while its stage runs"))?;
     if host.window == Window::BeforeRun {
-        bail!("What each command printed is captured by {STAGE_RUN}: put this stage after it");
+        bail!("What each command printed is captured by {STAGE_RUN}, which gives {GUARANTEE_OUTPUTS_CAPTURED}: put this stage after it");
     }
     Ok(host)
 }

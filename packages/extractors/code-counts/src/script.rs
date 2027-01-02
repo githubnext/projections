@@ -8,12 +8,16 @@
 //! languages stage it adds a value of its own to a language. Its context reads the files, their counts and the
 //! languages as plain dicts and lists (copies).
 
-use crate::pipeline::{Pipeline, STAGE_COUNTS, STAGE_ENTITIES, STAGE_FILES, STAGE_LANGUAGES, Stage, counts, entities, files, languages};
+use crate::pipeline::{
+    GUARANTEE_ENTITIES_DRAWN, GUARANTEE_FILES_COUNTED, GUARANTEE_FILES_SELECTED, GUARANTEE_LANGUAGES_ADDED_UP, Pipeline, STAGE_COUNTS,
+    STAGE_ENTITIES, STAGE_FILES, STAGE_LANGUAGES, Stage, counts, defaults, entities, files, guarantees, languages,
+};
 use crate::{Counted, File, Options, Tally, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Diagnostic};
 use projections_extractor_starlark::{
-    Binding, Composed, Runtime, builtin_stage, compose, literal_to_starlark, new_pipeline, parsed, to_data, to_json, to_starlark,
+    Binding, Composed, Declared, Given, Runtime, builtin_stage, compose, declared_by, export_guarantees, literal_to_starlark, make_stages,
+    new_pipeline, parsed, to_data, to_json, to_starlark,
 };
 use serde_json::{Map, Value as Json, json};
 use starlark::any::ProvidesStaticType;
@@ -42,8 +46,28 @@ pub const BINDING: Binding = Binding {
     module: SCRIPT_MODULE,
     symbol: "counts",
     version: SCRIPT_VERSION,
-    members: counts_module,
+    members,
+    declarations,
 };
+
+/// The members of `counts`: the module's, and the guarantees its stages give.
+fn members(builder: &mut GlobalsBuilder) {
+    counts_module(builder);
+    export_guarantees(
+        builder,
+        &[
+            ("FILES_SELECTED", GUARANTEE_FILES_SELECTED),
+            ("FILES_COUNTED", GUARANTEE_FILES_COUNTED),
+            ("LANGUAGES_ADDED_UP", GUARANTEE_LANGUAGES_ADDED_UP),
+            ("ENTITIES_DRAWN", GUARANTEE_ENTITIES_DRAWN),
+        ],
+    );
+}
+
+/// What the built-in's stages give and need.
+fn declarations() -> Vec<Declared> {
+    declared_by(&defaults(&Options::default()))
+}
 
 /// The inputs the files stage reads, which a script's `pipeline` receives as its options.
 const OPTION_NAMES: [&str; 5] = ["include", "exclude", "defaultExcludes", "languages", "tests"];
@@ -91,19 +115,12 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     options(definition)?;
     let inputs = crate::options::script_inputs(definition);
     let (stages, runtime) = compose(script, &BINDING, &options_json(&inputs), &inputs)?;
-    // The latest built-in stage that has run, which closes what the ones before it read, and each that has: a pipeline
-    // may leave one out, so a later stage isn't proof that an earlier one ran.
-    let (mut window, mut ran) = (Window::BeforeFiles, Ran::default());
-    let mut made_stages = Vec::with_capacity(stages.len());
-    for stage in stages {
-        let opened = match &stage {
-            Composed::Builtin { name, .. } => opened_by(name),
-            Composed::Script { .. } => Window::BeforeFiles,
-        };
-        made_stages.push(made(stage, &runtime, window, ran)?);
-        window = window.max(opened);
-        ran.0[opened as usize] = true;
-    }
+    // What the stages before each have given opens its windows: the latest, which closes what the ones before it read,
+    // and each: a pipeline may leave out a stage whose guarantee nothing needs, so a later one isn't proof of an earlier.
+    let made_stages = make_stages(stages, &guarantees(), |stage, given| {
+        let ran = Ran::after(given);
+        made(stage, &runtime, ran.latest(), ran)
+    })?;
     let pipeline = Pipeline::from(made_stages);
     let extraction = extract(cx, |_| pipeline);
     for warning in runtime.take_warnings() {
@@ -112,18 +129,33 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     extraction
 }
 
-/// Which windows a built-in stage has opened, by running: `ran.0[window as usize]`.
-#[derive(Clone, Copy, Default)]
+/// The guarantee that opens each window, in order: a stage after one that gives it runs in it, or a later one.
+const OPENED_BY: [(Window, &str); 4] = [
+    (Window::Files, GUARANTEE_FILES_SELECTED),
+    (Window::Counted, GUARANTEE_FILES_COUNTED),
+    (Window::Languages, GUARANTEE_LANGUAGES_ADDED_UP),
+    (Window::Drawn, GUARANTEE_ENTITIES_DRAWN),
+];
+
+/// Which windows the stages before one have opened, by giving their guarantees: `ran.0[window as usize]`.
+#[derive(Clone, Copy)]
 struct Ran([bool; 5]);
 
-/// The window a stage after the built-in's stage `name` runs in.
-fn opened_by(name: &str) -> Window {
-    match name {
-        STAGE_FILES => Window::Files,
-        STAGE_COUNTS => Window::Counted,
-        STAGE_LANGUAGES => Window::Languages,
-        STAGE_ENTITIES => Window::Drawn,
-        _ => Window::BeforeFiles,
+impl Ran {
+    /// The windows `given` opens: the first always.
+    fn after(given: &Given) -> Self {
+        let mut ran = Ran([false; 5]);
+        ran.0[Window::BeforeFiles as usize] = true;
+        for (window, guarantee) in OPENED_BY {
+            ran.0[window as usize] = given.has(guarantee);
+        }
+        ran
+    }
+
+    /// The latest window open, where a stage runs.
+    fn latest(self) -> Window {
+        let open = OPENED_BY.iter().rev().find(|(window, _)| self.0[*window as usize]);
+        open.map_or(Window::BeforeFiles, |(window, _)| *window)
     }
 }
 
@@ -141,7 +173,7 @@ fn options_json(inputs: &Json) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window, ran: Ran) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |statistics| {
@@ -357,12 +389,16 @@ fn writable<'a, 'e>(eval: &'a mut Evaluator<'_, '_, 'e>, method: &str, from: Win
     Ok(host)
 }
 
-/// What the built-in's stage that opens `window` makes, said to a stage before it.
+/// What the built-in's stage that opens `window` makes, and the guarantee it gives, said to a stage before it.
 fn made_by(window: Window) -> String {
     match window {
-        Window::BeforeFiles | Window::Files => format!("The files are selected by {STAGE_FILES}"),
-        Window::Counted => format!("The files are counted by {STAGE_COUNTS}"),
-        Window::Languages | Window::Drawn => format!("The languages are added up by {STAGE_LANGUAGES}"),
+        Window::BeforeFiles | Window::Files => {
+            format!("The files are selected by {STAGE_FILES}, which gives {GUARANTEE_FILES_SELECTED}")
+        }
+        Window::Counted => format!("The files are counted by {STAGE_COUNTS}, which gives {GUARANTEE_FILES_COUNTED}"),
+        Window::Languages | Window::Drawn => {
+            format!("The languages are added up by {STAGE_LANGUAGES}, which gives {GUARANTEE_LANGUAGES_ADDED_UP}")
+        }
     }
 }
 

@@ -38,6 +38,7 @@ pub const BINDING: Binding = Binding {
     symbol: "mcp",
     version: SCRIPT_VERSION,
     members: mcp_module,
+    declarations: Vec::new,
 };
 
 /// What the graph context says and keeps for `mcp-server`.
@@ -105,7 +106,7 @@ fn options_json(options: &Options) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues, defined: &Options) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options, defined),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
             let stage = name.clone();
             Ok(Stage::new(&name, move |results| {

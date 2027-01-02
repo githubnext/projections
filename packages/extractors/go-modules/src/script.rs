@@ -37,6 +37,7 @@ pub const BINDING: Binding = Binding {
     symbol: "go",
     version: SCRIPT_VERSION,
     members: go_module,
+    declarations: Vec::new,
 };
 
 /// What the graph context says and keeps for `go-dependencies`.
@@ -88,7 +89,7 @@ fn options_json(options: &Options) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {

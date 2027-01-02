@@ -46,7 +46,7 @@ fn timed(body: &str) -> (Duration, Vec<Counted>) {
     };
     let (stages, runtime) = compose(&script, &BINDING, &json!({}), &json!({})).unwrap();
     let each = stages.into_iter().find(|stage| stage.name() == "acme/each").unwrap();
-    let mut ran = Ran::default();
+    let mut ran = Ran([false; 5]);
     ran.0[Window::Files as usize] = true;
     ran.0[Window::Counted as usize] = true;
     let stage = made(each, &runtime, Window::Counted, ran).unwrap();

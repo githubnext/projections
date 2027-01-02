@@ -9,14 +9,16 @@
 //! definition's inputs say.
 
 use crate::pipeline::{
-    Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAGE_GRAPH, STAGE_INDEX, STAGE_REFERENCES, Stage, definitions, documents, graph, index,
-    references,
+    GUARANTEE_DEFINITIONS_FOUND, GUARANTEE_DOCUMENTS_READ, GUARANTEE_GRAPH_DRAWN, GUARANTEE_INDEX_READ, GUARANTEE_REFERENCES_FOUND,
+    Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAGE_GRAPH, STAGE_INDEX, STAGE_REFERENCES, Stage, defaults, definitions, documents,
+    graph, guarantees, index, references,
 };
 use crate::{Options, Source, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, runs_as_defined, to_json,
+    Binding, Composed, Declared, DrawnValues, GraphHost, GraphRules, Runtime, builtin_stage, compose, declared_by, export_guarantees,
+    make_stages, new_pipeline, runs_as_defined, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -41,8 +43,29 @@ pub const BINDING: Binding = Binding {
     module: SCRIPT_MODULE,
     symbol: "scip",
     version: SCRIPT_VERSION,
-    members: scip_module,
+    members,
+    declarations,
 };
+
+/// The members of `scip`: the module's, and the guarantees its stages give.
+fn members(builder: &mut GlobalsBuilder) {
+    scip_module(builder);
+    export_guarantees(
+        builder,
+        &[
+            ("INDEX_READ", GUARANTEE_INDEX_READ),
+            ("DOCUMENTS_READ", GUARANTEE_DOCUMENTS_READ),
+            ("DEFINITIONS_FOUND", GUARANTEE_DEFINITIONS_FOUND),
+            ("REFERENCES_FOUND", GUARANTEE_REFERENCES_FOUND),
+            ("GRAPH_DRAWN", GUARANTEE_GRAPH_DRAWN),
+        ],
+    );
+}
+
+/// What the built-in's stages give and need.
+fn declarations() -> Vec<Declared> {
+    declared_by(&defaults(&Options::default()))
+}
 
 /// What the graph context says and keeps for `scip-file-references`.
 const RULES: GraphRules = GraphRules {
@@ -68,14 +91,10 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let inputs = crate::options::script_inputs(definition);
     let (stages, runtime) = compose(script, &BINDING, &options_json(&options), &inputs)?;
     let recorded = DrawnValues::default();
-    // A stage before the graph stage has no files to read or change: they're drawn there.
-    let mut drawn = false;
-    let mut made_stages = Vec::with_capacity(stages.len());
-    for stage in stages {
-        let is_graph = matches!(&stage, Composed::Builtin { name, .. } if name == STAGE_GRAPH);
-        made_stages.push(made(stage, &runtime, drawn, &recorded, &options)?);
-        drawn |= is_graph;
-    }
+    // A stage before one that gives the drawn graph has no files to read or change.
+    let made_stages = make_stages(stages, &guarantees(), |stage, given| {
+        made(stage, &runtime, given.has(GUARANTEE_GRAPH_DRAWN), &recorded, &options)
+    })?;
     let pipeline = Pipeline::from(made_stages);
     let extraction = extract(cx, |_| pipeline);
     for warning in runtime.take_warnings() {
@@ -96,11 +115,11 @@ fn options_json(options: &Options) -> Json {
 }
 
 /// The stage `composed` names: one of the built-in's own, made by its factory, or the script's, run over the graph
-/// context. `drawn` says whether the graph stage runs before it.
+/// context. `drawn` says whether a stage before it gave the drawn graph.
 fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues, defined: &Options) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options, defined),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {

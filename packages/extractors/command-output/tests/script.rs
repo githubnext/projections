@@ -93,7 +93,7 @@ const STEADY: &str = r#"load("@projections/command-results", "results")
 load("@projections/sdk/extractor", "stage")
 
 def pipeline(options, inputs):
-    return results.defaults(options).after(results.RUN, stage("acme/steady", steady))
+    return results.defaults(options).after(results.RUN, stage("acme/steady", steady, needs = [results.GUARANTEES.OUTPUTS_CAPTURED]))
 
 def steady(context):
     for output in context.outputs():

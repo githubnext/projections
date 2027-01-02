@@ -46,6 +46,7 @@ pub const BINDING: Binding = Binding {
     symbol: "openapi",
     version: SCRIPT_VERSION,
     members: openapi_module,
+    declarations: Vec::new,
 };
 
 /// The extraction `script` composes, of the document the definition names at the revision `cx` examines: as
@@ -75,7 +76,7 @@ fn options_json(options: &Options) -> Json {
 fn made(composed: Composed, runtime: &Rc<Runtime>) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |api| {

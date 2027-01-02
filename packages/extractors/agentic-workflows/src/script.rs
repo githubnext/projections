@@ -43,6 +43,7 @@ pub const BINDING: Binding = Binding {
     symbol: "agentic",
     version: SCRIPT_VERSION,
     members: agentic_module,
+    declarations: Vec::new,
 };
 
 /// What the graph context says and keeps for `github-agentic-workflows`.
@@ -120,7 +121,7 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
 fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues, groups: &BuiltinGroups) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
-        Composed::Script { name, run } => {
+        Composed::Script { name, run, .. } => {
             let (runtime, recorded, groups) = (Rc::clone(runtime), recorded.clone(), Rc::clone(groups));
             let stage = name.clone();
             Ok(Stage::new(&name, move |workflows| {

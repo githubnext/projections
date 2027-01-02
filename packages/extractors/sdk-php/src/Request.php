@@ -430,8 +430,7 @@ final class Request
     public function subjectExists(string $path): bool
     {
         $name = Subject::anchorName($path, false);
-        // Resolved from its text as given: its name drops a leading `./`, which would leave `.//a.txt` rooted.
-        $repositoryPath = $this->anchorPath($path, $path);
+        $repositoryPath = $this->anchorPath($path, $name);
         $this->requireInScope($name, false);
         $exists = $name === '' || $this->inRevision($repositoryPath);
         $this->subject->record($name, $exists);

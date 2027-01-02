@@ -165,6 +165,21 @@ test('the arm or statement after a test-only block is read, whatever it starts w
     '}',
   ].join('\n')
   assert.deepEqual(findings(ifElse, rust), [10])
+  // A test-only arm whose block body a postfix carries on reads on through it, and then ends.
+  const postfixed = [
+    'fn f() {',
+    '    match pair {',
+    '        #[cfg(test)]',
+    '        0 => { 0u8 }',
+    '            .wrapping_add(Command::new("t").status().is_ok() as u8),',
+    '        1 => {',
+    '            Command::new("x");',
+    '            0',
+    '        }',
+    '    }',
+    '}',
+  ].join('\n')
+  assert.deepEqual(findings(postfixed, rust), [7])
   // A test-only block an expression carries on stays test-only to its end.
   const carried = ['fn f() {', '    #[cfg(test)]', '    let _ = if a { 1 } else { 2 } && { Command::new("t"); true };', '}'].join('\n')
   assert.deepEqual(findings(carried, rust), [])
@@ -252,5 +267,10 @@ test("a crate's Clippy configuration must disallow every process start but the c
     'tokio::process::Command::new',
   ])
   assert.deepEqual(undisallowed('', methods), methods)
+  // A commented-out entry, or one outside `disallowed-methods`, disallows nothing.
+  const commented =
+    'disallowed-methods = [\n  # { path = "std::process::Command::new", reason = "x" },\n  { path = "tokio::process::Command::new", reason = "a # in a reason" }, # { path = "std::process::Command::new" }\n]'
+  assert.deepEqual(undisallowed(commented, methods), ['std::process::Command::new'])
+  assert.deepEqual(undisallowed('disallowed-types = [{ path = "std::process::Command::new" }]', methods), methods)
   assert.deepEqual(rust.clippy, ['packages/cli/clippy.toml'])
 })

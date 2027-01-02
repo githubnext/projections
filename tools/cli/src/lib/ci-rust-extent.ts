@@ -26,6 +26,9 @@ const itemKeywords = new Set([
   'unsafe',
 ])
 
+/** What, after a match arm's block body, carries it on besides a method call or field (`.`): `?` and a cast. */
+const postfixes = new Set(['?', 'as'])
+
 /** What may come before a match arm's block body: `unsafe { … }`, `async { … }`, `async move { … }`. */
 const blockPrefixes = new Set(['unsafe', 'async', 'move'])
 
@@ -84,9 +87,11 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
   // A token after a block that carries the expression on only with the one that follows it.
   let pending: string | undefined
   // A match arm's body (`pattern => …`) once its `=>` is read: `expected` until its first token says whether it's a block
-  // (`{ … }`, `unsafe { … }`), which ends the arm whatever follows, or an expression (`if … { … } else { … }`), which
-  // reads on as any other.
+  // (`{ … }`, `unsafe { … }`), which ends the arm unless a postfix carries it on, or an expression (`if … { … } else
+  // { … }`), which reads on as any other.
   let arm: 'none' | 'expected' | 'block' | 'expression' = 'none'
+  // Whether the block just ended is an arm's body, which only a postfix (`.method()`, `?`, `as`) carries on.
+  let postfix = false
   for (const token of stream) {
     const {text, line} = token
     if (pending !== undefined) {
@@ -96,19 +101,23 @@ function elementLine(stream: Iterable<Token>, from: number, {statement, generics
       block = undefined
     } else if (block !== undefined) {
       if (ends.element.has(text)) return line
-      if (carriesWith.has(text)) {
+      if (carriesWith.has(text) && (!postfix || text === '.')) {
         pending = text
+        postfix = false
         continue
       }
-      if (!continues.has(text)) return block
+      if (!(postfix ? postfixes : continues).has(text)) return block
       block = undefined
+      postfix = false
     }
     if (!bracket(open, text, before, generics)) return last
     if (arm === 'expected' && !blockPrefixes.has(text)) arm = text === '{' ? 'block' : 'expression'
     if (!open.length && text === '>' && before[0] === '=') arm = 'expected'
-    if (!open.length && text === '}' && !statement && arm === 'block') return line
-    if (!open.length && text === '}' && !statement) block = line
-    else if (!open.length && end.has(text)) return line
+    if (!open.length && text === '}' && !statement) {
+      block = line
+      postfix = arm === 'block'
+      if (postfix) arm = 'expression'
+    } else if (!open.length && end.has(text)) return line
     before.unshift(text)
     before.length = 2
     last = token.end

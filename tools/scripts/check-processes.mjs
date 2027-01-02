@@ -146,9 +146,42 @@ export function rustWithoutTests(text) {
   return kept.join('\n')
 }
 
-/** The methods of `disallowed` (paths of words and `::`, nothing a pattern reads specially) that the Clippy configuration `text` doesn't disallow. */
+/** The TOML `text` with its comments removed: from a `#` outside a string to the end of its line. */
+function withoutTomlComments(text) {
+  return text
+    .split('\n')
+    .map(line => {
+      let quoted = false
+      for (let index = 0; index < line.length; index++) {
+        if (quoted && line[index] === '\\') index++
+        else if (line[index] === '"') quoted = !quoted
+        else if (line[index] === '#' && !quoted) return line.slice(0, index)
+      }
+      return line
+    })
+    .join('\n')
+}
+
+/**
+ * The methods of `disallowed` (paths of words and `::`, nothing a pattern reads specially) that the Clippy configuration
+ * `text` doesn't disallow: every one, unless an active entry of its `disallowed-methods` array names it, a commented-out
+ * one aside.
+ */
 export function undisallowed(text, disallowed) {
-  return disallowed.filter(method => !new RegExp(String.raw`\{\s*path\s*=\s*"${method}"`, 'u').test(text))
+  const active = withoutTomlComments(text)
+  const start = /^\s*disallowed-methods\s*=\s*\[/mu.exec(active)
+  if (!start) return [...disallowed]
+  // The array runs to its `]`, past the brackets any of its strings hold.
+  let end = start.index + start[0].length
+  for (let depth = 1, quoted = false; end < active.length && depth > 0; end++) {
+    const character = active[end]
+    if (quoted && character === '\\') end++
+    else if (character === '"') quoted = !quoted
+    else if (!quoted && character === '[') depth++
+    else if (!quoted && character === ']') depth--
+  }
+  const entries = active.slice(start.index, end)
+  return disallowed.filter(method => !new RegExp(String.raw`\{\s*path\s*=\s*"${method}"`, 'u').test(entries))
 }
 
 /** The 1-based lines in `text`, a file `language` reads, that start a process. */

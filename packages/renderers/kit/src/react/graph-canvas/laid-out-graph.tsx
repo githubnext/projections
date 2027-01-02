@@ -15,7 +15,7 @@ import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph
 import {drawnLinks, GraphLink, linkRecedes} from './graph-link.js'
 import {GroupNode} from './group-node.js'
 import {BlockTray} from './block-tray.js'
-import type {TransitionEdge} from '../../graph-transition.js'
+import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
 import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
 import {StackedDrawing} from './stacked-drawing.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
@@ -66,8 +66,6 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     change,
     leaving,
     mix,
-    moving,
-    folding,
   } = useViewChange(scroller, drawnLast, props.anchor, transition, target, props.reducedMotion, scopeKey, folds, props.stale === true)
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
   // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
@@ -180,12 +178,13 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   // doesn't flip how it is drawn.
   const cards = inView.nodes.filter(node => !node.group)
   // Keyed apart from the cards, marks and line ends drawn in the same list (`StackedDrawing`).
-  const drawLink = (link: (typeof links)[number]) => {
+  const drawLink = (link: (typeof links)[number], tucked: readonly TransitionNode[]) => {
     const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
     return (
       <GraphLink
         key={`link ${link.edge.key}`}
         link={link}
+        tucked={tucked}
         drawing={draw}
         sharedOpen={link.members ? picking === link.edge.key : sharedOpen}
         inspect={inspectEdge}
@@ -252,13 +251,11 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
               {frame.blocks.map(block => (
                 <BlockTray key={block.key} block={block} nodes={drawnById} drawing={draw} />
               ))}
-              {/* One keyed list, so a card or line keeps its element as a move starts or ends: what stays, then each card a
-                  view change carries elsewhere with its lines and their ends, over it (see `stackedLayers`). */}
+              {/* One keyed list, so a card or line keeps its element as a move starts or ends: each card at one depth with its
+                  links (see `stackedLayers`). */}
               <StackedDrawing
                 cards={cards}
                 links={links}
-                moving={moving}
-                folding={folding}
                 drawing={draw}
                 hot={hot}
                 junctions={frame.junctions}

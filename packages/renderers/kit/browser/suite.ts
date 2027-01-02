@@ -5,6 +5,8 @@ import type {FixturePair} from './fixtures.js'
 import {arrowContacts, contactIssues} from './invariants/contacts.js'
 import {measureEdges} from './invariants/edges.js'
 import {measureFrame, type FrameMeasurement} from './invariants/frame.js'
+import {depthLine, measureDepth} from './invariants/depth.js'
+import {readDepth} from './invariants/depth-read.js'
 import {knownFades, viewportOf} from './invariants/known-fades.js'
 import {droppedEdges, scrubFailures, stackingFailures, type EdgeFrame, type StackedFrame} from './invariants/scrub.js'
 
@@ -46,7 +48,8 @@ export const scenarioOf = (pair: FixturePair) =>
  * for a pair that draws no scenario of its package's, a relationship drawn in
  * full at both ends is drawn in full throughout, but for its known fades
  * (`known-fades.json`). Cards keep apart at rest (either end and every held
- * step) and pass over each other only while moving, drawn on top, across the comparison and across scope switches (`scopeSwitchSuite`).
+ * step), and each card is drawn at one depth with its links in every frame (`measureDepth`), across the comparison and
+ * across scope switches (`scopeSwitchSuite`).
  */
 export function scrubSuite(pairs: readonly FixturePair[]) {
   for (const pair of pairs) {
@@ -66,6 +69,7 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
       await renderer.scrub(samples(100, {roundTrip: true}), async () => {
         const frame = await root.evaluate(measureFrame)
         frame.issues.push(...contactIssues(await root.evaluate(arrowContacts)))
+        frame.issues.push(...measureDepth(await root.evaluate(readDepth)).map(issue => `depth: ${depthLine(issue)}`))
         frames.push({...frame, edges: await root.evaluate(measureEdges)})
       })
       const first = state.steps[0]!
@@ -77,6 +81,7 @@ export function scrubSuite(pairs: readonly FixturePair[]) {
       await renderer.scrub([...fine, ...held, ...fine.toReversed()], async () => {
         const frame = await root.evaluate(measureFrame)
         frame.issues.push(...contactIssues(await root.evaluate(arrowContacts)))
+        frame.issues.push(...measureDepth(await root.evaluate(readDepth)).map(issue => `depth: ${depthLine(issue)}`))
         frames.push({...frame, edges: await root.evaluate(measureEdges)})
       })
       expect(scrubFailures(frames, state.steps)).toEqual([])
@@ -149,13 +154,14 @@ const comparisonModes = ['animated', 'diff'] as const
 
 /**
  * Switching scope, Changes to All and back, at either end of the animated comparison and in the diff: every frame of the view change, stepped
- * by hand from the frame at rest before it to the one at rest after, keeps cards apart at rest and passes a card over
- * another only while it moves, drawn on top, in an order fixed for the move. Run on Chromium: the
- * frames are stepped one at a time.
+ * by hand from the frame at rest before it to the one at rest after, keeps cards apart at rest and draws each card at
+ * one depth with its links (`measureDepth`). Run on Chromium: the frames are stepped one at a time.
  */
 export function scopeSwitchSuite(pairs: readonly FixturePair[]) {
   for (const [pair, mode] of pairs.flatMap(each => comparisonModes.map(comparison => [each, comparison] as const))) {
-    test(`${pair.name}: a card passes over others on a scope switch only while it moves, drawn on top (${mode})`, async ({page}, info) => {
+    test(`${pair.name}: a scope switch keeps cards apart at rest and each card at one depth with its links (${mode})`, async ({
+      page,
+    }, info) => {
       test.skip(!info.project.name.startsWith('chromium'), 'Steps the animation clock frame by frame: one engine is enough.')
       test.setTimeout(180_000)
       await controlFrames(page)
@@ -186,6 +192,7 @@ export function scopeSwitchSuite(pairs: readonly FixturePair[]) {
           await scopeDrawn(root, payload)
           for (let step = 1; step <= viewChangeSteps; step += 1) {
             frames.push({...(await root.evaluate(measureFrame)), label: label(step)})
+            failures.push(...measureDepth(await root.evaluate(readDepth)).map(issue => `${label(step)}: depth: ${depthLine(issue)}`))
             await root.evaluate((_, ms) => globalThis.frameClock?.step(ms), frameMs)
           }
           await root.evaluate(() => globalThis.frameClock?.manual(false))

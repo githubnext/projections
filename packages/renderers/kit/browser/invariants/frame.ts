@@ -17,8 +17,6 @@ export interface FrameMeasurement {
     key: string
     /** Where it is painted among the cards: a card with a higher `order` is drawn over one with a lower. */
     order: number
-    /** A view change carries it out of a fold's card or into one (`data-fold-travel`): see `StackedCard.foldTravel`. */
-    foldTravel: boolean
     /** The other items it presents (`data-entity-aliases`), such as the cards a fold stands for. */
     presents: string[]
   }[]
@@ -70,7 +68,6 @@ export function measureFrame(root: Element): FrameMeasurement {
         opacity: opacityOf(node),
         box: {left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top},
         order,
-        foldTravel: node.hasAttribute('data-fold-travel'),
       }
     })
     .filter(card => card.opacity > 0.01)

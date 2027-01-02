@@ -1,5 +1,5 @@
 // A relationship as drawn: its hit target and emphasised line, and its arrowhead and origin dot over the cards.
-import type {KeyboardEvent} from 'react'
+import {useId, type KeyboardEvent} from 'react'
 import {annotationAtAttribute, entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {relationshipName} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Relationship} from '@githubnext/projections-schemas'
@@ -12,6 +12,8 @@ import {changeMark} from '../../diff/model.js'
 import {drawnEdge, edgeEnd, raisedEdges} from '../../graph-canvas/edges.js'
 import type {Point} from '../../edge-arrows.js'
 import {crossedCards, routeMark, surfaceMark, type RouteObstacle} from '../../surfaces.js'
+import {drawnFace} from '../../graph-canvas/link-depth.js'
+import {tuckMaskReach} from '../../constants/link-depth.js'
 import type {LabelBox} from '../../graph-canvas/edge-label-placement.js'
 import {edgeDescription, relationshipSpokenName, type Drawing} from './drawing.js'
 import {isDrawn} from '../../policy/emphasis.js'
@@ -22,6 +24,7 @@ import {useMedium} from '../shell/frame.js'
 /** The defaults for optional list and set props: one each, so a default never changes between renders. */
 const none: readonly never[] = []
 const noKeys: ReadonlySet<string> = new Set()
+const noCards: readonly TransitionNode[] = []
 
 export interface DrawnLink {
   edge: TransitionEdge
@@ -96,10 +99,11 @@ export function linkRecedes({edge}: DrawnLink, {props, receded}: Drawing): boole
 }
 
 /** A relationship's line: emphasis is its own stroke, ending at the arrowhead's base like the shaft. */
-function EdgeLine({link}: {link: DrawnLink}) {
+function EdgeLine({link, mask}: {link: DrawnLink; mask?: string | undefined}) {
   const {arrow, relationship, emphasis, change, paint} = link
   return (
     <path
+      mask={mask}
       d={arrow.d}
       data-projections-edge="line"
       className={`graph-edge ${relationship.confidence === 'inferred' ? 'inferred' : ''} ${isDrawn(emphasis) ? `graph-edge-emphasis ${change}` : ''}`}
@@ -138,6 +142,7 @@ export function GraphLink({
   onPointer,
   onFocusChange,
   pill,
+  tucked = noCards,
 }: {
   link: DrawnLink
   drawing: Drawing
@@ -151,6 +156,12 @@ export function GraphLink({
   onFocusChange?: (focused: boolean) => void
   /** The box of the edge label it carries (`EdgeLabelLayer`), which takes the pointer for it: the pill takes none. */
   pill?: LabelBox | undefined
+  /**
+   * The cards its line tucks under (`linkDepths`): drawn between its two cards, they cover where it leaves the lower,
+   * so there its line is drawn under them, masked out inside their faces, and it names them
+   * (`data-projections-tucked-under`).
+   */
+  tucked?: readonly TransitionNode[]
 }) {
   const {edge, arrow, name, change} = link
   const {props, diff} = drawing
@@ -163,6 +174,9 @@ export function GraphLink({
   const control = !merged && (synthetic || drawing.selectable) && !still
   // A selected or hovered card's relationships, drawn again over the others (`raisedLinks`).
   const incident = [props.selectedId, props.hoveredId].some(id => id !== null && (id === edge.fromId || id === edge.toId))
+  // An ID `url(#…)` reads whole: React's own may hold colons.
+  const maskId = `pk-tucked-${useId().replaceAll(/[^\w-]/gu, '')}`
+  const faces = tucked.map(node => drawnFace(node, cardBorderOutset()))
   return (
     <g
       className={`graph-link${linkRecedes(link, drawing) ? ' receded' : ''}${synthetic && hot ? ' hot' : ''}`}
@@ -181,6 +195,7 @@ export function GraphLink({
       data-merged-into={link.mergedInto}
       {...aliasesOf(link)}
       data-end={`${arrow.tip.x},${arrow.tip.y}`}
+      data-projections-tucked-under={faces.length ? faces.map(face => face.id).join(' ') : undefined}
     >
       {/* Its name, for its tooltip and for what names it elsewhere, such as its annotation badge. */}
       <title>{name}</title>
@@ -229,7 +244,22 @@ export function GraphLink({
           onPointerLeave={() => onPointer?.(false)}
         />
       )}
-      <EdgeLine link={link} />
+      {faces.length > 0 && (
+        <mask
+          id={maskId}
+          maskUnits="userSpaceOnUse"
+          x={-tuckMaskReach}
+          y={-tuckMaskReach}
+          width={2 * tuckMaskReach}
+          height={2 * tuckMaskReach}
+        >
+          <rect x={-tuckMaskReach} y={-tuckMaskReach} width={2 * tuckMaskReach} height={2 * tuckMaskReach} fill="white" />
+          {faces.map(face => (
+            <rect key={face.id} x={face.left} y={face.top} width={face.right - face.left} height={face.bottom - face.top} fill="black" />
+          ))}
+        </mask>
+      )}
+      <EdgeLine link={link} mask={faces.length ? `url(#${maskId})` : undefined} />
       {/*
         A relationship's annotation badge sits at its target end, where its arrowhead starts, clear of the source card's
         status footer: not at a corner of its line's box, which can lie on another relationship (an edge rising to its

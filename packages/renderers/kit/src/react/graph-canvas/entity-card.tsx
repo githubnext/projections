@@ -28,11 +28,7 @@ import {SizedCompactFace} from './compact-card.js'
 import {rowIcons} from '../../card-icons.js'
 export {expanderMetrics} from '../../constants/react.js'
 
-/**
- * One card. `foldTravel`: a view change carries it out of a fold's card or into one (`foldTravelers`), marked
- * `data-fold-travel` for the browser checks.
- */
-export function EntityCard({node, drawing, foldTravel = false}: {node: TransitionNode; drawing: Drawing; foldTravel?: boolean}) {
+export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Drawing}) {
   const {props, inset, label, mark, select, receded} = drawing
   const {selectedId, onSelect} = props
   const mix = revisionMix(node, props.progress)
@@ -72,7 +68,6 @@ export function EntityCard({node, drawing, foldTravel = false}: {node: Transitio
       {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
       {...surfaceMark('card')}
       {...(unionForm ? unionFormMark(unionForm) : {})}
-      {...(foldTravel ? {'data-fold-travel': ''} : {})}
       {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed', 'data-projections-action': ''} : {})}
       transform={`translate(${node.x} ${node.y}) scale(${presenceScale.least + node.opacity * presenceScale.growth})`}
       {...mark(node, emphasis)}

@@ -11,7 +11,6 @@ import {followEndpoints} from '../follow-endpoints.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {
   firstFrameMix,
-  movingCardLeast,
   viewChangeArrives,
   viewChangeBaseMs,
   viewChangeLeft,
@@ -122,66 +121,22 @@ export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {fro
 }
 
 /**
- * How far a card is carried along one axis between two boxes' edges (`start` and `end` each side): both edges moving
- * the same way, by the lesser. A card that only grows or shrinks is carried nowhere.
- */
-function carriedAlong(was: readonly [number, number], now: readonly [number, number]): number {
-  const start = now[0] - was[0],
-    end = now[1] - was[1]
-  if (Math.sign(start) !== Math.sign(end)) return 0
-  return Math.min(Math.abs(start), Math.abs(end))
-}
-
-/**
- * The cards a move from `from` to `to` carries from one place to another, drawn over the rest: drawn by both, and carried,
- * not only resized, by more than `movingCardLeast` on either axis. Fixed for the whole move, so the order they're drawn
- * in (`morphFrames`) never changes while it plays.
- */
-export function movingCards(from: GraphFrame, to: GraphFrame): ReadonlySet<string> {
-  const before = new Map(from.nodes.map(node => [node.id, node]))
-  const edges = (node: TransitionNode, axis: 'x' | 'y') => {
-    const center = node[axis],
-      half = (axis === 'x' ? node.width : node.height) / 2
-    return [center - half, center + half] as const
-  }
-  return new Set(
-    to.nodes
-      .filter(node => {
-        const was = before.get(node.id)
-        // A boundary is drawn under every card, wherever it goes.
-        return (
-          !node.group &&
-          was !== undefined &&
-          Math.max(carriedAlong(edges(was, 'x'), edges(node, 'x')), carriedAlong(edges(was, 'y'), edges(node, 'y'))) > movingCardLeast
-        )
-      })
-      .map(node => node.id),
-  )
-}
-
-/**
  * The frame `mix` (0 to 1) of the way from `from` to `to`, every part on that one clock:
  *
- * - A card both draw moves and resizes. One the move carries elsewhere (`raised`, bottom first: `movingCards` unless
- *   given) is drawn over the cards that stay, in that order for the whole move, so it passes over any it crosses
- *   rather than under them. So is one an earlier move raised that this one fades out.
+ * - A card both draw moves and resizes.
  * - A card only `to` draws fades in where it goes, over the second half; one only `from` draws fades out where it was,
  *   over the first. Either is drawn under the cards both draw.
  * - A card that a fold stands for (`folds`, a card's ID to its fold card's, in either view) opens out of the fold's card
  *   when only `to` draws it and `from` draws the fold, moving and growing from the fold's place to its own as it fades
  *   in; when only `from` draws it and `to` draws the fold it folds back into the fold's card, the same frames backwards.
- * - A relationship both draw morphs its route with its cards; a square one moves corner by corner, or, where it can't,
- *   is drawn again (out on its old course, in on its new one; see `routesMorph`). One only one view draws keeps its route, carried with its
+ * - A relationship both draw between the same two cards, each drawn by both, morphs its route with its cards; a square
+ *   one moves corner by corner, or, where it can't, is drawn again (out on its old course, in on its new one; see
+ *   `routesMorph`). One whose end changes what it ends on (a fold's card, then the card that opens out of it; a block's
+ *   tray, then the card that leaves it) is drawn again too, so its ends stay on their cards. One only one view draws keeps its route, carried with its
  *   cards wherever they are now (see `followRoute`), and fades with the card that brings or takes it, or, between two
  *   cards both views draw, at the end it arrives or the start it leaves.
  */
-export function morphFrames(
-  from: GraphFrame,
-  to: GraphFrame,
-  mix: number,
-  folds: ReadonlyMap<string, string> = noFolds,
-  raised: readonly string[] = [...movingCards(from, to)],
-): GraphFrame {
+export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds: ReadonlyMap<string, string> = noFolds): GraphFrame {
   if (mix >= 1) return to
   const before = new Map(from.nodes.map(node => [node.id, node]))
   const after = new Map(to.nodes.map(node => [node.id, node]))
@@ -219,16 +174,9 @@ export function morphFrames(
       }),
   ].filter(node => isShown(node.opacity))
   const persists = (id: string) => before.has(id) && after.has(id)
-  const carried = new Set(raised)
-  const atop = new Map(raised.map((id, index) => [id, index]))
   // A card only one view draws passes under those both draw, in the drawing's order, so one opening out of a fold far
-  // from where it goes never covers a card the person is reading on its way. One both draw that the move carries
-  // elsewhere passes over the rest.
-  const nodes = [
-    ...moving.filter(node => !persists(node.id) && !carried.has(node.id)),
-    ...moving.filter(node => persists(node.id) && !carried.has(node.id)),
-    ...moving.filter(node => carried.has(node.id)).toSorted((a, b) => (atop.get(a.id) ?? 0) - (atop.get(b.id) ?? 0)),
-  ]
+  // from where it goes never covers a card the person is reading on its way.
+  const nodes = [...moving.filter(node => !persists(node.id)), ...moving.filter(node => persists(node.id))]
   const drawn = new Map(nodes.map(node => [node.id, node]))
   const blocksBefore = new Map(from.blocks.map(block => [block.key, block]))
   const kept = new Set(to.blocks.map(block => block.key))
@@ -286,11 +234,18 @@ export function morphFrames(
       if (was === undefined || was.points.length === 0 || edge.points.length === 0) {
         return follow(edge, after, trayAfter, within(mix, viewChangeRewired, 1))
       }
-      if (routesMorph(was.points, edge.points)) {
+      // A route joins the same two cards at both ends of the move, each drawn by both views and in the same block's tray
+      // or none: one that changes what it ends on (a fold's card for the card that opens out of it, a block's tray for
+      // the card that leaves it) would leave that end's edge on its way.
+      const anchored =
+        was.fromId === edge.fromId &&
+        was.toId === edge.toId &&
+        [was.fromId, was.toId].every(id => persists(id) && trayBefore.get(id)?.key === trayAfter.get(id)?.key)
+      if (anchored && routesMorph(was.points, edge.points)) {
         return {...edge, points: morphRoute(was.points, edge.points, mix), opacity: interpolate(was.opacity, edge.opacity, mix)}
       }
-      // A square route no corner-by-corner morph carries is drawn again: out on its old course, then in on its new one,
-      // each carried with its cards.
+      // A square route no corner-by-corner morph carries, or one that changes a card it ends on, is drawn again: out on
+      // its old course, then in on its new one, each carried with its cards.
       return showsAfter(mix) ? follow(edge, after, trayAfter, redrawPresence(mix)) : follow(was, before, trayBefore, redrawPresence(mix))
     }),
     ...from.edges

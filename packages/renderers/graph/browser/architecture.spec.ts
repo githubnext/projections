@@ -52,9 +52,9 @@ scrubSuite([
   // A template's #if branch is deleted: its siblings keep their IDs and are modified.
   {name: 'aspire branches', renderer: 'architecture', before: fixture('aspire-branches-before'), after: fixture('aspire-branches-after')},
 ])
-// The architecture example: storage leaves the application module for one of its own, and switching scope slid the
-// application's cards under the new module's. A moving card passes over the others on top
-// (docs/guides/renderer-kit-scope-switches.md).
+// The architecture example: storage leaves the application module for one of its own, and switching scope passes the
+// application's cards and the new module's over each other. Each card is drawn at one depth with its links
+// (docs/guides/renderer-kit-scope-switches.md#a-card-and-its-links-share-one-depth).
 scopeSwitchSuite([{name: 'storage module split', scenario: 'storage-module', renderer: 'architecture', ...scenario('storage-module')}])
 selectionSuite(architectureModules(), 'worker')
 statusSuite(architectureModules())

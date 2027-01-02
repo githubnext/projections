@@ -1,4 +1,4 @@
-// The graph's lines, cards and line ends in paint order, with what a view change carries elsewhere on top.
+// The graph's lines, cards and line ends in paint order: each card at one depth with its links.
 import type {ReactNode} from 'react'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Point} from '../../edge-arrows.js'
@@ -8,16 +8,12 @@ import {EntityCard} from './entity-card.js'
 import {EdgeOrigins} from './edge-origins.js'
 import {Arrowheads, linkRecedes, RaisedLink, raisedLinks, type DrawnLink} from './graph-link.js'
 import {GroupLabels} from './group-node.js'
-import {stackedLayers} from './moving-cards.js'
+import {drawnFace, linkDepths, stackedLayers} from '../../graph-canvas/link-depth.js'
 
 export interface StackedDrawingProps {
-  /** The cards drawn, boundaries left out, in the frame's order: moving ones last, in the order fixed for the move. */
+  /** The cards drawn, boundaries left out, in the frame's order: the order they're painted in. */
   cards: readonly TransitionNode[]
   links: readonly DrawnLink[]
-  /** The cards a view change carries elsewhere (`useViewChange`), drawn over the rest; none at rest. */
-  moving: ReadonlySet<string>
-  /** The cards a view change carries out of a fold's card or into one (`foldTravelers`). */
-  folding: ReadonlySet<string>
   drawing: Drawing
   /** The relationships under the pointer or keyboard focus, by key. */
   hot: ReadonlySet<string>
@@ -29,14 +25,14 @@ export interface StackedDrawingProps {
   groups: readonly TransitionNode[]
   /** The boundaries holding changes. */
   holding: ReadonlySet<string>
-  /** Draws one relationship's line, keyed by its edge. */
-  drawLink: (link: DrawnLink) => ReactNode
+  /** Draws one relationship's line, keyed by its edge, tucked under `tucked` (see `linkDepths`). */
+  drawLink: (link: DrawnLink, tucked: readonly TransitionNode[]) => ReactNode
 }
 
 /**
- * One keyed list, so a card or line keeps its element as a move starts or ends: the lines that stay, the marks over
- * them, the cards that stay and their lines' ends, then each card a view change carries elsewhere with its lines and
- * their ends over it (see `stackedLayers`).
+ * One keyed list, so a card or line keeps its element as a move starts or ends, each card at one depth with its links
+ * (see `stackedLayers`): whatever a renderer on the kit's canvas draws, a card covers everything on the cards under it,
+ * its links included, while cards overlap in a move.
  */
 export function StackedDrawing(props: StackedDrawingProps) {
   const {drawing, hot} = props
@@ -69,12 +65,21 @@ export function StackedDrawing(props: StackedDrawingProps) {
     <GroupLabels key="group labels" groups={props.groups} drawing={drawing} holding={props.holding} />,
   ]
   const drawn: ReactNode[] = []
-  for (const layer of stackedLayers(props.cards, props.links, props.moving)) {
-    if (layer.kind === 'link') drawn.push(props.drawLink(layer.link))
-    else if (layer.kind === 'card') {
+  const depths = linkDepths(
+    props.cards.map(drawnFace),
+    props.links.map(link => ({fromId: link.edge.fromId, toId: link.edge.toId, shaft: link.arrow.shaft})),
+  )
+  const byId = new Map(props.cards.map(node => [node.id, node]))
+  for (const layer of stackedLayers(props.cards, props.links, depths)) {
+    if (layer.kind === 'link')
       drawn.push(
-        <EntityCard key={`card ${layer.node.id}`} node={layer.node} drawing={drawing} foldTravel={props.folding.has(layer.node.id)} />,
+        props.drawLink(
+          layer.link,
+          layer.tucked.flatMap(id => byId.get(id) ?? []),
+        ),
       )
+    else if (layer.kind === 'card') {
+      drawn.push(<EntityCard key={`card ${layer.node.id}`} node={layer.node} drawing={drawing} />)
     } else if (layer.kind === 'ends') drawn.push(...ends(layer.headed, layer.started, layer.key))
     else drawn.push(...marks)
   }

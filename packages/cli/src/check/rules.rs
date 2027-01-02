@@ -33,8 +33,7 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, parts
         Ok(None) => return Vec::new(),
         Err(error) => {
             let mut value = failed(RULES.0, RULES.1, &error);
-            let path = runtime::UnreadableRules::path(&error).unwrap_or_default().to_owned();
-            value["problems"] = json!(crate::rules_api::unenforceable(&error, &path, &[]));
+            value["problems"] = json!(crate::rules_api::unenforceable(&error, &unreadable(&error), &[]));
             return vec![value];
         }
     };
@@ -54,6 +53,18 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, parts
     steps
 }
 
+/// The rules or rule tests file an [`runtime::UnreadableRules`] can't read: the tests file when the failure names it,
+/// else the rules file, so a problem is placed at the file to fix.
+fn unreadable(error: &anyhow::Error) -> String {
+    let rules = runtime::UnreadableRules::path(error).unwrap_or_default();
+    let tests = crate::layout::tests_for_rules(rules);
+    if format!("{error:#}").contains(tests.as_str()) {
+        tests
+    } else {
+        rules.to_owned()
+    }
+}
+
 /// `projections check --static`'s rules steps for a projection with a rules file: that the rules file, and its tests file,
 /// load and type-check without running a case, then, with a supplied extraction (`--from`), enforcing the rules on it.
 /// None without a rules file.
@@ -64,14 +75,7 @@ pub(super) fn static_steps(runner: &Runner, id: &str, extraction: Option<&Value>
         Err(error) => {
             // A rules or tests file that can't be read fails validation, at its file.
             let mut value = failed(FILE.0, FILE.1, &error);
-            // The file that can't be read: the tests file when the failure names it, else the rules file.
-            let rules = runtime::UnreadableRules::path(&error).unwrap_or_default();
-            let tests = crate::layout::tests_for_rules(rules);
-            let path = if format!("{error:#}").contains(tests.as_str()) {
-                tests
-            } else {
-                rules.to_owned()
-            };
+            let path = unreadable(&error);
             value["problems"] = json!(crate::rules_api::unenforceable(&error, &path, &[]));
             value["file"] = json!(path);
             return vec![value];

@@ -433,6 +433,7 @@ fn enforcing_alone_never_reads_the_rule_tests() {
     let tested = steps(&["test", "rules", "-p", "deps", "--json"]);
     let rules = tested.iter().find(|step| step["id"] == "rules").unwrap();
     assert!(rules["message"].as_str().unwrap().contains("is not UTF-8"), "{tested:#?}");
+    assert_eq!(rules["problems"][0]["location"]["path"], ".github/projections/deps/rules.test.yaml");
 }
 
 #[test]

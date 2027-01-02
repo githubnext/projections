@@ -42,7 +42,7 @@ export function ValueText({
     if (!shown) return null
     return (
       <ChangedValueScope>
-        <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
+        <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text" {...changedValue}>
           <span className="pk-value-mark" {...changePaint(shown.change, paint)}>
             <span className="sr-only">{messages[statusMessageIds[shown.change]]}: </span>
             {breakable(shown.value)}

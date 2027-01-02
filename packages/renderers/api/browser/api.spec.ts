@@ -1067,14 +1067,16 @@ test("a union's added members are marked whole, and its members wrap between the
       .evaluateAll(marks => marks.map(mark => mark.textContent.trim()))
     // The `|` beside each is only a separator, drawn plain.
     expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '"trunk-3c12p"', '"trunk-4c12p"'])
-    // Every line break across the label union as its row narrows: the two characters either side of each.
+    // Every line break across the label union as its row narrows: the two characters either side of each. A word
+    // wider than the whole row breaks inside as the last resort rather than running past it, so only a break inside a
+    // word that would fit the row counts.
     const inside = await row('schema:Harness profile').evaluate(pre => {
       const found = new Set<string>()
       const word = /[\p{L}\p{N}]/u
       for (let room = pre.clientWidth; room >= pre.clientWidth / 4; room -= 8) {
         pre.style.maxWidth = `${room}px`
         const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
-        let last: {text: string; top: number; height: number} | undefined
+        const drawn: ({text: string; top: number; height: number; width: number} | undefined)[] = []
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           const text = node.textContent ?? ''
           for (let index = 0; index < text.length; index++) {
@@ -1083,16 +1085,20 @@ test("a union's added members are marked whole, and its members wrap between the
             range.setEnd(node, index + 1)
             const box = range.getBoundingClientRect()
             const character = text.charAt(index)
-            if (!box.width || !character.trim()) {
-              last = undefined
-              continue
-            }
-            if (last && box.top > last.top + last.height / 2 && word.test(last.text) && word.test(character)) {
-              found.add(`${last.text}|${character}`)
-            }
-            last = {text: character, top: box.top, height: box.height}
+            drawn.push(box.width && character.trim() ? {text: character, top: box.top, height: box.height, width: box.width} : undefined)
           }
         }
+        const inWord = (index: number) => word.test(drawn[index]?.text ?? '')
+        drawn.forEach((character, index) => {
+          const last = drawn[index - 1]
+          if (!character || !last || !(character.top > last.top + last.height / 2) || !inWord(index - 1) || !inWord(index)) return
+          let start = index - 1
+          while (inWord(start - 1)) start--
+          let end = index
+          while (inWord(end + 1)) end++
+          const width = drawn.slice(start, end + 1).reduce((sum, part) => sum + (part?.width ?? 0), 0)
+          if (width <= pre.clientWidth) found.add(`${last.text}|${character.text}`)
+        })
       }
       return [...found]
     })

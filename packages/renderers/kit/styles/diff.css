@@ -241,9 +241,12 @@
   fill: var(--muted);
 }
 
-/* A prose diff's words break inside only as the last resort, where a word is wider than its whole line. */
+/*
+ * A prose diff's words break inside only as the last resort, where a word is wider than its whole line (`break-word`,
+ * so a word still sets the narrowest width of a column or grid cell holding it).
+ */
 .pk .pk-prose-diff {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 /*
  * In a line with no room beside the arrow for a character of the new value (a value list a few characters wide), the

@@ -1,12 +1,15 @@
 // Rule `processes/chokepoint`: the CLI starts its programs through one recorded place, so a run lists what the CLI
 // started (`--verbose`, and a failed extraction's log). The list is an audit trail of the CLI's own code, not a
-// guarantee: what those programs start in turn is invisible to it. This flags a process start anywhere else in the code
-// each language's entry reads, tests aside; later languages add their own entry to `languages`. Rust is also checked by
-// Clippy (`disallowed-methods` in packages/cli/clippy.toml); this fails before a build does.
+// guarantee: what those programs start in turn is invisible to it. For Rust, Clippy is the check on the real syntax tree
+// (`disallowed-methods` in each covered crate's clippy.toml, which this makes sure stay there); this also flags a process
+// start in code only another OS compiles, which Clippy in CI doesn't read, skipping code compiled only for tests as the
+// CI guards read Rust (tools/cli/src/lib/ci-rust-extent.ts). Later languages add their own entry to `languages`.
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {closing} from '../cli/src/lib/ci-rust-brackets.ts'
+import {itemEnd} from '../cli/src/lib/ci-rust-extent.ts'
 import {codeOnly} from './check-network.mjs'
 
 export const rule = 'processes/chokepoint'
@@ -67,6 +70,10 @@ export const languages = [
     chokepoint: 'packages/cli/src/runtime/process/launch.rs',
     read: path => path.startsWith('packages/cli/src/') && path.endsWith('.rs'),
     testOnly: rustTestOnly,
+    // Clippy reads the real syntax tree: every crate the chokepoint covers disallows these outside it, and this keeps
+    // the list from shrinking. The scan above also reads code only another OS compiles, which Clippy in CI doesn't.
+    clippy: ['packages/cli/clippy.toml'],
+    disallowed: ['std::process::Command::new', 'tokio::process::Command::new'],
     starts: /\bCommand\s*::\s*new\s*\(/gu,
     withoutTests: rustWithoutTests,
     advice:
@@ -74,88 +81,43 @@ export const languages = [
   },
 ]
 
-/** Whether `line`, code alone, is an attribute that compiles what follows only for tests: `#[cfg(test)]` or `#[cfg(all(test, …))]`. */
-function testOnly(line) {
-  return /^#\[cfg\((?:test|all\(\s*test\b.*\))\)\]$/u.test(line.trim())
-}
+/** A `cfg` attribute's condition, from its `(` to its `)`, that compiles what it applies to only for tests. */
+const testCondition = /^\(\s*(?:test|all\(\s*test\b[\s\S]*\))\s*\)$/u
 
-/** The brackets an item nests in, by their opening character: `<` is one only where [`angled`] says so. */
-const CLOSING = {'(': ')', '[': ']', '{': '}'}
+/** The start of an outer `cfg` attribute. */
+const outerCfg = /^\s*#\[cfg\(/u
 
-/**
- * Whether a `<` or `>` in `scan`'s item is a generic's bracket: in its signature, fields and types, but not in a body or
- * past the `=` of a `const`, `static` or `type`, where it is an operator.
- */
-function angled(scan) {
-  return !scan.expression && !scan.open.includes('{')
-}
-
-/** Reads a closing bracket in `scan`'s item: `outside` for one of the scope the item is in, `end` for its body's. */
-function close(scan, character) {
-  while (scan.open.at(-1) === '<') scan.open.pop()
-  if (scan.open.length === 0) return 'outside'
-  scan.open.pop()
-  // A body's brace ends the item; past the `=` of a `static` or `const`, a block is part of its value, which ends at `;`.
-  if (character === '}' && scan.open.length === 0 && !scan.expression) return 'end'
-  return undefined
-}
-
-/** Reads `text[at]`, code alone, in the item `scan` reads: `end` when the item ends there, `outside` past it. */
-function step(scan, text, at) {
-  const character = text[at]
-  const before = text[at - 1] ?? ' '
-  if (character in CLOSING || (character === '<' && angled(scan))) {
-    scan.open.push(character)
-  } else if (character === '>' && angled(scan) && before !== '-' && before !== '=' && scan.open.at(-1) === '<') {
-    scan.open.pop()
-  } else if (')]}'.includes(character)) {
-    return close(scan, character)
-  } else if (scan.open.length > 0) {
-    return undefined
-  } else if (character === ';' || (character === ',' && !scan.where)) {
-    return 'end'
-  } else if (character === '=' && !'=<>!'.includes(before) && !'=>'.includes(text[at + 1] ?? ' ')) {
-    scan.expression = true
-  } else if (!/\w/u.test(before) && /^where\b/u.test(text.slice(at))) {
-    scan.where = true
-  }
-  return undefined
+/** The text of `lines` from `open` to `close`, both included. */
+function between(lines, open, close) {
+  if (open.line === close.line) return lines[open.line].slice(open.column, close.column + 1)
+  const middle = lines.slice(open.line + 1, close.line)
+  return [lines[open.line].slice(open.column), ...middle, lines[close.line].slice(0, close.column + 1)].join('\n')
 }
 
 /**
- * The line an item starting on line `start` of `code` (code alone, one string a line) ends on, its attributes and
- * brackets (`()`, `[]`, `{}` and a signature's `<>`) nested: the `}` that closes its body, or its first `;` or `,` outside
- * them (`mod tests;`, a `use` or `const`, a field or a variant), a `where` clause's commas aside; the last line when none
- * comes. It never reaches past the scope it is in: a closing bracket of that scope ends it before that bracket's line,
- * or on it when the item has code there.
- */
-function itemEnd(code, start) {
-  const scan = {open: [], expression: false, where: false}
-  for (let line = start; line < code.length; line++) {
-    const text = code[line]
-    for (let at = 0; at < text.length; at++) {
-      const read = step(scan, text, at)
-      if (read === 'end') return line
-      if (read === 'outside') return text.slice(0, at).trim() ? line : Math.max(start, line - 1)
-    }
-  }
-  return code.length - 1
-}
-
-/**
- * `text` with every item compiled only for tests (`#[cfg(test)]` or `#[cfg(all(test, …))]` before a module, function,
- * `impl` or any other item) blanked, line for line, so findings keep their line numbers.
+ * `text` with every Rust item, statement or element compiled only for tests (`#[cfg(test)]` or `#[cfg(all(test, …))]`
+ * before it) blanked, line for line, so findings keep their line numbers. Where each ends is the CI guards' own reading
+ * of Rust (tools/cli/src/lib/ci-rust-extent.ts), which knows attributes, generics, blocks an expression carries on and
+ * initializers.
  */
 export function rustWithoutTests(text) {
   const lines = text.split('\n')
-  const code = codeOnly(text).split('\n')
+  const kept = [...lines]
   for (let index = 0; index < lines.length; index++) {
-    if (!testOnly(code[index])) continue
-    const end = itemEnd(code, index + 1)
-    for (let blank = index; blank <= Math.min(end, lines.length - 1); blank++) lines[blank] = ''
+    if (!outerCfg.test(lines[index])) continue
+    const open = {line: index, column: lines[index].indexOf('(')}
+    const close = closing(lines, open, '(', ')')
+    if (!testCondition.test(between(lines, open, close))) continue
+    const end = itemEnd(lines, {line: close.line, column: close.column + 1})
+    for (let blank = index; blank <= Math.min(end, lines.length - 1); blank++) kept[blank] = ''
     index = end
   }
-  return lines.join('\n')
+  return kept.join('\n')
+}
+
+/** The methods of `disallowed` (paths of words and `::`, nothing a pattern reads specially) that the Clippy configuration `text` doesn't disallow. */
+export function undisallowed(text, disallowed) {
+  return disallowed.filter(method => !new RegExp(String.raw`\{\s*path\s*=\s*"${method}"`, 'u').test(text))
 }
 
 /** The 1-based lines in `text`, a file `language` reads, that start a process. */
@@ -192,6 +154,12 @@ if (import.meta.main) {
       const text = source(path)
       if (text === undefined) continue
       for (const line of findings(text, language)) problems.push(`${path}:${line}: ${rule}: ${language.advice}`)
+    }
+    for (const config of language.clippy ?? []) {
+      const text = source(config) ?? ''
+      for (const method of undisallowed(text, language.disallowed)) {
+        problems.push(`${config}: ${rule}: disallow ${method} (disallowed-methods), so Clippy keeps it to the chokepoint`)
+      }
     }
     counts.push(`${paths.length} ${language.name} sources`)
   }

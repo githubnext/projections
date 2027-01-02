@@ -117,6 +117,19 @@ test('a module an OS guard declares out of line is guarded whole, from the file 
   assert.deepEqual(guardedModules('tests/windows.rs', '#![cfg(windows)]\nmod support;\n'), [])
 })
 
+test("a guarded static's value is read to its semicolon, past the blocks and operators in it", () => {
+  const rust = [
+    '#[cfg(windows)]', // 1
+    'static SHELL: fn() -> u8 = if cfg!(target_env = "msvc") {', // 2
+    '    || 1 << 2', // 3
+    '} else {', // 4
+    '    || 2', // 5
+    '};', // 6
+    'fn after() {}', // 7
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [{from: 1, to: 6}])
+})
+
 test("a semicolon inside an item's signature doesn't end its guard", () => {
   const rust = ['#[cfg(unix)]', 'fn slow(revisions: [bool; 7]) -> Vec<(u8, u8)> {', '    let x = 1;', '    x', '}', 'fn after() {}'].join(
     '\n',

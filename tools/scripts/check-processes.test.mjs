@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {findings, languages, rustTestFile, rustTestOnly, rustWithoutTests} from './check-processes.mjs'
+import {findings, languages, rustTestFile, rustTestOnly, rustWithoutTests, undisallowed} from './check-processes.mjs'
 
 const rust = languages.find(language => language.name === 'Rust')
 
@@ -138,4 +138,16 @@ test('a file named for tests is left out only when its parent module declares it
   assert.equal(rustTestOnly('packages/cli/src/rules_api/rule_tests.rs', source), false)
   assert.equal(rustTestOnly('packages/cli/src/runtime/process/launch.rs', source), false)
   assert.equal(rustTestFile('packages/cli/src/runtime/process/launch.rs'), false)
+})
+
+test("a crate's Clippy configuration must disallow every process start but the chokepoint's", () => {
+  const methods = ['std::process::Command::new', 'tokio::process::Command::new']
+  const both =
+    'disallowed-methods = [\n  { path = "std::process::Command::new", reason = "x" },\n  { path = "tokio::process::Command::new", reason = "x" },\n]'
+  assert.deepEqual(undisallowed(both, methods), [])
+  assert.deepEqual(undisallowed('disallowed-methods = [{ path = "std::process::Command::new" }]', methods), [
+    'tokio::process::Command::new',
+  ])
+  assert.deepEqual(undisallowed('', methods), methods)
+  assert.deepEqual(rust.clippy, ['packages/cli/clippy.toml'])
 })

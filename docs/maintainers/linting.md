@@ -292,11 +292,14 @@ Left out:
   found, why it started it, the directory it runs in and how it ended.
   `--verbose` says each start on stderr, and a failed extraction's log lists
   them. The list is an audit trail of the CLI's own code, not a guarantee: what
-  those programs start in turn is invisible to it. The script flags
-  `Command::new` in the CLI's Rust sources outside that file and its tests, and
-  `clippy.toml` disallows `std::process::Command::new` too, allowed only there
-  (`#[expect]`) and in test code. Each language is one entry in the script's
-  `languages`.
+  those programs start in turn is invisible to it. For Rust, Clippy checks the
+  syntax tree: `clippy.toml` disallows `std::process::Command::new` and
+  `tokio::process::Command::new`, allowed only there (`#[expect]`) and in test
+  code, and the script fails if a covered crate's `clippy.toml` loses the rule.
+  The script also flags `Command::new` outside that file in code Clippy in CI
+  doesn't compile (Windows-only code, say), skipping code compiled only for
+  tests as the CI guards read Rust (`tools/cli/src/lib/ci-rust-extent.ts`). Each
+  language is one entry in the script's `languages`.
 - `no-restricted-properties` forbids Playwright's `waitForTimeout`: a fixed
   sleep is too long on a fast machine and too short on a slow one. Wait for what
   the test needs instead: a web-first assertion, `expect.poll` or

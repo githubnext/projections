@@ -46,15 +46,24 @@ export function bracket(open: string[], text: string, before: readonly string[],
   return true
 }
 
-/** Where an item ends, from its first token: its `;` outside brackets, or its block's closing brace. */
+/** What, before a `=`, makes it part of an operator (`==`, `!=`, `<=`, `>=`) rather than an item's value's start. */
+const compared = new Set(['=', '!', '<', '>'])
+
+/**
+ * Where an item ends, from its first token: its `;` outside brackets, or its block's closing brace. Past a `=` outside
+ * brackets (a `const` or `static`'s value, a `type`'s alias), only its `;` ends it: a block there is part of the value
+ * (`if … { … } else { … }`), and `<` and `>` are operators.
+ */
 export function itemLine(lines: readonly string[], stream: Iterable<Token>): number {
   let depth = 0
   let previous = ''
+  let valued = false
   for (const {text, line, column} of stream) {
-    if (depth === 0 && text === '{') return closing(lines, {line, column}, '{', '}').line
+    if (depth === 0 && text === '{' && !valued) return closing(lines, {line, column}, '{', '}').line
     if (depth === 0 && text === ';') return line
-    if (opens.has(text) || text === '<') depth++
-    else if (closes.has(text) || (text === '>' && !arrows.has(previous))) depth = Math.max(0, depth - 1)
+    if (depth === 0 && text === '=' && !compared.has(previous)) valued = true
+    if (opens.has(text) || (text === '<' && !valued)) depth++
+    else if (closes.has(text) || (text === '>' && !valued && !arrows.has(previous))) depth = Math.max(0, depth - 1)
     previous = text
   }
   return lines.length - 1

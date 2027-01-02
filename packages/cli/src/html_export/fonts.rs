@@ -111,30 +111,99 @@ fn emptied(script: &str, fonts: &HashMap<usize, String>) -> String {
     out
 }
 
-/// `document` without the `@font-face` rules that hold one of `fonts`, whole: its text is drawn in the fonts that
-/// follow those in its font stacks. A rule of its own, or a font it holds outside a rule, stays.
+/// `document` without the `@font-face` rules of its `<style>` elements that hold one of `fonts`, whole: its text is drawn
+/// in the fonts that follow those in its font stacks. A rule of its own, or a font it holds anywhere else (a script's
+/// string, say), stays.
 fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
-    const RULE: &str = "@font-face";
+    let ours = |rule: &str| urls(rule).any(|(_, url)| fonts.get(&url.len()).is_some_and(|font| font == url));
     let mut out = String::with_capacity(document.len());
     let mut copied = 0;
-    for (start, url) in urls(document) {
-        if start < copied || fonts.get(&url.len()).is_none_or(|font| font != url) {
-            continue;
+    for (style, end) in style_bodies(document) {
+        for (start, stop) in font_face_rules(&document[style..end]) {
+            if ours(&document[style + start..style + stop]) {
+                out.push_str(&document[copied..style + start]);
+                copied = style + stop;
+            }
         }
-        let Some(rule) = document[copied..start].rfind(RULE).map(|at| copied + at) else {
-            continue;
-        };
-        let Some(end) = document[start..].find('}').map(|at| start + at + 1) else {
-            continue;
-        };
-        if document[rule..start].contains('}') {
-            continue;
-        }
-        out.push_str(&document[copied..rule]);
-        copied = end;
     }
     out.push_str(&document[copied..]);
     out
+}
+
+/// Where the text of each `<style>` element in `document` starts and ends.
+fn style_bodies(document: &str) -> Vec<(usize, usize)> {
+    let lower = document.to_ascii_lowercase();
+    let mut bodies = Vec::new();
+    let mut from = 0;
+    while let Some(open) = lower[from..].find("<style").map(|at| from + at) {
+        let Some(body) = lower[open..].find('>').map(|at| open + at + 1) else {
+            break;
+        };
+        let Some(close) = lower[body..].find("</style").map(|at| body + at) else {
+            break;
+        };
+        bodies.push((body, close));
+        from = close;
+    }
+    bodies
+}
+
+/// Where each `@font-face` rule in the stylesheet `css` starts and ends, its `}` included, reading past comments and
+/// strings, so neither a comment that names the at-rule nor a brace inside one is taken for the rule's.
+fn font_face_rules(css: &str) -> Vec<(usize, usize)> {
+    const RULE: &[u8] = b"@font-face";
+    let bytes = css.as_bytes();
+    // Where the comment or string starting at `at` ends, if one starts there.
+    let skipped = |at: usize| -> Option<usize> {
+        match bytes[at] {
+            b'/' if bytes.get(at + 1) == Some(&b'*') => Some(css[at + 2..].find("*/").map_or(bytes.len(), |end| at + 2 + end + 2)),
+            quote @ (b'"' | b'\'') => {
+                let mut index = at + 1;
+                while index < bytes.len() && bytes[index] != quote && bytes[index] != b'\n' {
+                    index += if bytes[index] == b'\\' { 2 } else { 1 };
+                }
+                Some((index + 1).min(bytes.len()))
+            }
+            _ => None,
+        }
+    };
+    let mut rules = Vec::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        if let Some(next) = skipped(index) {
+            index = next;
+        } else if bytes[index..].len() >= RULE.len() && bytes[index..index + RULE.len()].eq_ignore_ascii_case(RULE) {
+            let start = index;
+            let mut depth = 0usize;
+            index += RULE.len();
+            while index < bytes.len() {
+                if let Some(next) = skipped(index) {
+                    index = next;
+                    continue;
+                }
+                match bytes[index] {
+                    b'{' => depth += 1,
+                    b'}' if depth <= 1 => {
+                        if depth == 1 {
+                            rules.push((start, index + 1));
+                        }
+                        index += 1;
+                        break;
+                    }
+                    b'}' => depth -= 1,
+                    b';' if depth == 0 => {
+                        index += 1;
+                        break;
+                    }
+                    _ => {}
+                }
+                index += 1;
+            }
+        } else {
+            index += 1;
+        }
+    }
+    rules
 }
 
 /// Every font `data:` URL in `text`, whole, with where it starts, in order.
@@ -200,9 +269,19 @@ mod tests {
             dropped(&document, &fonts),
             format!("<style>a{{color:red}}b{{}}@font-face{{font-family:C;src:url({FONT_URL}CC)}}</style>")
         );
-        // A font of its own whose URL only starts with the page script's, or one held outside a rule, stays.
-        let own = format!("@font-face{{src:url({FONT_URL}AAAA12BB)}}<img src=\"{FONT_URL}AAAA\">");
+        // A font of its own whose URL only starts with the page script's, or one held outside a stylesheet, stays.
+        let own = format!("<style>@font-face{{src:url({FONT_URL}AAAA12BB)}}</style><img src=\"{FONT_URL}AAAA\">");
         assert_eq!(dropped(&own, &fonts), own);
+    }
+
+    #[test]
+    fn a_rule_is_found_past_the_comments_and_strings_in_it() {
+        let fonts = of_script(&format!(r#"const a="{FONT_URL}AAAA";"#));
+        // A comment naming the at-rule, and braces in a comment and in a string, are the rule's text, not its bounds.
+        let document = format!(
+            "<STYLE media=\"all\">p{{}}/* @font-face{{ */@font-face{{/* @font-face from the SDK }} */font-family:\"A}}\";src:url({FONT_URL}AAAA)}}q{{}}</STYLE>"
+        );
+        assert_eq!(dropped(&document, &fonts), "<STYLE media=\"all\">p{}/* @font-face{ */q{}</STYLE>");
     }
 
     #[test]

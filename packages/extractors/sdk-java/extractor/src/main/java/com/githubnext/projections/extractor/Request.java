@@ -408,8 +408,7 @@ public final class Request {
      */
     public boolean subjectExists(String path) {
         String name = Subject.anchorName(path, false);
-        // Resolved from its text as given: its name drops a leading `./`, which would leave `.//a.txt` rooted.
-        String repositoryPath = anchorPath(path, path);
+        String repositoryPath = anchorPath(path, name);
         checkAnchorScope(name, repositoryPath);
         boolean exists = name.isEmpty() || inRevision(repositoryPath);
         subject.record(name, exists);

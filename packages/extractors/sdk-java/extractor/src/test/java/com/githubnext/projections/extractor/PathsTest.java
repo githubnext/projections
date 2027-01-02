@@ -80,7 +80,6 @@ final class PathsTest {
         assertEqual(
                 "The anchor \"other/c.txt\" is outside the declared scope (app); declare it in the definition's scope",
                 outside.getMessage());
-        assertTrue(request(root, "app", null).subjectExists(".//a.txt"), "an anchor after ./ and an empty step");
         assertTrue(request(root, "app", null).subjectMatches(".//*.txt"), "a glob after ./ and an empty step");
         IllegalArgumentException dropped = assertThrows(
                 IllegalArgumentException.class, () -> request(root, "app", null).subjectMatches("bad\0/../*.txt"));

@@ -5,12 +5,12 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
  * Every kit part that marks a changed value (a changed chip, a `ValueList` chip's old and new values in words, a prose
- * diff's inline code, a passage's rewrite, an added card) breaks a run of code too long for its line where the line ends
+ * diff's inline code, a passage's rewrite, an added card, a row that arrives on its own) breaks a run of code too long for its line where the line ends
  * rather than cutting it, so no change in it is hidden, and the `wrap-before-cut` measure finds nothing to report there
  * (forem trial F-4aa6cb580260).
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
-const kinds = ['chip', 'value-list', 'prose-diff', 'passage-rewrite', 'added-card'] as const
+const kinds = ['chip', 'value-list', 'prose-diff', 'passage-rewrite', 'added-card', 'added-fact'] as const
 
 let page: Promise<string> | undefined
 /** The changed-run page: the kit's styles and the default light theme's tokens, and `changed-run-page.ts` bundled. */
@@ -52,6 +52,25 @@ for (const kind of kinds) {
         `${width}px`,
       ).toEqual([])
       expect(await target.evaluate(() => globalThis.breaks()), `${width}px`).toEqual([])
+      // No place in the run is a better break than another: each of its lines but the last fills to its end.
+      expect(await target.evaluate(() => globalThis.earlyLineEnds()), `${width}px`).toEqual([])
     }
   })
 }
+
+test("a run's `|` is no better a place to break than any other: each line but the last fills to its end", async ({page: target}) => {
+  await target.setContent(await changedRunPage())
+  const runs = [
+    String.raw`(?:www|internationalization)\.`,
+    String.raw`(?:w{3}internationalization|m)\.`,
+    String.raw`(?:www)?internationalization$`,
+    String.raw`^\d+internationalization\b`,
+  ]
+  for (const run of runs) {
+    for (const width of [100, 140, 180, 220]) {
+      await target.evaluate(([shown, label]) => globalThis.showAlternation(shown, label), [width, run] as const)
+      expect(await target.evaluate(() => globalThis.earlyLineEnds()), `${run} at ${width}px`).toEqual([])
+      expect(await target.evaluate(() => globalThis.breaks()), `${run} at ${width}px`).toEqual([])
+    }
+  }
+})

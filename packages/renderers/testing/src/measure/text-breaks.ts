@@ -164,14 +164,18 @@ function htmlBreaks(root: Element): WordBreak[] {
     range.selectNodeContents(element)
     const tops = new Set([...range.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top)))
     if (tops.size < 2) continue
-    const room = lineRoom(element)
     const boxes: (DOMRect | undefined)[] = []
-    const anywhere: boolean[] = []
+    const anywhere: (Element | undefined)[] = []
+    // Each character's line room: that of the box that lays out its own text node's lines (an inline block inside the
+    // element may be narrower than the element).
+    const rooms: number[] = []
     let text = ''
     for (const node of textNodes(element)) {
-      const free = Boolean(node.parentElement?.closest(anywhereSelector))
+      const free = node.parentElement?.closest(anywhereSelector) ?? undefined
+      const room = lineRoom(node.parentElement ?? element)
       for (let offset = 0; offset < node.data.length; offset++) {
         anywhere.push(free)
+        rooms.push(room)
         const character = node.data.charAt(offset)
         text += character
         boxes.push(space.test(character) ? undefined : characterBox(range, node, offset))
@@ -191,7 +195,7 @@ function htmlBreaks(root: Element): WordBreak[] {
         inside &&
         !lastResort(text, boxes, anywhere, {
           index,
-          room,
+          room: rooms[index] ?? Number.POSITIVE_INFINITY,
           inWord: at => breaksWord(text.charAt(at - 1), text.charAt(at), text.charAt(at + 1), text.charAt(at - 2)),
         })
       ) {

@@ -87,7 +87,7 @@ function Anywhere({segment, title, suffix}: {segment: string; title: string; suf
   return (
     <>
       {segment.slice(0, start)}
-      <span className="pk-anywhere" data-projections-breaks="anywhere" title={title}>
+      <span className="pk-anywhere" data-projections-breaks="anywhere" data-run={word} title={title}>
         <span className="pk-anywhere-text">
           {word}
           {suffix}

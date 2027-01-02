@@ -108,6 +108,19 @@ test("a change's old and new values may break between them, and a side's list it
   }
 })
 
+test('a break inside a word is the last resort only where the box laying out its own line is narrower than the word', async ({
+  page: target,
+}) => {
+  await target.setContent(await textCutPage())
+  const word = (width: string) =>
+    `<div class="pk" style="width: 300px"><span data-projections-identifier="">see <span style="display: inline-block; width: ${width}; overflow-wrap: anywhere">documentation</span></span></div>`
+  // In an 8ch box inside a wide identifier, the word can't fit its own line: a last resort.
+  expect(await target.evaluate(markup => globalThis.markupBreaks(markup), word('8ch'))).toEqual([])
+  // A hash is never broken, however narrow its box: a break inside one is always reported.
+  const hash = `<div class="pk" style="width: 100px"><span data-projections-identifier="" style="overflow-wrap: anywhere">${'9151dddd1a5c6d0e'.repeat(4)}</span></div>`
+  expect((await target.evaluate(markup => globalThis.markupBreaks(markup), hash)).length).toBeGreaterThan(0)
+})
+
 test("a presentation-only card's wrapped label is read on its own, never run on into another card's", async ({page: target}) => {
   await target.setContent(await textCutPage())
   await target.evaluate(() => globalThis.showWrappedSummaries(true))

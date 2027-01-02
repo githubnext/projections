@@ -16,13 +16,15 @@ import {Comparing} from '../src/react/shell/frame.js'
 import '../react.css'
 
 /** Each kind of changed value the page draws. */
-type ChangedRunKind = 'chip' | 'value-list' | 'prose-diff' | 'passage-rewrite' | 'added-card'
+type ChangedRunKind = 'chip' | 'value-list' | 'prose-diff' | 'passage-rewrite' | 'added-card' | 'added-fact'
 
 declare global {
   var showChangedRun: (kind: ChangedRunKind, width: number) => void
   var cuts: () => ReturnType<typeof textCuts>
   var breaks: () => ReturnType<typeof wordBreaks>
   var cutWords: () => string[]
+  var earlyLineEnds: () => string[]
+  var showAlternation: (width: number, label: string) => void
 }
 
 /** A run of a regular expression with no space or separator, longer than the page's narrow line. */
@@ -60,11 +62,25 @@ const parts: Record<ChangedRunKind, () => ReactNode> = {
       onSelect: () => undefined,
       children: h(Facts, {children: h(Fact, {label: 'pattern', font: 'code', children: runAfter})}),
     }),
+  // A row that arrives on its own, in a card that is itself unchanged.
+  'added-fact': () => h(Facts, {children: h(Fact, {label: 'pattern', font: 'code', change: 'added', children: runAfter})}),
 }
 
 globalThis.showChangedRun = (kind, width) => {
   flushSync(() => {
     root.render(h(Comparing, {value: true}, h('div', {className: 'pk', style: {width}}, h(ContentView, {children: parts[kind]()}))))
+  })
+}
+/** An added chip holding `label`, a run with punctuation (a `|`, a `}`) before a piece longer than the rest of its line. */
+globalThis.showAlternation = (width, label) => {
+  flushSync(() => {
+    root.render(
+      h(
+        Comparing,
+        {value: true},
+        h('div', {className: 'pk', style: {width}}, h(ContentView, {children: h(Chip, {label, change: 'added'})})),
+      ),
+    )
   })
 }
 globalThis.cuts = () => textCuts()
@@ -74,3 +90,25 @@ globalThis.cutWords = () =>
   [...document.querySelectorAll('.pk-unbreakable-text')].flatMap(word =>
     word.scrollWidth > word.clientWidth + 0.5 ? [word.textContent] : [],
   )
+/**
+ * The long runs (`pk-anywhere-text`) whose line ends before it must: a line that stops (after a `|`, say) though the
+ * character after it would still fit, as each line of a run with no preferred place to break fills to its end.
+ */
+globalThis.earlyLineEnds = () =>
+  [...document.querySelectorAll('.pk-anywhere-text')].flatMap(box => {
+    const text = box.firstChild
+    if (!(text instanceof Text)) return []
+    const room = box.getBoundingClientRect().left + box.clientWidth
+    const range = document.createRange()
+    // The runs here are ASCII, one code unit a character.
+    const rects = Array.from({length: text.data.length}, (_, index) => {
+      range.setStart(text, index)
+      range.setEnd(text, index + 1)
+      return range.getBoundingClientRect()
+    })
+    return rects.flatMap((rect, index) => {
+      const next = rects[index + 1]
+      // A line ends here, and the character that starts the next one would have fit after it.
+      return next && next.top > rect.top + 1 && rect.right + next.width <= room + 0.5 ? [`${text.data} after ${index + 1}`] : []
+    })
+  })

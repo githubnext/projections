@@ -82,24 +82,45 @@
   word-break: normal;
 }
 /*
- * A long segment of a changed value (`Anywhere`): an inline block, so it moves to a line of its own whole where one
- * holds it, and where none does, it breaks wherever its line ends rather than being cut, so nothing that changed is
- * hidden. As wide as its line at most, so it never runs past its box.
+ * A long segment of a changed value (`Anywhere`): an inline box, so it moves to a line of its own whole where one holds
+ * it, and where none does, it breaks wherever its line ends rather than being cut, so nothing that changed is hidden.
+ * As wide as its line at most, so it never runs past its box.
  */
 .pk .pk-anywhere {
   /*
-   * An inline flex box around one box of text (`pk-anywhere-text`), so its baseline is its first line's: a key beside
-   * it lines up with where it starts, not with its last line, as an inline block's would.
+   * A column of its text and, under it, an unseen copy of it (`::after`): its baseline is its text's first line's, so a
+   * key beside it lines up with where it starts, not with its last line, as an inline block's would.
    */
   display: inline-flex;
+  flex-direction: column;
   max-width: 100%;
   vertical-align: baseline;
   text-indent: 0;
 }
 .pk .pk-anywhere-text {
   min-width: 0;
+  /*
+   * Every character is as good a place to break as any other, so each line fills to its end: the browser's own
+   * preference for breaking after punctuation (a `?` or a `}` before a letter) is no rule for a run of code.
+   */
+  line-break: anywhere;
   overflow-wrap: break-word;
   text-decoration: var(--pk-text-decoration, none);
+}
+/*
+ * The run again, unseen and unread (its alternative text is empty), no taller than nothing, breaking only where the
+ * browser would: the box's narrowest width is the run's longest piece, so a table's column or a grid's track sizes to
+ * it as it would to the run set `break-word`, not to one character, as `line-break: anywhere` alone would have it.
+ * Stretched across the column, it is never wider than its box, and it clips what it holds.
+ */
+.pk .pk-anywhere::after {
+  content: attr(data-run);
+  content: attr(data-run) / '';
+  visibility: hidden;
+  block-size: 0;
+  overflow: clip;
+  overflow-wrap: break-word;
+  pointer-events: none;
 }
 .pk .pk-wbr::before {
   content: '\200b';

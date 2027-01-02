@@ -31,6 +31,7 @@ declare global {
   var signatureLines: () => string[]
   var showChange: (width: number) => void
   var changeBreaks: () => ReturnType<typeof wordBreaks>
+  var markupBreaks: (markup: string) => ReturnType<typeof wordBreaks>
   var showWrappedSummaries: (synthetic: boolean) => void
   var digestBox: () => {width: number; whole: number; shown: string; breaks: number}
   var showSignatureChange: (width: number) => void
@@ -568,6 +569,12 @@ globalThis.showChange = width => {
 }
 
 globalThis.changeBreaks = () => wordBreaks()
+/** The text-breaks measure's findings in `markup`, drawn in a box of its own beside the page's root. */
+globalThis.markupBreaks = markup => {
+  const box = document.getElementById('markup') ?? document.body.appendChild(Object.assign(document.createElement('div'), {id: 'markup'}))
+  box.innerHTML = markup
+  return wordBreaks(box)
+}
 
 /**
  * Two cards, each with its label wrapped onto two lines under the same wrap key, as the graph canvas draws a summary

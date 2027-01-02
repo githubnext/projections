@@ -182,8 +182,19 @@ test('a fact that leaves is struck through and said', () => {
     markup,
     /<div class="pk-fact" style="--emphasis:0.5"><dt class="pk-type-label"><del class="pk-value-mark" data-change="removed" data-projections-changed-value="">/u,
   )
-  assert.match(markup, /<dd><del class="pk-value-mark" data-change="removed">node:22<\/del><\/dd>/u)
+  assert.match(markup, /<dd><del class="pk-value-mark" data-change="removed" data-projections-changed-value="">node:22<\/del><\/dd>/u)
   assert.equal(plain(markup), 'Removed: Containernode:22')
+})
+
+test('a code fact that arrives on its own, outside an added card, breaks its long value rather than cutting it', () => {
+  const markup = html(
+    createElement(Fact, {label: 'pattern', change: 'added', font: 'code'}, '^(?:www|mobile|m)\\.storefrontexample\\.com$'),
+  )
+  assert.match(
+    markup,
+    /<dd data-projections-font="code"><ins class="pk-value-mark" data-change="added" data-projections-changed-value="">/u,
+  )
+  assert.doesNotMatch(markup, /pk-unbreakable|…/u)
 })
 
 test('a value list is text: changed items marked inline with their sign, none boxed', () => {
@@ -206,7 +217,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-icon pk-value-sign" data-icon="added" data-icon-variant="bare" aria-hidden="true"><\/span>\u2060<span class="pk-code-value" data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-anywhere" data-projections-breaks="anywhere" title="setup-node@v5"><span class="pk-anywhere-text">node@v5<span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-icon pk-value-sign" data-icon="added" data-icon-variant="bare" aria-hidden="true"><\/span>\u2060<span class="pk-code-value" data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-anywhere" data-projections-breaks="anywhere" data-run="node@v5" title="setup-node@v5"><span class="pk-anywhere-text">node@v5<span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
   assert.equal(plain(markup), 'checkout@v5,Added: \u2060setup-node@v5,Removed: \u2060cache@v3,Modified: was upload@v3, now upload@v4')

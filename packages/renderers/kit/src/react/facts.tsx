@@ -101,13 +101,15 @@ export function Fact({
   const changed = shown !== 'unchanged'
   // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
   const Label = markTags[pane ? 'unchanged' : shown] ?? 'span'
+  // A row that arrives or leaves is a changed value throughout, its name and its value: neither is cut.
+  const member = memberMark(shown, pane)
   return (
     <div className="pk-fact" style={emphasisStyle(emphasis)}>
       <dt className="pk-type-label">
         {changed ? (
-          <Label className="pk-value-mark" data-change={shown} {...memberMark(shown, pane)}>
+          <Label className="pk-value-mark" data-change={shown} {...member}>
             <span className="sr-only">{messages[statusMessageIds[shown]]}: </span>
-            <ChangedValueScope marked={marksChangedValue(memberMark(shown, pane))}>{name}</ChangedValueScope>
+            <ChangedValueScope marked={marksChangedValue(member)}>{name}</ChangedValueScope>
           </Label>
         ) : (
           name
@@ -115,8 +117,8 @@ export function Fact({
       </dt>
       <dd {...declaredFont(declared)}>
         {changed ? (
-          <Label className="pk-value-mark" data-change={shown}>
-            {value}
+          <Label className="pk-value-mark" data-change={shown} {...member}>
+            <ChangedValueScope marked={marksChangedValue(member)}>{value}</ChangedValueScope>
           </Label>
         ) : (
           value

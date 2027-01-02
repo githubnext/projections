@@ -85,7 +85,7 @@ const wordCharacter = /[\p{L}\p{N}]/u
  * `hashMinLength` or more hexadecimal digits with no letter or digit either side, which breaks nowhere inside, so a
  * hash in mixed case (`aAbB…`) is not a camelCase name.
  */
-function hashRuns(text: string): [number, number][] {
+export function hashRuns(text: string): [number, number][] {
   const runs: [number, number][] = []
   let index = 0
   while (index < text.length) {

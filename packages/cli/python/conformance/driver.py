@@ -27,7 +27,7 @@ def _extract(case):
         values = {name: getattr(projections.request, _snake(name)) for name in case["accessors"]}
         sys.stdout.write(json.dumps(values, ensure_ascii=False))
         return
-    checked = [getattr(projections.request, _snake(name))(argument) for name, argument in case.get("checks", [])]
+    checked = [_check(projections.request, name, argument) for name, argument in case.get("checks", [])]
     for warning in case.get("warnings", []):
         projections.warn(warning)
     if "fail" in case:
@@ -37,6 +37,13 @@ def _extract(case):
         projections.result(**_native(case["result"], store, projections.request))
     else:
         sys.stdout.write(json.dumps(checked, ensure_ascii=False))
+
+
+def _check(request, name, argument):
+    """A protocol case's check `name` of `argument`: `readDeclared` reads a path as the definition declares it."""
+    if name == "readDeclared":
+        return request.read_text(request.declared_path(argument))
+    return getattr(request, _snake(name))(argument)
 
 
 def _native(value, store, request):

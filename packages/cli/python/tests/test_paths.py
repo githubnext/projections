@@ -169,6 +169,18 @@ class SubjectMatchesAnyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "is outside the declared scope"):
             self.matched(request_for(self.root, scope=["web"]), alternatives)
 
+    def test_a_glob_anchor_is_checked_before_its_dot_steps_are_dropped(self):
+        request = request_for(self.root)
+        self.assertEqual(self.matched(request, ["src/x/../shop/*.py"]), (True, None, "present"))
+        self.assertEqual(self.matched(request, ["./src//shop/*.py"]), (True, None, "present"))
+        if os.name == "nt":
+            with self.assertRaisesRegex(ValueError, "isn't within the repository"):
+                self.matched(request, ["C:/../src/shop/*.py"])
+        with self.assertRaisesRegex(ValueError, "isn't within the repository"):
+            self.matched(request, ["bad\0/../src/shop/*.py"])
+        with self.assertRaisesRegex(ValueError, "Use / to separate the folders of a declared path"):
+            self.matched(request, ["bad\\x/../src/shop/*.py"])
+
 
 if __name__ == "__main__":
     unittest.main()

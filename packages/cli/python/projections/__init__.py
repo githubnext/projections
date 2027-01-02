@@ -41,7 +41,7 @@ from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageF
 from ._publish import _over_bound, _publish, _publish_to
 from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, log, set_summaries, warn
 from ._streams import _lf_output
-from ._subject import _anchor, _anchor_name, _glob, _matches_any, _require_in_scope
+from ._subject import _anchor, _anchor_name, _anchor_path, _glob, _glob_anchor, _holds, _matches_any, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 from ._tools import (
     ToolError,
@@ -174,6 +174,18 @@ class Request(dict):
         but never the repository, which raises `ExtractorInputError`."""
         return _paths.join(self.project, relative)
 
+    def declared_path(self, declared):
+        """`declared`, a path the definition declares (an input naming a file or folder to read), as a path in the
+        project to read it by, with its `.` and `..` steps resolved by their text: it may leave the project, never the
+        repository. One that holds a backslash raises `ValueError` saying to use `/`, on every system; one that is
+        absolute or climbs above the repository raises `ExtractorInputError`. It is `Context::declared_path` in the Rust
+        SDK:
+        `request.read_text(request.declared_path(path))`. Read a file the revision lists (`files()`) by its path as
+        listed instead, which may hold a backslash where the system allows one."""
+        _paths.declared(declared)
+        self.repository_path(declared)
+        return _paths.lexical(declared)
+
     def resolve_path(self, relative, *, allow_missing=False):
         """Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories
         alone, never a symlink, and existing unless `allow_missing`; else `ExtractorInputError` says why. Use it for a
@@ -207,15 +219,19 @@ class Request(dict):
         # A symlink is refused before the listing is read, so the refusal says why; Git objects refuse one when read.
         if not objects:
             _paths.resolve(self.repository_root, normalized, given=relative)
-        if not hasattr(self, "_revision"):
-            self._revision = {_paths.normalize(name) for name in self._revision_names()}
-        if normalized not in self._revision:
+        if normalized not in self._revision_set():
             raise _paths.ExtractorInputError(
                 f"{normalized} is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative
             )
         if objects:
             return self._objects().read(normalized, max_bytes)
         return _paths.read_beneath(self.repository_root, normalized, max_bytes)
+
+    def _revision_set(self):
+        """The own files of the revision, repository-relative and normalized, listed once."""
+        if not hasattr(self, "_revision"):
+            self._revision = {_paths.normalize(name) for name in self._revision_names()}
+        return self._revision
 
     def _objects(self):
         """The examined commit's Git objects, in `git-objects` mode (`repository.git`), opened once, whichever thread
@@ -237,17 +253,21 @@ class Request(dict):
 
     def subject_exists(self, path):
         """Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
-        file), is one of the project's `files()` or a folder holding some.
+        file), is one of the files of the revision, or a folder holding some.
 
         `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then
         have no items, and names those anchors in `missingInputs`), else `present`, when anchors checked beside one that
         exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in
         place this way.
+
+        The path is one the definition declares: its `.` and `..` steps are resolved by their text, so it may leave the
+        project but never the repository. One that holds a backslash is an error, as is an absolute one.
         """
         name = _anchor_name(path)
-        _require_in_scope(name, self.project, self.repository)
-        files = self._listing()
-        exists = not name or any(file == name or file.startswith(name + "/") for file in files)
+        # An anchor may leave the project (`..`), but not the repository.
+        resolved = _anchor_path(path, name, self.project)
+        _require_in_scope(path, name, self.project, self.repository)
+        exists = not name or _holds(self._revision_set(), self.project, resolved)
         _anchor(name, exists)
         return exists
 
@@ -255,9 +275,10 @@ class Request(dict):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
         character) matches one of the project's `files()`. One that matches none is a missing input when no anchor
         exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a
-        wildcard is matched within the scope."""
-        name = _anchor_name(pattern, glob=True)
-        _require_in_scope(name, self.project, self.repository, glob=True)
+        wildcard is matched within the scope. Its `.` and `..` steps are resolved by their text, as in a path anchor;
+        one that climbs above the repository is an error, as is one that holds a backslash, as is an absolute one."""
+        name = _glob_anchor(pattern, self.project)
+        _require_in_scope(pattern, name, self.project, self.repository, glob=True)
         expression = _glob(name)
         matches = any(expression.match(file) for file in self._listing())
         _anchor(name, matches)

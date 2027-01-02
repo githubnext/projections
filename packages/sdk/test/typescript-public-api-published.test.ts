@@ -3794,7 +3794,7 @@ test('publication lifecycle: a fully stripped draw leaves no stale condition sur
     const pkg = await replay(t, {
       'package.json': JSON.stringify({name: 'fixture', type: 'module', exports: {'.': {import: './src/index.ts', require: './src/b.ts'}}}),
       'tsconfig.json': config(true, true),
-      'src/index.ts': (hidden ? '/** @internal */\n' : '') + 'export interface Foo {x: number}\nexport {}',
+      'src/index.ts': `${hidden ? '/** @internal */\n' : ''}export interface Foo {x: number}\nexport {}`,
       'src/b.ts': 'export interface Foo {}',
     })
     const stage: ApiStage = {
@@ -3821,7 +3821,8 @@ test('publication lifecycle: a fully stripped draw leaves no stale condition sur
     } else {
       await assert.rejects(build(pkg, pipe), (error: unknown) => {
         assert.ok(error instanceof Error)
-        assert.match(String(error.cause ?? error), /Conflicting public exports/u)
+        const conflict = error.name === 'StageFailure' && error.cause instanceof Error ? error.cause : error
+        assert.match(conflict.message, /Conflicting public exports/u)
         return true
       })
     }

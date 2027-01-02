@@ -108,13 +108,13 @@ module GitHubNext
         Pipeline.new([*stages[...index], *added, *stages[index..]])
       end
 
-      # A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, or when `stage`
-      # doesn't give each guarantee the one it replaces gave. A guarantee `stage` gives without a check keeps every check
-      # the replaced stage declares of it, each of which must hold.
+      # A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage, when `stage` has
+      # another stage's name, or else when it doesn't give each guarantee the one it replaces gave. A guarantee `stage`
+      # gives without a check keeps every check the replaced stage declares of it, each of which must hold.
       def replace(name, stage)
         index = index(name, "in place of")
-        raise TypeError, "A pipeline's stages are Stages, not #{Messages.described(stage)}" unless stage.is_a?(Stage)
-
+        # A name the replacement repeats is the composition's failure before any guarantee it drops.
+        Pipeline.new([*stages[...index], stage, *stages[index + 1..]])
         kept = Stage.new(stage.name, stage.operation, gives: Guarantees.kept(stages[index], stage), needs: stage.needs)
         Pipeline.new([*stages[...index], kept, *stages[index + 1..]])
       end

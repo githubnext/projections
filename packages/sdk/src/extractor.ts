@@ -19,6 +19,7 @@ import {say} from './extractor/messages.ts'
 import {decoded} from './extractor/exact-numbers-read.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION, extraction, result} from './extractor/result.ts'
+export {readWritten} from './extractor/exact-numbers-read.ts'
 export type {BuiltExtraction, ExtractionFields, Items, NativeData} from './extractor/result.ts'
 export {Request, readRequest, request} from './extractor/request.ts'
 export {ToolError, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError} from './extractor/tool-error.ts'

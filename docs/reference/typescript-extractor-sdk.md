@@ -122,7 +122,7 @@ A message about the examined revision, located where the extractor knows where: 
 ### `Edge`
 
 ```ts
-interface Edge<T extends object = Data> extends Pick<Entity, "confidence" | "evidence" | "previousIds">
+interface Edge<T extends object = Data> extends Pick<Entity, "confidence" | "evidence" | "labelFormat" | "labelParts" | "previousIds">
 ```
 
 A typed relationship before its deterministic ID is assigned.
@@ -136,6 +136,8 @@ A typed relationship before its deterministic ID is assigned.
 | `id` | `readonly id?: string` | Its ID; `kind:from->to` unless given, which two relationships of one kind between the same items need. |
 | `kind` | `readonly kind: string` | What sort of relationship it is (`depends-on`). |
 | `label` | `readonly label?: string` | Its name as a reader sees it, if it has one. |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `to` | `readonly to: string` | The ID of the item it ends at. |
 
@@ -164,6 +166,8 @@ A starting point and the typed steps a reach stage follows.
 | `id` | `readonly id: string` | Its ID, `<namespace>:<key>`: stable across revisions, since a comparison matches items by ID. |
 | `kind` | `readonly kind: string` | What sort of item it is (`task`, `table`). |
 | `label` | `readonly label: string` | Its name as a reader sees it. |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `run` | `readonly run: (step: Step) => void` | Adds a step it runs; fails once the entries are sealed. |
 | `steps` | `readonly steps: ReadonlyArray<Step>` | The steps it runs, in the order they were added. |
@@ -451,7 +455,7 @@ number is a `bigint` when it is an integer (a double is a `number`), at any dept
 ### `Node`
 
 ```ts
-interface Node<T extends object = Data> extends Pick<Entity, "confidence" | "evidence" | "previousIds">
+interface Node<T extends object = Data> extends Pick<Entity, "confidence" | "evidence" | "labelFormat" | "labelParts" | "previousIds">
 ```
 
 A typed entity drawn by an extractor stage.
@@ -464,6 +468,8 @@ A typed entity drawn by an extractor stage.
 | `id` | `readonly id: string` | Its ID, `<namespace>:<key>`: stable across revisions, since a comparison matches items by ID. |
 | `kind` | `readonly kind: string` | What sort of item it is (`task`, `table`). |
 | `label` | `readonly label: string` | Its name as a reader sees it. |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 
 ### `Pipeline`
@@ -512,6 +518,19 @@ readRequest(fd?: number): Request
 Reads the extractor request from the file descriptor `fd` (default: stdin) and returns it as a `Request`, failing
 with a clear message when there is none, it isn't JSON or it speaks another protocol version.
 
+### `readWritten`
+
+```ts
+readWritten(written: Extraction): BuiltExtraction
+```
+
+The extraction `written` holds, which `result()` or another SDK's writer wrote, as its extractor held it: in its
+items' `data` and its `metadata`, each exact number is the number it is (an integer a `bigint`, a double a `number`),
+and each object escaped with `~` loses one. An extractor that replays an extraction reads it with this, so that
+`result()` writes it again as it was. Pass the extraction's JSON: of a saved document, its `extraction`; of an
+extractor's output, all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is
+left out. A new extraction: `written` is unchanged.
+
 ### `Relationship`
 
 ```ts
@@ -529,6 +548,8 @@ A typed relationship with its deterministic ID.
 | `id` | `readonly id: string` | Its ID, given or derived. |
 | `kind` | `readonly kind: string` | What sort of relationship it is (`depends-on`). |
 | `label` | `readonly label?: string` | Its name as a reader sees it, if it has one. |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `to` | `readonly to: string` | The ID of the item it ends at. |
 

@@ -214,6 +214,26 @@ test('graph preserves getter-backed fields and rejects ambiguous identities', ()
   assert.deepEqual(context.graph.entities()[0], {id: 'widget:a', kind: 'widget', label: 'A'})
 })
 
+test('graph keeps label formats and parts on entities and relationships', () => {
+  const parts = [
+    {text: 'Run ', format: 'text'},
+    {text: 'x', format: 'code'},
+  ] as const
+  const graph = new Graph([])
+  graph.entity({id: 'task:x', kind: 'task', label: 'x', labelFormat: 'text'})
+  graph.entity({id: 'task:run-x', kind: 'task', label: 'Run x', labelParts: [...parts]})
+  graph.connect({id: 'runs:format', kind: 'runs', from: 'task:x', to: 'task:run-x', label: 'runs', labelFormat: 'text'})
+  graph.connect({id: 'runs:parts', kind: 'runs', from: 'task:x', to: 'task:run-x', label: 'Run x', labelParts: [...parts]})
+  assert.deepEqual(graph.entities(), [
+    {id: 'task:run-x', kind: 'task', label: 'Run x', labelParts: parts},
+    {id: 'task:x', kind: 'task', label: 'x', labelFormat: 'text'},
+  ])
+  assert.deepEqual(graph.relationships(), [
+    {id: 'runs:format', kind: 'runs', from: 'task:x', to: 'task:run-x', label: 'runs', labelFormat: 'text'},
+    {id: 'runs:parts', kind: 'runs', from: 'task:x', to: 'task:run-x', label: 'Run x', labelParts: parts},
+  ])
+})
+
 test('checked JSON rejects unpaired surrogates in values and keys', () => {
   assert.throws(() => checkedJson('\ud800'), /unpaired surrogates/u)
   assert.throws(() => checkedJson({'\udc00': true}), /unpaired surrogates/u)

@@ -88,7 +88,8 @@ is escaped with `~`: `Request::encode` does both, so an extractor never builds
 the form. PHP's `int` is 64-bit, so hold a larger integer (a `uint64`, a 128-bit
 ID) as `ExactNumber::integer('18446744073709551615')`. `Generations` reads a
 replayed value's exact numbers back as an `int`, a `float` or an `ExactNumber`
-(for a double's text no `float` holds, such as `1e+400`).
+(for a double's text no `float` holds, such as `1e+400`), as
+`Extractor::readWritten` does a written extraction's.
 
 A tool runs from an argument list, never through a shell, after `--trust`, with
 the base environment and the variables the definition grants:

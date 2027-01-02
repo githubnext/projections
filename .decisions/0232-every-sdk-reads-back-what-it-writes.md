@@ -41,7 +41,7 @@ links:
 
 ## Decision
 
-An extraction format feature ships a writer and a public reader in every SDK.
+Format features ship a writer and a public reader in every SDK.
 
 ## Why
 

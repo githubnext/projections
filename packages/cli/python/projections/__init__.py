@@ -28,7 +28,7 @@ import sys
 
 from ._canonical import canonical_json
 from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MAX_WARNINGS, PROTOCOL_VERSION
-from ._exact_numbers import _with_exact_numbers
+from ._exact_numbers import _with_exact_numbers, read_written
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
@@ -105,6 +105,7 @@ __all__ = [
     "guarantees",
     "log",
     "read_request",
+    "read_written",
     "relationship_id",
     "request",
     "result",

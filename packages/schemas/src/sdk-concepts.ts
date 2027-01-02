@@ -207,7 +207,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
   {
     concept: 'A path the definition declares',
     cells: {
-      typescript: declaredPathGap,
+      typescript: ['Request.declaredPath()'],
       python: declaredPathGap,
       rust: ['Context::declared_path'],
       go: declaredPathGap,

@@ -8,12 +8,23 @@ import {isatty} from 'node:tty'
 import type {Definition, ExtractorRequest} from '@githubnext/projections-schemas'
 import {MAX_READ_BYTES} from './constants.ts'
 import {quoted, say} from './messages.ts'
-import {repositoryPath} from './paths.ts'
+import {lexical, refuseBackslash} from './declared.ts'
+import {inDeclaredScope, repositoryPath} from './paths.ts'
 import {publishTo} from './publish.ts'
 import {reportFailures} from './report.ts'
 import {PROTOCOL_VERSION} from './result.ts'
 import {Revision} from './revision.ts'
-import {alternatives, anchorName, byBytes, globExpression, recordAnchor, recordMissingInput, requireInScope} from './subject.ts'
+import {
+  alternatives,
+  anchorName,
+  anchorPath,
+  byBytes,
+  globAnchor,
+  globExpression,
+  recordAnchor,
+  recordMissingInput,
+  requireInScope,
+} from './subject.ts'
 import {type TokenEstimate, estimateTokens} from './tokens.ts'
 import {grantedVariables, maxToolOutput, toolEnvironment} from './tool-environment.ts'
 import {type ToolOptions, type ToolOutput, runTool} from './tool-runner.ts'
@@ -137,6 +148,20 @@ export class Request {
   }
 
   /**
+   * `declared`, a path the definition declares (an input naming a file or folder to read), as a path in the project to
+   * read it by, with its `.` and `..` steps resolved by their text: it may leave the project, never the repository. One
+   * that holds a `\` is an error saying to use `/`, on every system, as is one that is absolute or climbs above the
+   * repository. It is the Rust SDK's `Context::declared_path`: `request.readText(request.declaredPath(input))`. Read a
+   * file the revision lists ({@link Request.files}) by its path as listed instead, which may hold a `\` where the system
+   * allows one.
+   */
+  declaredPath(declared: string): string {
+    refuseBackslash(declared)
+    repositoryPath(this.project, declared)
+    return lexical(declared)
+  }
+
+  /**
    * The bytes of `relative`, a file of the revision (a path in the project, `/`-separated), at most `maxBytes`. It is
    * never read through a symlink, and only when it is one of the revision's own files ({@link Request.files}, with the
    * build outputs the definition declares): within the declared scope, and among its files (a file Git ignores in a
@@ -176,18 +201,32 @@ export class Request {
 
   /**
    * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
-   * is one of the project's `files()` or a folder holding some. `result()` reports the subject's `presence`: `absent`
+   * is one of the revision's files or a folder holding some. `result()` reports the subject's `presence`: `absent`
    * when no anchor checked exists (the extraction must then have no items, and names those anchors in
    * `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't
-   * missing. Don't check inputs whose absence leaves the subject in place this way.
+   * missing. Don't check inputs whose absence leaves the subject in place this way. The path is one the definition
+   * declares: its `.` and `..` steps are resolved by their text, so it may leave the project but never the repository,
+   * and one that holds a `\` or is absolute is an error. It is checked as {@link Request.exists} checks a path, or
+   * among the listed files when only the declared scope's globs hold it.
    */
   subjectExists(path: string): boolean {
     const name = anchorName(path)
-    requireInScope(name, this.project, this.repository)
-    const files = this.#listing()
-    const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
+    // An anchor may leave the project (`..`), but not the repository.
+    const resolved = anchorPath(path, name, this.project)
+    requireInScope(path, name, this.project, this.repository)
+    const exists = !name || this.#anchorExists(name, resolved)
     recordAnchor(name, exists)
     return exists
+  }
+
+  /**
+   * Whether the anchor `name`, at the repository path `resolved`, exists: as {@link Request.exists} tells, or among all
+   * the listed files when only the declared scope's globs hold it, as reading it would be refused.
+   */
+  #anchorExists(name: string, resolved: string): boolean {
+    const {scope} = this.repository
+    if (scope && !inDeclaredScope(scope, resolved)) return this.#revision.holds(resolved)
+    else return this.exists(name)
   }
 
   /**
@@ -233,11 +272,12 @@ export class Request {
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
    * character) matches one of `files`, by default the project's `files()`. One that matches none is a missing input when no anchor exists.
    * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is
-   * matched within the scope.
+   * matched within the scope. Its `.` and `..` steps are resolved by their text, as a path anchor's are, and one that
+   * climbs above the repository, holds a `\` or is absolute is an error.
    */
   subjectMatches(pattern: string, files: readonly string[] = this.#listing()): boolean {
-    const name = anchorName(pattern, {glob: true})
-    requireInScope(name, this.project, this.repository, {glob: true})
+    const name = globAnchor(pattern, this.project)
+    requireInScope(pattern, name, this.project, this.repository, {glob: true})
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
     recordAnchor(name, matches)
@@ -252,7 +292,7 @@ export class Request {
    * check, so it is left out, and it is an error only when every one is.
    */
   subjectMatchesAny(patterns: readonly string[], files: readonly string[] = this.#listing()): boolean {
-    const {anchors, matched} = alternatives(patterns.map(trimmed), this.project, this.repository, files)
+    const {anchors, matched} = alternatives(patterns, this.project, this.repository, files)
     for (const pattern of anchors) this.subjectMatches(pattern, files)
     return matched
   }

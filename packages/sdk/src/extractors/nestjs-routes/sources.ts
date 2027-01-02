@@ -111,22 +111,17 @@ export interface Listed {
 const lexical = (selection: string) => selection.split('/').some(segment => segment === '.' || segment === '..')
 
 /**
- * Whether the revision has the file or folder `trimmed` names, recorded as an anchor of the subject. One with `.` or
- * `..` segments is read lexically, as the Rust SDK's anchors read one: it may name a shared folder beside a nested
- * project, but never a path out of the repository, which fails as an anchor out of the project does.
+ * `pattern` with its `.` segments dropped and each `..` resolved against the segment before it, by their text alone, as
+ * `subjectMatches()` resolves a glob anchor's; the `..` segments that climb out of the project stay at its start.
  */
-function present(revision: Listed, trimmed: string): boolean {
-  if (!lexical(trimmed)) return revision.subjectExists(trimmed)
-  let exists: boolean
-  try {
-    exists = revision.exists(trimmed)
-  } catch (error) {
-    // Out of the repository: the anchor's own refusal says so.
-    if (error instanceof RangeError && error.message.startsWith('Path must stay within the repository')) revision.subjectExists(trimmed)
-    throw error
+function resolved(pattern: string): string {
+  const segments: string[] = []
+  for (const segment of pattern.split('/')) {
+    if (segment === '' || segment === '.') continue
+    else if (segment === '..' && segments.length > 0 && segments.at(-1) !== '..') segments.pop()
+    else segments.push(segment)
   }
-  revision.subjectFound(trimmed, exists)
-  return exists
+  return segments.join('/')
 }
 
 /** `pattern`, in the SDK's glob grammar: `*` within a segment, `**` across them, `**\/` any folders, `?` one character. */
@@ -169,12 +164,14 @@ function selectedPath(revision: Listed, files: readonly string[], trimmed: strin
       revision.missingInput(trimmed)
       return [[], []]
     }
-    const pattern = globExpression(trimmed)
+    const pattern = globExpression(lexical(trimmed) ? resolved(trimmed) : trimmed)
     const matched = (keep: (file: string) => boolean) => files.filter(file => keep(file) && pattern.test(file))
     return [matched(sourceFile), matched(unsupported)]
   }
-  // A revision without the file or folder (one before it was added) has nothing there.
-  if (!present(revision, trimmed)) {
+  // A revision without the file or folder (one before it was added) has nothing there. One with `.` or `..` segments is
+  // read lexically, as every anchor is: it may name a shared folder beside a nested project, never a path out of the
+  // repository.
+  if (!revision.subjectExists(trimmed)) {
     revision.missingInput(trimmed)
     return [[], []]
   }

@@ -1,4 +1,4 @@
-use super::FactDefault::{EmptyList, EmptyObject};
+use super::FactDefault::{EmptyList, EmptyObject, None as NONE};
 use super::FieldType::*;
 use super::{FactDefault, FieldType, Record, field};
 
@@ -19,7 +19,7 @@ const CONSTITUENT: Record = Record {
     fields: &[
         field("text", String, true),
         field("primitive", String, false),
-        field("array", Enum(&["mutable", "readonly"]), false).since(RELEASE_0_11),
+        field("array", Enum(&["mutable", "readonly"]), false).since(RELEASE_0_11).or(NONE),
     ],
 };
 
@@ -121,10 +121,10 @@ pub const CONTRACT: Record = Record {
         field("optional", Boolean, false).since(INITIAL).or(FALSE),
         field("nonExhaustive", Boolean, false).since(INITIAL).or(FALSE),
         field("hiddenMembers", Boolean, false).since(INITIAL).or(FALSE),
-        field("type", Record(&TYPE_REF), false).since(INITIAL),
-        field("value", String, false).since(RELEASE_0_5),
-        field("underlying", String, false).since(INITIAL),
-        field("source", String, false).since(INITIAL),
+        field("type", Record(&TYPE_REF), false).since(INITIAL).or(NONE),
+        field("value", String, false).since(RELEASE_0_5).or(NONE),
+        field("underlying", String, false).since(INITIAL).or(NONE),
+        field("source", String, false).since(INITIAL).or(NONE),
         field("access", Record(&ACCESS), false).since(INITIAL).or(EmptyObject),
         field("attributes", Strings, false).since(INITIAL).or(EmptyList),
         field("signatures", Array(&Record(&SIGNATURE)), false).since(INITIAL).or(EmptyList),

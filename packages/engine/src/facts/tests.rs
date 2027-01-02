@@ -70,6 +70,7 @@ fn only_a_fact_has_a_default() {
 #[test]
 fn a_default_is_its_value_and_nothing_else() {
     let cases = [
+        (FactDefault::None, Datum::Null, Datum::Bool(false)),
         (FactDefault::Bool(false), Datum::Bool(false), Datum::Bool(true)),
         (
             FactDefault::Text("value"),
@@ -87,6 +88,13 @@ fn a_default_is_its_value_and_nothing_else() {
         assert_eq!(default.to_datum(), is);
         assert!(default.is(&is));
         assert!(!default.is(&isnt));
+    }
+    for default in [
+        FactDefault::Bool(false),
+        FactDefault::Text("value"),
+        FactDefault::EmptyList,
+        FactDefault::EmptyObject,
+    ] {
         assert!(!default.is(&Datum::Null));
     }
 }

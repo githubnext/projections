@@ -22,7 +22,8 @@
         "array": {
           "description": "The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name.",
           "enum": ["mutable", "readonly"],
-          "since": 3
+          "since": 3,
+          "default": null
         }
       }
     },
@@ -237,19 +238,27 @@
         "type": {
           "$ref": "#/$defs/typeRef",
           "description": "Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type.",
-          "since": 1
+          "since": 1,
+          "default": null
         },
         "value": {
           "description": "A constant's or enum member's value, as the language writes it.",
           "type": "string",
-          "since": 2
+          "since": 2,
+          "default": null
         },
         "underlying": {
           "description": "The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's.",
           "type": "string",
-          "since": 1
+          "since": 1,
+          "default": null
         },
-        "source": {"description": "What a re-export re-exports, as a path.", "type": "string", "since": 1},
+        "source": {
+          "description": "What a re-export re-exports, as a path.",
+          "type": "string",
+          "since": 1,
+          "default": null
+        },
         "access": {"$ref": "#/$defs/access", "description": "A property's accessors.", "since": 1, "default": {}},
         "attributes": {
           "description": "Its attributes or annotations, each as the language writes it, such as .NET `System.ObsoleteAttribute(\"Use Run\")`.",

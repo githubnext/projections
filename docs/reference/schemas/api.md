@@ -30,7 +30,7 @@ One member of a union type.
 |---|---|---|---|
 | `text` | string | Yes | The constituent as the language writes it, such as `"low"`. |
 | `primitive` | string |  | The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types. |
-| `array` | `"mutable"` or `"readonly"` |  | The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name. |
+| `array` | `"mutable"` or `"readonly"` |  | The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name. Default `null`. |
 
 No other properties are allowed.
 
@@ -127,10 +127,10 @@ The language-neutral facts compatibility rules read about one declaration. Boole
 | `optional` | boolean |  | It may be absent: a TypeScript optional (`?`) member. Default `false`. |
 | `nonExhaustive` | boolean |  | It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`. Default `false`. |
 | `hiddenMembers` | boolean |  | It has fields or variants consumers can't see, so they can't construct it from its fields or destructure it exhaustively: Rust private fields and hidden variants. Default `false`. |
-| `type` | [`typeRef`](#typeref) |  | Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type. |
-| `value` | string |  | A constant's or enum member's value, as the language writes it. |
-| `underlying` | string |  | The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's. |
-| `source` | string |  | What a re-export re-exports, as a path. |
+| `type` | [`typeRef`](#typeref) |  | Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type. Default `null`. |
+| `value` | string |  | A constant's or enum member's value, as the language writes it. Default `null`. |
+| `underlying` | string |  | The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's. Default `null`. |
+| `source` | string |  | What a re-export re-exports, as a path. Default `null`. |
 | `access` | [`access`](#access) |  | A property's accessors. Default `{}`. |
 | `attributes` | array of string |  | Its attributes or annotations, each as the language writes it, such as .NET `System.ObsoleteAttribute("Use Run")`. Default `[]`. |
 | `signatures` | array of [`signature`](#signature) |  | How it is called or constructed: one signature, or each overload in order. An indexer has one, whose parameters are its keys. Default `[]`. |

@@ -16,6 +16,7 @@ fn type_json(field_type: FieldType) -> Value {
 
 fn default_json(default: FactDefault) -> Value {
     match default {
+        FactDefault::None => Value::Null,
         FactDefault::Bool(value) => json!(value),
         FactDefault::Text(text) => json!(text),
         FactDefault::EmptyList => json!([]),

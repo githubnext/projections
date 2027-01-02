@@ -126,7 +126,7 @@ fn a_fact_without_a_default_compares_only_where_both_sides_have_a_value() {
 
 #[test]
 fn a_nested_fact_compares_by_position_in_a_list_of_values() {
-    // A union constituent's `array` came at fluency 3; the constituents compare without it.
+    // A union constituent's `array` came at fluency 3: a side from before it doesn't know it.
     let union = |array: Option<&str>| {
         let mut constituent = json!({"text": "string[]"});
         if let Some(array) = array {
@@ -136,9 +136,15 @@ fn a_nested_fact_compares_by_position_in_a_list_of_values() {
     };
     let before = api(class(union(None)), json!({}));
     let after = api(class(union(Some("mutable"))), stamped());
-    assert_eq!(compared(&before, &after), (true, json!([]), false));
+    let path = json!(["contract", "type", "union", 0, "array"]);
+    assert_eq!(
+        compared(&before, &after),
+        (false, json!([{"path": path, "side": "after", "value": "mutable"}]), true)
+    );
     let before = api(class(union(Some("readonly"))), stamped());
-    assert!(!compared(&before, &after).0);
+    assert_eq!(compared(&before, &after), (false, json!([]), false));
+    let before = api(class(union(Some("mutable"))), json!({}));
+    assert_eq!(compared(&before, &after), (true, json!([]), false));
 }
 
 #[test]
@@ -246,10 +252,26 @@ fn a_fact_a_side_knows_at_level_one_compares_as_a_change_not_as_unrecorded() {
 }
 
 #[test]
-fn a_fact_without_a_default_on_one_side_of_two_that_know_it_is_no_change() {
-    let before = api(class(json!({})), stamped());
-    let after = api(class(json!({"underlying": "System.Int32"})), stamped());
+fn a_contract_on_one_side_of_two_that_know_it_is_no_change() {
+    // A contract has no default: an item without one wasn't given one.
+    let mut before = api(class(json!({})), stamped());
+    before["entities"][0]["data"].as_object_mut().unwrap().remove("contract");
+    let after = api(class(json!({"sealed": true})), stamped());
     assert_eq!(compared(&before, &after), (true, json!([]), false));
+}
+
+#[test]
+fn a_fact_whose_absence_means_there_is_none_compares_as_none() {
+    // A constant gaining a value is a change between two extractions that know values...
+    let before = api(class(json!({})), stamped());
+    let after = api(class(json!({"value": "1"})), stamped());
+    assert_eq!(compared(&before, &after), (false, json!([]), false));
+    // ...and unrecorded against one from before values, where it's unknown.
+    let before = api(class(json!({})), json!({}));
+    assert_eq!(
+        compared(&before, &after),
+        (false, json!([{"path": ["contract", "value"], "side": "after", "value": "1"}]), true)
+    );
 }
 
 #[test]

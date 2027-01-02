@@ -80,10 +80,13 @@ pub struct Fact {
     pub default: Option<FactDefault>,
 }
 
-/// A fact's default: a value, or an empty list or object, which says there
-/// is none.
+/// A fact's default: a value, or an empty list or object or `null`, which
+/// says there is none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FactDefault {
+    /// There is none, where the fact's own values can't say so: a
+    /// declaration without a type, a constant without a value written.
+    None,
     Bool(bool),
     Text(&'static str),
     EmptyList,
@@ -94,6 +97,7 @@ impl FactDefault {
     /// The default as a value.
     pub fn to_datum(self) -> Datum {
         match self {
+            Self::None => Datum::Null,
             Self::Bool(value) => Datum::Bool(value),
             Self::Text(text) => Datum::String(text.to_owned()),
             Self::EmptyList => Datum::Array(Vec::new()),
@@ -104,6 +108,7 @@ impl FactDefault {
     /// Whether `value` is the default.
     pub fn is(self, value: &Datum) -> bool {
         match (self, value) {
+            (Self::None, Datum::Null) => true,
             (Self::Bool(default), Datum::Bool(value)) => default == *value,
             (Self::Text(default), Datum::String(value)) => default == value,
             (Self::EmptyList, Datum::Array(items)) => items.is_empty(),

@@ -106,7 +106,8 @@
                               "name": "array",
                               "type": {"enum":["mutable","readonly"]},
                               "required": false,
-                              "since": 3
+                              "since": 3,
+                              "default": null
                             }
                           ]
                         }
@@ -116,11 +117,12 @@
                   ]
                 },
                 "required": false,
-                "since": 1
+                "since": 1,
+                "default": null
               },
-              {"name":"value","type":"string","required":false,"since":2},
-              {"name":"underlying","type":"string","required":false,"since":1},
-              {"name":"source","type":"string","required":false,"since":1},
+              {"name":"value","type":"string","required":false,"since":2,"default":null},
+              {"name":"underlying","type":"string","required":false,"since":1,"default":null},
+              {"name":"source","type":"string","required":false,"since":1,"default":null},
               {
                 "name": "access",
                 "type": {
@@ -167,7 +169,8 @@
                                               "name": "array",
                                               "type": {"enum":["mutable","readonly"]},
                                               "required": false,
-                                              "since": 3
+                                              "since": 3,
+                                              "default": null
                                             }
                                           ]
                                         }
@@ -210,7 +213,8 @@
                                       "name": "array",
                                       "type": {"enum":["mutable","readonly"]},
                                       "required": false,
-                                      "since": 3
+                                      "since": 3,
+                                      "default": null
                                     }
                                   ]
                                 }

@@ -11,7 +11,24 @@
       "correspondence": "exact",
       "id": "go:example.com/units.Box",
       "status": "modified",
-      "summary": "Breaking: Its type parameters changed from none to `[T any]`."
+      "summary": "Breaking: Its type parameters changed from none to `[T any]`.",
+      "unrecorded": [
+        {
+          "path": [
+            "contract",
+            "typeParameters"
+          ],
+          "side": "after",
+          "value": [
+            {
+              "constraints": [
+                "any"
+              ],
+              "name": "T"
+            }
+          ]
+        }
+      ]
     },
     {
       "after": [

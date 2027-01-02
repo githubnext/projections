@@ -13,15 +13,18 @@ is never ambiguous
 
 A fact is a `data` field its schema or vocabulary declares with `since`, the
 fluency level that added it. When its absence means a value, it also declares
-that value as its `default`: `false`, `[]`, `{}`, or a value such as `"value"`.
-Without a `default`, absence means the item's extractor didn't record it. A
-field inside a fact's value that declares its own `since` is a nested fact: its
-parent compares without it, and in a list of values the members compare by
-position. Each published domain schema and vocabulary carries both keywords on
-its properties; `since` is a keyword of Projections' own, so a strict validator
-such as Ajv needs it registered (`keywords: ['since']`). A fact's meaning,
-`since` and `default` never change within a major version; one that must change
-is [replaced](../maintainers/schema-publishing.md#replacing-a-field). `api/v0`'s
+that value as its `default`: `false`, `[]`, `{}`, a value such as `"value"`, or
+`null`, meaning there is none where the fact's own values can't say so (a
+declaration without a `type`, a constant without a `value`). Without a
+`default`, absence means the item's extractor didn't record it, as for
+`printed`. A field inside a fact's value that declares its own `since` is a
+nested fact: its parent compares without it, and in a list of values the members
+compare by position. Each published domain schema and vocabulary carries both
+keywords on its properties; `since` is a keyword of Projections' own, so a
+strict validator such as Ajv needs it registered (`keywords: ['since']`). A
+fact's meaning, `since` and `default` never change within a major version; one
+that must change is
+[replaced](../maintainers/schema-publishing.md#replacing-a-field). `api/v0`'s
 `contract` facts are the first to declare fluency, at three levels: 1, what
 every release recorded; 2, a TypeScript constant's `value` (0.5.0); and 3,
 top-level `typeParameters`, a union constituent's `array` and `printed`

@@ -61,8 +61,11 @@ export interface FactRule {
   default?: FactDefault
 }
 
-/** A fact's default: a primitive, or an empty list or object, which says there is none. */
-export type FactDefault = boolean | number | string | readonly [] | Readonly<Record<string, never>>
+/**
+ * A fact's default: a primitive, or an empty list or object or `null`, which says there is none (`null` where the fact's
+ * own values can't say so: a declaration without a type).
+ */
+export type FactDefault = boolean | number | string | null | readonly [] | Readonly<Record<string, never>>
 
 /**
  * A field's type, whether every item must carry it, and what it means. Nullable fields are optional. A top-level field

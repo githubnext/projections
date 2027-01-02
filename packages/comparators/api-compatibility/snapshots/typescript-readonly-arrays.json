@@ -151,7 +151,24 @@
       "correspondence": "exact",
       "id": "iterable",
       "status": "modified",
-      "summary": "Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Iterable<string>`."
+      "summary": "Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Iterable<string>`.",
+      "unrecorded": [
+        {
+          "path": [
+            "contract",
+            "signatures",
+            0,
+            "parameters",
+            0,
+            "type",
+            "union",
+            0,
+            "array"
+          ],
+          "side": "before",
+          "value": "readonly"
+        }
+      ]
     },
     {
       "after": [
@@ -281,7 +298,24 @@
       "correspondence": "exact",
       "id": "scalar",
       "status": "modified",
-      "summary": "Breaking: Parameter `items` no longer accepts `ReadonlyArray<string>` (now `string`)."
+      "summary": "Breaking: Parameter `items` no longer accepts `ReadonlyArray<string>` (now `string`).",
+      "unrecorded": [
+        {
+          "path": [
+            "contract",
+            "signatures",
+            0,
+            "parameters",
+            0,
+            "type",
+            "union",
+            0,
+            "array"
+          ],
+          "side": "before",
+          "value": "readonly"
+        }
+      ]
     },
     {
       "after": [

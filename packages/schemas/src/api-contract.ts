@@ -62,6 +62,7 @@ const apiType = {
           },
           array: {
             since: apiFluency.release0_11,
+            default: null,
             type: 'enum',
             values: ['mutable', 'readonly'],
             description:
@@ -164,17 +165,24 @@ export const apiContract = {
     },
     type: {
       since: apiFluency.initial,
+      default: null,
       ...apiType,
       description:
         "Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type.",
     },
-    value: {since: apiFluency.release0_5, type: 'string', description: "A constant's or enum member's value, as the language writes it."},
+    value: {
+      since: apiFluency.release0_5,
+      default: null,
+      type: 'string',
+      description: "A constant's or enum member's value, as the language writes it.",
+    },
     underlying: {
       since: apiFluency.initial,
+      default: null,
       type: 'string',
       description: "The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's.",
     },
-    source: {since: apiFluency.initial, type: 'string', description: 'What a re-export re-exports, as a path.'},
+    source: {since: apiFluency.initial, default: null, type: 'string', description: 'What a re-export re-exports, as a path.'},
     access: {
       since: apiFluency.initial,
       default: {},

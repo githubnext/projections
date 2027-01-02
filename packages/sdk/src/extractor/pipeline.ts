@@ -3,7 +3,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {checkedJson, compareText, type Data} from './json.ts'
 import {say} from './messages.ts'
-import {ENTRIES_REACHED, gave, kept, unmet, type Guarantee} from './guarantees.ts'
+import {ENTRIES_REACHED, gave, kept, snapshot, unmet, type Guarantee} from './guarantees.ts'
 import {Namespace, type GuaranteeName, type StageName} from './names.ts'
 import {stageFailure} from './stage-failure.ts'
 
@@ -280,7 +280,7 @@ export class Pipeline<Analysis, Step = never> {
         return Object.freeze({
           name,
           run: (context: Context<Analysis, Step>) => run.call(stage, context),
-          gives: Object.freeze([...gives]),
+          gives: Object.freeze(gives.map(snapshot)),
           needs: Object.freeze([...needs]),
         })
       }),

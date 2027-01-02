@@ -4761,6 +4761,17 @@ function checked(name, check) {
     check,
   })
 }
+/**
+ * `given`, as a pipeline keeps it: its value, or its value and check as they are now, frozen, the check called on
+ * `given`, so changing a guarantee object after a pipeline is made with it changes nothing the pipeline does.
+ */
+function snapshot(given) {
+  if (typeof given === 'string') return given
+  else {
+    const {name, check} = given
+    return checked(name, context => check.call(given, context))
+  }
+}
 /** The value of a guarantee a stage gives, with its check or without. */
 function valueOf(given) {
   return typeof given === 'string' ? given : given.name
@@ -5041,7 +5052,7 @@ var Pipeline = class Pipeline {
         return Object.freeze({
           name,
           run: context => run.call(stage, context),
-          gives: Object.freeze([...gives]),
+          gives: Object.freeze(gives.map(snapshot)),
           needs: Object.freeze([...needs]),
         })
       }),

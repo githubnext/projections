@@ -201,6 +201,25 @@ test('a stage in place of strip-internal that skips it breaks its guarantee when
   await extract(t, files, {printed: false})
 })
 
+test('a stage in place of strip-internal that skips it breaks its guarantee for a namespace member or a private brand', async t => {
+  const {INTERNAL_STRIPPED} = TYPESCRIPT_PUBLIC_API_GUARANTEES
+  const skipping = {name: 'acme/strip', gives: [INTERNAL_STRIPPED], run: () => undefined} as const
+  const sources = {
+    namespace:
+      'export namespace Types {\n  export interface Shown { a: string }\n  /** @internal */\n  export interface Hidden { b: string }\n}\n',
+    brand: 'export class Branded {\n  /** @internal */\n  private brand = 1\n  shown = 1\n}\n',
+  }
+  for (const source of Object.values(sources)) {
+    const files = {'tsconfig.json': tsconfig(true), 'src/index.ts': source}
+    await assert.rejects(
+      extract(t, files, {printed: false, compose: pipeline => pipeline.replace(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, skipping)}),
+      {message: `\x60acme/strip\x60 gives \x60${INTERNAL_STRIPPED}\x60, which doesn't hold once it has run`},
+    )
+    // The built-in's own stage keeps it.
+    await extract(t, files, {printed: false})
+  }
+})
+
 test('without stripInternal, @internal declarations are the API, as the compiler emits them', async t => {
   const found = await extracted(t, false)
   for (const id of [...internalIds, ...publishedIds]) assert.ok(found.has(id), `${id} is kept`)

@@ -29,6 +29,19 @@ export function checked<Analysis, Step = never>(
   return Object.freeze({name, check})
 }
 
+/**
+ * `given`, as a pipeline keeps it: its value, or its value and check as they are now, frozen, the check called on
+ * `given`, so changing a guarantee object after a pipeline is made with it changes nothing the pipeline does.
+ */
+export function snapshot<Analysis, Step>(given: GuaranteeName | Guarantee<Analysis, Step>): GuaranteeName | Guarantee<Analysis, Step> {
+  if (typeof given === 'string') {
+    return given
+  } else {
+    const {name, check} = given
+    return checked(name, (context: Context<Analysis, Step>) => check.call(given, context))
+  }
+}
+
 /** The value of a guarantee a stage gives, with its check or without. */
 export function valueOf<Analysis, Step>(given: GuaranteeName | Guarantee<Analysis, Step>): GuaranteeName {
   return typeof given === 'string' ? given : given.name

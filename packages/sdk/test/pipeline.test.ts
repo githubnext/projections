@@ -10,6 +10,7 @@ import {
   Pipeline,
   stageNames,
   type Data,
+  type GuaranteeName,
   type Node,
   type Stage,
   type StageName,
@@ -136,6 +137,15 @@ test('a stage that is an instance of a class keeps its methods and its this in p
   const context = new Context<string[]>([], [])
   await pipeline.run(context)
   assert.deepEqual(context.analysis, ['marked'])
+})
+
+test("a pipeline keeps a guarantee's check as it was when the pipeline was made", async () => {
+  const guarantee: {name: GuaranteeName; check: () => boolean} = {name: 'x/guarantee/held', check: () => false}
+  const pipeline = new Pipeline([{name: 'x/holds', gives: [guarantee], run: () => undefined}])
+  guarantee.check = () => true
+  await assert.rejects(pipeline.run(new Context({}, [])), {
+    message: "\x60x/holds\x60 gives \x60x/guarantee/held\x60, which doesn't hold once it has run",
+  })
 })
 
 test('a stage in place of another snapshots its callback, as a stage a pipeline is made with does', async () => {

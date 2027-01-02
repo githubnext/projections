@@ -198,4 +198,41 @@ struct SchemaError: Error, CustomStringConvertible {
                     ]
                 ])
     }
+
+    @Test func aReplacementKeepsEveryCheckTheStageItReplacesDeclares() throws {
+        let stripped = Guarantee<[String]>("typescript-public-api", "internal-stripped")
+        let strip = Stage<[String]>("strip") { _ in }
+            .gives(stripped, stripped.checked { _ in true }, stripped.checked { _ in false })
+        let pipeline = try Pipeline([strip]).replacing("strip", with: Stage("wrapped") { _ in }.gives(stripped))
+        var ran: [String] = []
+        #expect(
+            throws: ProtocolError(
+                "`wrapped` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold once it has run"
+            )
+        ) {
+            try pipeline.run(&ran)
+        }
+    }
+
+    @Test func aReplacementThatDuplicatesANameFailsForTheNameBeforeTheGuaranteeItDrops() throws {
+        let stripped = Guarantee<[String]>("typescript-public-api", "internal-stripped")
+        let pipeline = try Pipeline<[String]>([Stage("strip") { _ in }.gives(stripped), Stage("report") { _ in }])
+        #expect(throws: ProtocolError("the pipeline has two stages named `report`; its stages are report, report")) {
+            try pipeline.replacing("strip", with: Stage("report") { _ in })
+        }
+    }
+
+    @Test func aStageRunOnItsOwnChecksWhatItGives() {
+        let stripped = Guarantee<[String]>("typescript-public-api", "internal-stripped")
+            .checked { names in !names.contains { $0.hasPrefix("_") } }
+        let strip = Stage<[String]>("strip") { _ in }.gives(stripped)
+        var names = ["api", "_internal"]
+        #expect(
+            throws: ProtocolError(
+                "`strip` gives `typescript-public-api/guarantee/internal-stripped`, which doesn't hold once it has run"
+            )
+        ) {
+            try strip.run(&names)
+        }
+    }
 }

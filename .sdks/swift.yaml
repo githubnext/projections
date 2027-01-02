@@ -9,7 +9,7 @@ driver:
   build:
     argv: [swift, build, --package-path, packages/extractors/sdk-swift/Conformance, --scratch-path, '{out}/build', --quiet]
   run: {argv: ['{out}/build/debug/ProjectionsConformance']}
-tiers: [core, paths-and-processes, generated-values, tokens, pipeline]
+tiers: [core, paths-and-processes, generated-values, tokens, pipeline, guarantees]
 # Foundation opens no file relative to its folder on Windows, so there the SDK reads the revision's files only from the
 # runner's copy with no links in it, which the conformance runner gives its driver.
 linkFree: [windows]

@@ -183,7 +183,20 @@ path, whose package is `sdk-swift`.
   reader written in plain Swift slots in as a stage. `before`, `after`,
   `replacing` and `without` each return a new pipeline, and one that names a
   stage the pipeline doesn't have, or would leave it two stages with one name,
-  fails before any stage runs. A stage's error is a `StageError` naming it.
+  fails before any stage runs. A stage's error is a `StageError` naming it. A
+  stage says what it needs an earlier stage to have done, and what it promises
+  later ones, as guarantees
+  ([decision 0231](../../../.decisions/0231-stage-guarantees.md)): export each
+  as a static constant beside your stage names, named for the state it promises,
+  `Guarantee<Context>(extractor, name)` (`Guarantee(validating:_:)` throws
+  rather than traps on a name that isn't valid), with `.checked { … }` where a
+  check of the context is cheap and meaningful. `Stage.gives(…)` and
+  `Stage.needs(…)` declare them. `Pipeline.check()`, which `run` calls before
+  any stage runs, fails when a stage needs a guarantee no stage before it gives;
+  `replacing` fails when the replacement drops one the replaced stage gave, and
+  one it gives without a check keeps every check the replaced stage declared.
+  Once a stage that gives a checked guarantee has run, the run fails, naming it,
+  when the check doesn't hold. Stages that declare none are checked for none.
   `Graph` keeps the items stages draw once by ID, in order, and
   `ExtensionNamespace` the namespaces a team's items go in.
 - `Contract`: the contract's constants (`Contract.protocolVersion`,

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {check, credentials} from './check-workflow-caches.mjs'
 import {violations} from './check-workflow-caches/setups.mjs'
+import {offOnPullRequests, pullRequestSaves} from './check-workflow-caches/pull-requests.mjs'
 
 /** An Actions expression around `text`, built so that ESLint reads no template string in it. */
 const expression = text => ['$', '{{ ', text, ' }}'].join('')
@@ -112,4 +113,101 @@ test('composite actions and reusable workflows a credentialed job runs are check
     problems[1].message,
     /b\.yml's inherits job holds credentials \(its token can write contents, from \.github\/workflows\/a\.yml's call job\)/u,
   )
+})
+
+test('a job a pull request runs restores caches and saves none: a cache action or setup caches only away from one', () => {
+  const messages = (name, inputs, gated) => pullRequestSaves(name, inputs, gated).map(({message}) => message.split(':')[0])
+  assert.deepEqual(messages('actions/cache/restore', {}), [])
+  assert.deepEqual(messages('actions/cache', {}), ['actions/cache saves on a pull request'])
+  assert.deepEqual(messages('actions/cache', {}, true), [])
+  assert.deepEqual(messages('swatinem/rust-cache', {}), ['swatinem/rust-cache saves on a pull request'])
+  assert.deepEqual(messages('swatinem/rust-cache', {'save-if': expression("github.ref == 'refs/heads/main'")}), [])
+  assert.deepEqual(messages('actions/setup-node', {}), ['actions/setup-node saves its cache on a pull request'])
+  const node = {cache: expression("github.event_name != 'pull_request' && 'npm' || ''"), 'package-manager-cache': false}
+  assert.deepEqual(messages('actions/setup-node', node), [])
+  assert.deepEqual(messages('actions/setup-node', {...node, cache: 'npm'}), ['actions/setup-node saves its cache on a pull request'])
+  // Off by default: only set on, it saves.
+  assert.deepEqual(messages('actions/setup-dotnet', {}), [])
+  assert.deepEqual(messages('actions/setup-dotnet', {cache: true}), ['actions/setup-dotnet saves its cache on a pull request'])
+  assert.deepEqual(messages('actions/setup-dotnet', {cache: expression("github.event_name != 'pull_request'")}), [])
+  assert.deepEqual(messages('actions/setup-go', {}), ['actions/setup-go saves its cache on a pull request'])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {}), [])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-read-only': false}), [
+    'gradle/actions/setup-gradle saves its cache on a pull request',
+  ])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-read-only': expression('false')}), [
+    'gradle/actions/setup-gradle saves its cache on a pull request',
+  ])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-write-only': true}), [
+    'gradle/actions/setup-gradle saves its cache on a pull request',
+  ])
+  assert.deepEqual(messages('gradle/actions/setup-gradle', {'cache-write-only': true, 'cache-disabled': true}), [])
+  assert.deepEqual(messages('actions/checkout', {}), [])
+  // setup-java saves nothing read-only.
+  assert.deepEqual(messages('actions/setup-java', {cache: 'maven', 'cache-jdk': false, 'cache-read-only': true}), [])
+  assert.deepEqual(messages('actions/setup-java', {cache: 'maven', 'cache-jdk': false}), [
+    'actions/setup-java saves its cache on a pull request',
+  ])
+})
+
+test("pull request workflows' jobs are checked into their composite actions, and a step or job kept off pull requests passes", () => {
+  const files = {
+    '.github/workflows/pr.yml': [
+      'on: {pull_request: {}, push: {branches: [main]}}',
+      'permissions: {contents: read}',
+      'jobs:',
+      '  build:',
+      '    steps:',
+      '      - uses: $/.github/actions/cached',
+      "      - if: github.event_name != 'pull_request'",
+      '        uses: actions/cache@v6',
+      '  main-only:',
+      "    if: github.ref == 'refs/heads/main'",
+      '    steps:',
+      '      - uses: actions/cache@v6',
+      '',
+    ].join('\n'),
+    '.github/workflows/push.yml': [
+      'on: push',
+      'permissions: {contents: read}',
+      'jobs:',
+      '  save:',
+      '    steps:',
+      '      - uses: actions/cache@v6',
+      '',
+    ].join('\n'),
+    '.github/actions/cached/action.yml': [
+      'runs:',
+      '  using: composite',
+      '  steps:',
+      '    - uses: actions/cache/restore@v6',
+      '    - uses: actions/cache@v6',
+      '',
+    ].join('\n'),
+  }
+  const problems = check(['.github/workflows/pr.yml', '.github/workflows/push.yml'], file => files[file])
+  assert.deepEqual(
+    problems.map(({file, line, message}) => `${file}:${line}: ${message.split(':')[0]}`),
+    ['.github/actions/cached/action.yml:5: actions/cache saves on a pull request'],
+  )
+  assert.match(problems[0].message, /pr\.yml's build job runs on pull requests/u)
+})
+
+test('an expression is off on pull requests only where every branch is', () => {
+  const guard = "github.event_name != 'pull_request'"
+  assert.equal(offOnPullRequests(expression(guard)), true)
+  assert.equal(offOnPullRequests(expression("github.ref == 'refs/heads/main'")), true)
+  assert.equal(offOnPullRequests(expression(`${guard} && 'npm' || ''`)), true)
+  assert.equal(offOnPullRequests(`contains(inputs.part, 'upgrade') && ${guard}`), true)
+  assert.equal(offOnPullRequests(expression(`!cancelled() && ${guard}`)), true)
+  assert.equal(offOnPullRequests(false), true)
+  assert.equal(offOnPullRequests(expression(`${guard} || true`)), false)
+  assert.equal(offOnPullRequests(expression(`!(${guard})`)), false)
+  assert.equal(offOnPullRequests(expression("github.event_name == 'pull_request'")), false)
+  assert.equal(offOnPullRequests(expression(`(${guard} || inputs.save) && true`)), false)
+  assert.equal(offOnPullRequests(expression(`'x && github.event_name != "pull_request" && y'`)), false)
+  assert.equal(offOnPullRequests(expression("'x && github.event_name != ''pull_request'' && y'")), false)
+  assert.equal(offOnPullRequests(expression('github.event_name != "pull_request"')), false)
+  assert.equal(offOnPullRequests('npm'), false)
+  assert.equal(offOnPullRequests(true), false)
 })

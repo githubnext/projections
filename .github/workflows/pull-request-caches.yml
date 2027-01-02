@@ -1,27 +1,27 @@
 # Keeps the repository's Actions caches inside its 10 GB, where eviction removes the least recently used first: main's
 # Rust caches among them, which every later run on main and every pull request restores.
 #
-# - Closed pull requests' caches: everything their runs saved under refs/pull/<number>/merge and
-#   refs/pull/<number>/head, which serve only that pull request's runs.
-# - Pull requests' CodeQL dependency caches, open ones' too. CodeQL runs as the repository's default setup, which has no
-#   setting to restore main's dependency cache without saving one of its own, so each pull request's is deleted within
-#   the hour instead; its next CodeQL run downloads the dependencies again.
+# - Pull requests' caches, open ones' too: everything runs saved under refs/pull/<number>/merge and
+#   refs/pull/<number>/head. A job a pull request runs saves none (npm run check:workflow-caches), so what is there
+#   comes from workflows that predate that rule, such as a stack on an older base, or from CodeQL, whose default setup
+#   has no setting to restore main's dependency cache without saving its own. Each serves only that pull request's
+#   runs, which restore main's.
 # - Main's superseded caches: every cache of a family (a key without its trailing hashes) but the newest and the one
 #   used last, which a new generation has replaced (tools/scripts/cache-families.mjs). A key of another shape is never
 #   deleted.
 #
-# It runs on a schedule on the default branch, not on a pull request's events: it reads the pull request numbers from
-# GitHub's own list of the repository's caches, takes only refs that are exactly refs/pull/<digits>/merge or /head, and
-# deletes a ref's caches only when its pull request isn't among the open ones the API lists and its own state, asked
-# then, is closed (merged or not). No pull request can start it or choose what it reads, so it runs no code and takes
-# no input from one (.github/privileged-triggers.yaml lists the workflows that do). The job that holds actions: write
-# runs no code from the repository: the one that finds main's superseded caches reads the caches with actions: read,
-# and the deleting job takes from it only cache ids, each checked, with its replacement's, against main's caches as it
-# lists them itself.
+# It runs on a schedule on the default branch, not on a pull request's events: it reads the refs from GitHub's own list
+# of the repository's caches and takes only those that are exactly refs/pull/<digits>/merge or /head. No pull request
+# can start it or choose what it reads, so it runs no code and takes no input from one
+# (.github/privileged-triggers.yaml lists the workflows that do). The job that holds actions: write runs no code from
+# the repository: the one that finds main's superseded caches reads the caches with actions: read, and the deleting job
+# takes from it only cache ids, each checked, with its replacement's, against main's caches as it lists them itself.
 name: Pull request caches
 on:
+  # Every 15 minutes: each hour's pull request runs save close to 1 GB of CodeQL dependency caches, and a merge to main
+  # a new generation of its Rust caches, 2 GB and more.
   schedule:
-    - cron: '23 * * * *'
+    - cron: '8,23,38,53 * * * *'
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -59,65 +59,28 @@ jobs:
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
   delete:
     needs: superseded
-    # Closed pull requests' caches go even when finding main's superseded ones failed.
+    # Pull requests' caches go even when finding main's superseded ones failed.
     if: ${{ !cancelled() }}
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     permissions:
       actions: write
-      pull-requests: read
     steps:
-      - name: Delete closed pull requests' caches
+      - name: Delete pull requests' caches
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # The open pull requests, once, narrow the candidates: a cached pull request among them stays. A page per 100
-          # open pull requests, however many caches there are.
-          open=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].number' | sort -u)
           refs=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" --jq '.actions_caches[].ref' | sort -u)
-          # Each candidate's state, asked once: "<number> <state>" lines.
-          asked=''
           deleted=0
           while IFS= read -r ref; do
-            [[ "$ref" =~ ^refs/pull/([0-9]+)/(merge|head)$ ]] || continue
-            number="${BASH_REMATCH[1]}"
-            if grep -qx "$number" <<< "$open"; then continue; fi
-            # Absent from the list isn't proof: one closed while the list was paged shifts another past it, and one may
-            # be reopened since. Each candidate's own state, once per pull request, must say closed.
-            state=$(awk -v number="$number" '$1 == number { print $2 }' <<< "$asked")
-            if [ -z "$state" ]; then
-              state=$(gh api "repos/$GH_REPO/pulls/$number" --jq .state)
-              asked+="$number $state"$'\n'
-            fi
-            [ "$state" = closed ] || continue
-            echo "Pull request #$number is closed: deleting the caches under $ref"
+            [[ "$ref" =~ ^refs/pull/[0-9]+/(merge|head)$ ]] || continue
             gh cache delete --all --ref "$ref" --succeed-on-no-caches
             deleted=$((deleted + 1))
           done <<< "$refs"
-          echo "Deleted the caches of $deleted closed pull request refs"
-      - name: Delete pull requests' CodeQL dependency caches
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          ids=$(gh api --paginate "repos/$GH_REPO/actions/caches?key=codeql-dependencies-&per_page=100" \
-            --jq '.actions_caches[] | select(.ref | test("^refs/pull/[0-9]+/(merge|head)$")) | .id')
-          deleted=0
-          for id in $ids; do
-            # One evicted since it was listed is gone already; any other failure stops the step.
-            if output=$(gh cache delete "$id" 2>&1); then
-              deleted=$((deleted + 1))
-            elif [[ "$output" != *"Could not find a cache matching"* ]]; then
-              echo "$output" >&2
-              exit 1
-            fi
-          done
-          echo "Deleted $deleted pull request CodeQL dependency caches"
+          echo "Deleted the caches of $deleted pull request refs"
       - name: Delete main's superseded caches
         shell: bash
         env:

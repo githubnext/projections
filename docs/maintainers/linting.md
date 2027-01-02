@@ -428,3 +428,18 @@ it runs and the reusable workflows it calls, and reports each problem at its
 line there. A job that needs both a cache and a credential becomes two jobs:
 `ci.yml`'s `dollarlint` restores its caches with a read-only token and hands its
 SARIF to `dollarlint-sarif`, which uploads it.
+
+The same check holds a second rule: a job a pull request runs saves no cache. A
+pull request's cache serves only its own runs, and within the repository's 10 GB
+it pushes out main's, which every run restores. In a workflow whose `on` names
+`pull_request`, and the reusable workflows and composite actions its jobs run, a
+cache action is `actions/cache/restore` there, and any other cache action or
+setup action caches only where an `if`, or the input itself, keeps it off pull
+requests (`github.event_name != 'pull_request'`, or
+`github.ref == 'refs/heads/main'`): `actions/cache` saves only away from one,
+`Swatinem/rust-cache` sets `save-if` to run only on main, and
+`actions/setup-node` sets `cache` only away from one, with
+`package-manager-cache: false`. Every 15 minutes, `pull-request-caches.yml`
+deletes what pull requests save anyway: what workflows that predate the rule
+save, such as a stack on an older base's, and CodeQL's, whose default setup has
+no switch.

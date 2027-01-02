@@ -5,12 +5,15 @@
 // that can cache sets its caching off explicitly, never relying on a default that a later version, or a field added to
 // package.json, can turn on. It follows each job into the local composite actions and the reusable workflows it runs;
 // another repository's action is held, by its name, to the table in check-workflow-caches/setups.mjs.
+//
+// Pull-request rule: a job a pull request runs saves no cache (check-workflow-caches/pull-requests.mjs).
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {LineCounter, parseDocument} from 'yaml'
 import {secretsRead} from './check-workflow-caches/secrets.mjs'
 import {actionName, violations} from './check-workflow-caches/setups.mjs'
+import {offOnPullRequests, pullRequestSaves, runsOnPullRequests} from './check-workflow-caches/pull-requests.mjs'
 
 /** The scopes `permissions` lets the token write: `*` for write-all. */
 export function writable(permissions) {
@@ -102,35 +105,45 @@ export function check(workflows, read) {
     const line = start === undefined ? undefined : lines.linePos(start).line
     found.set(`${file}\0${line}\0${message}`, {file, line, message})
   }
-  const steps = (file, base, list, where, seen) => {
+  // Each step another repository's action runs, into the local composite actions, with `rule`'s problems for it.
+  // `gated` is whether an `if` around it, a job's, a step's or a composite action caller's, keeps it off pull requests.
+  const steps = (file, base, list, where, seen, rule, gated = false) => {
     for (const [index, step] of (Array.isArray(list) ? list : []).entries()) {
       const local = typeof step?.uses === 'string' ? localPath(step.uses) : undefined
       const action = local === undefined ? undefined : actionFiles(local).find(candidate => load(candidate))
       const runs = action === undefined ? undefined : load(action).value?.runs
+      const off = gated || offOnPullRequests(step?.if)
       if (typeof step?.uses !== 'string') continue
       else if (runs?.using === 'composite' && !seen.has(action)) {
-        steps(action, ['runs', 'steps'], runs.steps, where, new Set([...seen, action]))
+        steps(action, ['runs', 'steps'], runs.steps, where, new Set([...seen, action]), rule, off)
       } else if (local === undefined) {
-        for (const {input, message} of violations(actionName(step.uses), step.with ?? {})) {
+        for (const {input, message} of rule(actionName(step.uses), step.with ?? {}, off)) {
           const at = input === undefined ? [...base, index, 'uses'] : [...base, index, 'with', input]
           report(file, at, `${message}: ${where}`)
         }
       }
     }
   }
-  const jobs = (file, inherited, calls) => {
+  const credentialed = (name, inputs) => violations(name, inputs)
+  // `pullRequests` is whether a pull request runs these jobs: its workflow's own `on`, or its caller's.
+  const jobs = (file, inherited, calls, pullRequests = runsOnPullRequests(load(file)?.value)) => {
     const workflow = load(file)?.value ?? {}
     for (const [id, job] of Object.entries(workflow.jobs ?? {})) {
       const reason = credentials(job ?? {}, workflow, inherited)
       if (reason !== undefined) {
         const where = `${file}'s ${id} job holds credentials (${reason}), so it restores no cache`
-        steps(file, ['jobs', id, 'steps'], job.steps, where, new Set())
+        steps(file, ['jobs', id, 'steps'], job.steps, where, new Set(), credentialed)
       }
-      // A reusable workflow's jobs get this job's permissions where they set none.
+      if (pullRequests) {
+        const where = `${file}'s ${id} job runs on pull requests, which save no cache of their own`
+        steps(file, ['jobs', id, 'steps'], job.steps, where, new Set(), pullRequestSaves, offOnPullRequests(job?.if))
+      }
+      // A reusable workflow's jobs get this job's permissions where they set none, and run on its pull requests.
       const called = typeof job?.uses === 'string' ? localPath(job.uses) : undefined
       if (called !== undefined && !calls.has(called)) {
         const {permissions} = permissionsOf(job, workflow, inherited)
-        jobs(called, {permissions, caller: `${file}'s ${id} job`}, new Set([...calls, called]))
+        const onPullRequests = pullRequests && !offOnPullRequests(job?.if)
+        jobs(called, {permissions, caller: `${file}'s ${id} job`}, new Set([...calls, called]), onPullRequests)
       }
     }
   }
@@ -152,8 +165,10 @@ if (import.meta.main) {
   if (problems.length) {
     console.error(problems.map(({file, line, message}) => `${file}:${line}: ${message}`).join('\n'))
     throw new Error(
-      'A job that holds credentials restores no cache: remove the cache step, set the setup action’s caching off, or move what needs the credential into a job of its own (docs/maintainers/linting.md#workflows)',
+      'A job that holds credentials restores no cache, and a job a pull request runs saves none: remove the cache step, set the setup action’s caching off (or off on pull requests), or move what needs the credential into a job of its own (docs/maintainers/linting.md#workflows)',
     )
   }
-  console.log(`Workflow caches: no job that holds credentials, across ${workflows.length} workflows, restores a cache`)
+  console.log(
+    `Workflow caches: across ${workflows.length} workflows, no job that holds credentials restores a cache, and no job a pull request runs saves one`,
+  )
 }

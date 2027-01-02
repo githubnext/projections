@@ -476,6 +476,8 @@ fn a_glob_anchor_that_leaves_the_project_matches_the_revisions_files_beside_it()
     assert!(!cx.subject_matches("../shared/*.txt", &files).unwrap());
     assert!(cx.subject_matches("../app/*.txt", &files).unwrap());
     assert!(cx.subject_matches_any(&["../missing/*.txt", "../shared/*.txt"], &beside).unwrap());
+    // One that stays in the project matches only its files, whatever else the extractor lists.
+    assert!(!cx.subject_matches("**/*.txt", &beside).unwrap());
     // The project's own path is taken as it is: `team*` is that folder, not a glob matching `teamX`.
     let (_root, cx) = materialized_project(&["team*/app/a.txt", "teamX/shared/b.txt"], "team*/app");
     let files = cx.files().unwrap().to_vec();

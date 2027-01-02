@@ -283,10 +283,11 @@ struct AnchorMatcher {
 
 impl AnchorMatcher {
     /// Whether it matches `file`, relative to the project as an extractor lists it (`a.txt`, or `../shared/b.txt` as
-    /// [`Context::glob_files`] lists a file beside the project).
+    /// [`Context::glob_files`] lists a file beside the project). One that stays in the project matches only files in it,
+    /// so `**/*.txt` never matches `../shared/b.txt`.
     fn matches(&self, file: &str) -> bool {
         match &self.base {
-            None => self.glob.is_match(file),
+            None => file.split('/').next() != Some("..") && self.glob.is_match(file),
             Some(_) => crate::project_path(&self.project.join("/"), file).is_ok_and(|path| self.matches_repository(&path)),
         }
     }

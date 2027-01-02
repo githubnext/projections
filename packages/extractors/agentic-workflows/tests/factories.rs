@@ -95,6 +95,11 @@ fn a_workflow_glob_beside_the_project_selects_what_it_finds() {
     let found = workflow_files(&cx, Some(&["../app/docs/*.md".to_owned()]), &[]).unwrap();
     assert_eq!(found, ["docs/notes.md"]);
     assert_eq!(cx.missing_inputs(), ["../app/docs/*.md"]);
+    // A workflow beside the project anchors only the glob that finds it, never one that stays in the project.
+    let paths = ["**/*.md".to_owned(), "../shared/.github/workflows/*.md".to_owned()];
+    let cx = context("**/*.md");
+    workflow_files(&cx, Some(&paths), &[]).unwrap();
+    assert_eq!(cx.missing_inputs(), ["**/*.md"]);
     // An exclusion is resolved as the inclusion is: the same glob, however it climbs, leaves out what it selects.
     let glob = "../../packages/shared/.github/workflows/*.md";
     let cx = context(glob);

@@ -114,7 +114,10 @@ lowest, the page takes:
 Images drawn in the same run (`--png`, `--apng`, `--frames`) take the same
 theme, in the color modes `--color-mode` names. The
 [pull request artifact page](../setup/pull-request-artifacts.md)
-(`--pr-artifact`) is drawn in `github`, so it takes no `--theme`.
+(`--pr-artifact`) is drawn in `github`, so it takes no `--theme`. It is only
+ever viewed, so its text is drawn in the reader's system fonts and it carries
+none of Projections' own; every other output keeps them
+([0233](../../.decisions/0233-an-output-fits-where-it-is-used.md)).
 
 ### Color mode
 

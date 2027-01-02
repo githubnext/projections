@@ -155,15 +155,15 @@ struct Parts<'a> {
     style: &'a str,
 }
 
-/// The page for a pull request's Artifacts tab, with its export `data` and `notices`. The page script and the viewer's
-/// stylesheet are gzipped too, which the page's boot script inflates and runs: a third of their size, which GitHub
-/// must download whole before it shows the page.
-pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str, lang: &str) -> anyhow::Result<String> {
+/// The page for a pull request's Artifacts tab, with its export `data`, `notices` and page `script`. The page script and
+/// the viewer's stylesheet are gzipped too, which the page's boot script inflates and runs: a third of their size, which
+/// GitHub must download whole before it shows the page.
+pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str, script: &str, lang: &str) -> anyhow::Result<String> {
     let parts = Parts {
         lang,
         data,
         notices,
-        script: &packed(&asset("export/page.js")?)?,
+        script: &packed(script.as_bytes())?,
         style: &packed(&asset("mount.css")?)?,
     };
     Ok(page(document, artifact, &parts))

@@ -7,6 +7,10 @@
 //! `export/fonts.ts`). Only an exact copy of one of the page script's fonts is named: a font a custom renderer bundles
 //! that differs from them stays in its document. Lengths name the fonts only when they tell the page script's apart;
 //! when they don't, the documents keep their fonts.
+//!
+//! A pull request artifact page carries none of them (decision 0233): it is only viewed, never exported, so its text is
+//! drawn in the viewer's system fonts. Its page script holds each font as an empty string ([`emptied`]), and its
+//! renderer documents drop the `@font-face` rules that held them ([`dropped`]).
 
 use std::collections::HashMap;
 
@@ -15,8 +19,51 @@ const FONT_URL: &str = "data:font/woff2;base64,";
 /// What names a font in place of its `data:` URL.
 const PLACEHOLDER: &str = "projections-font:";
 
+/// The page script's fonts and how the page holds them: shared by placeholder, or, on a pull request artifact page,
+/// not at all (decision 0233).
+pub(super) struct Held {
+    fonts: HashMap<usize, String>,
+    viewers: bool,
+}
+
+impl Held {
+    /// The fonts of the page `script`, which a pull request artifact page (`viewers`) carries none of.
+    pub(super) fn on(script: &str, viewers: bool) -> Self {
+        Self {
+            fonts: of_script(script),
+            viewers,
+        }
+    }
+
+    /// A built-in renderer's `document`, as the page holds it.
+    pub(super) fn document(&self, document: &str) -> String {
+        if self.viewers {
+            dropped(document, &self.fonts)
+        } else {
+            shared(document, &self.fonts)
+        }
+    }
+
+    /// A custom renderer's `document`, as the page holds it, and whether it names fonts by placeholder for the page to
+    /// put back (the export's `customFontsShared`).
+    pub(super) fn custom(&self, document: &str) -> (String, bool) {
+        if self.viewers {
+            (dropped(document, &self.fonts), false)
+        } else if let Some(shared) = shared_custom(document, &self.fonts) {
+            (shared, true)
+        } else {
+            (document.to_owned(), false)
+        }
+    }
+
+    /// The page `script`, as a pull request artifact page writes it: its fonts as empty strings.
+    pub(super) fn script(&self, script: &str) -> String {
+        emptied(script, &self.fonts)
+    }
+}
+
 /// The fonts `script` (the page script) holds, by their `data:` URL's length, when the lengths tell them apart.
-pub(super) fn of_script(script: &str) -> HashMap<usize, String> {
+fn of_script(script: &str) -> HashMap<usize, String> {
     let urls: Vec<&str> = urls(script).map(|(_, url)| url).collect();
     let fonts: HashMap<usize, String> = urls.iter().map(|url| (url.len(), (*url).to_owned())).collect();
     let distinct: std::collections::HashSet<&str> = urls.into_iter().collect();
@@ -25,7 +72,7 @@ pub(super) fn of_script(script: &str) -> HashMap<usize, String> {
 
 /// `document` with each of `fonts` it holds named by its placeholder: a whole `data:` URL that is one of them, never
 /// one that only starts with one (a font of its own, which stays).
-pub(super) fn shared(document: &str, fonts: &HashMap<usize, String>) -> String {
+fn shared(document: &str, fonts: &HashMap<usize, String>) -> String {
     let mut out = String::with_capacity(document.len());
     let mut copied = 0;
     for (start, url) in urls(document) {
@@ -42,12 +89,52 @@ pub(super) fn shared(document: &str, fonts: &HashMap<usize, String>) -> String {
 /// A custom renderer's `document` with each of `fonts` it holds named by its placeholder, when it holds any and nothing
 /// of its own reads as a placeholder: the page puts fonts back only in a custom document the CLI rewrote (the export's
 /// `customFontsShared`), and a token already in it would be read as one.
-pub(super) fn shared_custom(document: &str, fonts: &HashMap<usize, String>) -> Option<String> {
+fn shared_custom(document: &str, fonts: &HashMap<usize, String>) -> Option<String> {
     if document.contains(PLACEHOLDER) {
         return None;
     }
     let shared = shared(document, fonts);
     (shared != document).then_some(shared)
+}
+
+/// The page `script` with each of `fonts` it holds as an empty string: the page adds no font it holds none of.
+fn emptied(script: &str, fonts: &HashMap<usize, String>) -> String {
+    let mut out = String::with_capacity(script.len());
+    let mut copied = 0;
+    for (start, url) in urls(script) {
+        if fonts.get(&url.len()).is_some_and(|font| font == url) {
+            out.push_str(&script[copied..start]);
+            copied = start + url.len();
+        }
+    }
+    out.push_str(&script[copied..]);
+    out
+}
+
+/// `document` without the `@font-face` rules that hold one of `fonts`, whole: its text is drawn in the fonts that
+/// follow those in its font stacks. A rule of its own, or a font it holds outside a rule, stays.
+fn dropped(document: &str, fonts: &HashMap<usize, String>) -> String {
+    const RULE: &str = "@font-face";
+    let mut out = String::with_capacity(document.len());
+    let mut copied = 0;
+    for (start, url) in urls(document) {
+        if start < copied || fonts.get(&url.len()).is_none_or(|font| font != url) {
+            continue;
+        }
+        let Some(rule) = document[copied..start].rfind(RULE).map(|at| copied + at) else {
+            continue;
+        };
+        let Some(end) = document[start..].find('}').map(|at| start + at + 1) else {
+            continue;
+        };
+        if document[rule..start].contains('}') {
+            continue;
+        }
+        out.push_str(&document[copied..rule]);
+        copied = end;
+    }
+    out.push_str(&document[copied..]);
+    out
 }
 
 /// Every font `data:` URL in `text`, whole, with where it starts, in order.
@@ -99,6 +186,23 @@ mod tests {
         let own = format!("@font-face{{src:url({FONT_URL}AAAA12BB)}}");
         assert_eq!(shared(&own, &fonts), own);
         assert_eq!(shared_custom(&own, &fonts), None);
+    }
+
+    #[test]
+    fn a_pull_request_artifacts_documents_hold_none_of_the_page_scripts_fonts_and_keep_their_own() {
+        let script = format!(r#"const a="{FONT_URL}AAAA",b="{FONT_URL}BBBBBB==";"#);
+        let fonts = of_script(&script);
+        assert_eq!(emptied(&script, &fonts), r#"const a="",b="";"#);
+        let document = format!(
+            "<style>a{{color:red}}@font-face{{font-family:A;src:url({FONT_URL}AAAA) format(\"woff2\")}}b{{}}@font-face{{font-family:B;src:url({FONT_URL}BBBBBB==)}}@font-face{{font-family:C;src:url({FONT_URL}CC)}}</style>"
+        );
+        assert_eq!(
+            dropped(&document, &fonts),
+            format!("<style>a{{color:red}}b{{}}@font-face{{font-family:C;src:url({FONT_URL}CC)}}</style>")
+        );
+        // A font of its own whose URL only starts with the page script's, or one held outside a rule, stays.
+        let own = format!("@font-face{{src:url({FONT_URL}AAAA12BB)}}<img src=\"{FONT_URL}AAAA\">");
+        assert_eq!(dropped(&own, &fonts), own);
     }
 
     #[test]

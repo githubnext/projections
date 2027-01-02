@@ -8,7 +8,6 @@
 //! started from `data:` URLs and renderer frames made from Blob documents, which run sandboxed under the renderer
 //! policy; nothing may connect anywhere. Building the file runs no browser.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 
 use std::io::Write;
@@ -154,8 +153,8 @@ fn license_comment() -> String {
 }
 
 /// The built-in renderers the page offers: the Inspector build's catalog, narrowed to the renderers that can draw the
-/// document (see [`needed`]), and each one's document by name, sharing the page script's `fonts`.
-fn builtin_renderers(document: &Value, nested: &Nested, fonts: &HashMap<usize, String>) -> Result<(Value, serde_json::Map<String, Value>)> {
+/// document (see [`needed`]), and each one's document by name, holding the page script's fonts as `fonts` says.
+fn builtin_renderers(document: &Value, nested: &Nested, fonts: &fonts::Held) -> Result<(Value, serde_json::Map<String, Value>)> {
     let mut catalog: Value =
         serde_json::from_slice(&asset("renderers/index.json")?).context("The Inspector's renderers/index.json is invalid")?;
     ensure!(
@@ -175,7 +174,7 @@ fn builtin_renderers(document: &Value, nested: &Nested, fonts: &HashMap<usize, S
             .filter(|name| crate::headless::asset_path(name) && !name.contains('/'))
             .context("The Inspector's renderers/index.json names an invalid renderer")?;
         let html = text_asset(&format!("renderers/{name}/index.html"))?;
-        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, fonts).as_bytes())?));
+        documents.insert(name.to_owned(), json!(packed(fonts.document(&html).as_bytes())?));
     }
     catalog["renderers"] = Value::Array(kept);
     Ok((catalog, documents))
@@ -346,8 +345,7 @@ pub fn export(request: &Request) -> Result<Exported> {
         (Some(custom), Some(_)) => Nested::Declared(custom.nests.clone()),
         (Some(_), None) => Nested::All,
     };
-    // Every renderer document the page holds, the custom renderer's too, shares the page script's fonts.
-    let fonts = fonts::of_script(&text_asset("export/page.js")?);
+    let fonts = fonts::Held::on(&text_asset("export/page.js")?, artifact.is_some());
     let (catalog, documents) = builtin_renderers(&request.document, &nested, &fonts)?;
     let notices = packed(notices(custom.as_ref().and_then(|custom| custom.notices.as_deref()), artifact.is_some())?.as_bytes())?;
     let (document, engine) = match artifact {
@@ -380,11 +378,10 @@ pub fn export(request: &Request) -> Result<Exported> {
         if artifact.is_some() && request.renderer_bundle.is_some() {
             data["origin"] = json!(custom.merged_origin(&request.document));
         }
-        if let Some(html) = fonts::shared_custom(&custom.html, &fonts) {
-            data["custom"] = json!(packed(html.as_bytes())?);
+        let (html, shared) = fonts.custom(&custom.html);
+        data["custom"] = json!(packed(html.as_bytes())?);
+        if shared {
             data["customFontsShared"] = json!(true);
-        } else {
-            data["custom"] = json!(packed(custom.html.as_bytes())?);
         }
     } else if let Some(reason) = &withheld
         && document_renderer::bundle(&request.document).is_some()
@@ -408,7 +405,10 @@ pub fn export(request: &Request) -> Result<Exported> {
     let data = script_json(&data)?;
     let lang = request.locale.as_deref().unwrap_or(ENGLISH);
     let html = match artifact {
-        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices, lang)?,
+        Some(artifact) => {
+            let script = fonts.script(&text_asset("export/page.js")?);
+            pr_artifact::html(&request.document, artifact, &data, &notices, &script, lang)?
+        }
         None => {
             let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
             let style = raw_text(&text_asset("mount.css")?, "\\3C ");

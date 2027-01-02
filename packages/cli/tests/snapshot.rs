@@ -3197,7 +3197,7 @@ fn definition_file(path: std::path::PathBuf) -> std::path::PathBuf {
 /// every such page carries before its document (the graph renderer's document, the page script, the notices and the
 /// stylesheet), with about 1% to spare. GitHub takes at most 1 MiB per pull request artifact. Lower it whenever a change
 /// shrinks the page; raising it needs the owner's agreement.
-const EMPTY_PR_ARTIFACT_BUDGET: u64 = 1_740_000;
+const EMPTY_PR_ARTIFACT_BUDGET: u64 = 1_605_000;
 
 /// Each part of a pull request artifact page, by the bytes it takes in the file, largest first.
 fn pr_artifact_parts(page: &Path) -> Vec<(String, usize)> {
@@ -3232,20 +3232,9 @@ fn pr_artifact_parts(page: &Path) -> Vec<(String, usize)> {
     parts
 }
 
-/// The `--pr-artifact` page of an empty graph comparison stays within [`EMPTY_PR_ARTIFACT_BUDGET`], so what every page
-/// carries can only shrink. In CI it never skips: without the Inspector client it fails.
-#[test]
-fn an_empty_comparisons_pr_artifact_page_stays_within_its_budget() {
-    if !assets().join("renderers/index.json").is_file() {
-        assert!(
-            std::env::var_os("CI").is_none(),
-            "The pull request artifact page budget can't be checked without the Inspector client; build it first (npm run build). In CI this check never skips."
-        );
-        eprintln!(
-            "skipping the pull request artifact page budget: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)"
-        );
-        return;
-    }
+/// The page an empty comparison drawn with the built-in graph renderer writes with `flag` (`--pr-artifact` or `--html`),
+/// in a directory kept as long as it is.
+fn empty_graph_page(flag: &str) -> (tempfile::TempDir, PathBuf) {
     let repo = tempfile::tempdir().unwrap();
     let path = repo.path();
     git(path, &["init", "--quiet", "--template="]);
@@ -3265,22 +3254,95 @@ fn an_empty_comparisons_pr_artifact_page_stays_within_its_budget() {
     .unwrap();
     let empty = empty.to_string_lossy().into_owned();
     let page = output.path().join("page.html");
-    let result = cli(
-        path,
-        Path::new("no-browser"),
-        &[
-            "compare",
-            "--before-extraction",
-            &empty,
-            "--after-extraction",
-            &empty,
-            "-p",
-            "deps",
-            "--pr-artifact",
-            &page.to_string_lossy(),
-        ],
+    let arguments = [
+        "compare",
+        "--before-extraction",
+        &empty,
+        "--after-extraction",
+        &empty,
+        "-p",
+        "deps",
+        flag,
+        &page.to_string_lossy(),
+    ];
+    succeeded(&cli(path, Path::new("no-browser"), &arguments));
+    (output, page)
+}
+
+/// Packed text (gzipped, in base64), inflated.
+fn inflated(packed: &str) -> String {
+    use std::io::Read;
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(&browser::base64_decode(packed).unwrap()[..])
+        .read_to_string(&mut text)
+        .unwrap();
+    text
+}
+
+/// A pull request artifact page carries none of the embedded fonts, so its text is drawn in the viewer's (decision
+/// 0233): not in its page script, nor in its renderer documents, nor by placeholder. An `--html` page, which is
+/// reproduced, still holds them, and its renderer documents name them by placeholder.
+#[test]
+fn a_pr_artifact_page_carries_no_embedded_fonts_and_an_html_page_does() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
+        eprintln!("skipping the pages' fonts: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
+        return;
+    }
+    const FONT: &str = "data:font/woff2;base64,";
+    const PLACEHOLDER: &str = "projections-font:";
+    let documents = |page: &Path| -> Vec<String> {
+        let data = export_data(page);
+        data["renderers"]["documents"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|packed| inflated(packed.as_str().unwrap()))
+            .collect()
+    };
+    let (_artifact, artifact) = empty_graph_page("--pr-artifact");
+    let html = fs::read_to_string(&artifact).unwrap();
+    let script = html
+        .split(r#"id="projections-page">"#)
+        .nth(1)
+        .and_then(|rest| rest.split("</script>").next())
+        .map(inflated)
+        .expect("the page holds its script");
+    assert!(!script.contains(FONT), "the pull request artifact page's script holds a font");
+    let renderers = documents(&artifact);
+    assert!(!renderers.is_empty());
+    for document in &renderers {
+        assert!(
+            !document.contains(FONT) && !document.contains(PLACEHOLDER),
+            "a renderer document holds a font"
+        );
+    }
+    let (_file, file) = empty_graph_page("--html");
+    assert!(
+        fs::read_to_string(&file).unwrap().contains(FONT),
+        "the --html page's script holds the fonts"
     );
-    succeeded(&result);
+    assert!(
+        documents(&file).iter().all(|document| document.contains(PLACEHOLDER)),
+        "the --html page's renderer documents name them"
+    );
+}
+
+/// The `--pr-artifact` page of an empty graph comparison stays within [`EMPTY_PR_ARTIFACT_BUDGET`], so what every page
+/// carries can only shrink. In CI it never skips: without the Inspector client it fails.
+#[test]
+fn an_empty_comparisons_pr_artifact_page_stays_within_its_budget() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "The pull request artifact page budget can't be checked without the Inspector client; build it first (npm run build). In CI this check never skips."
+        );
+        eprintln!(
+            "skipping the pull request artifact page budget: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)"
+        );
+        return;
+    }
+    let (_output, page) = empty_graph_page("--pr-artifact");
     let size = fs::metadata(&page).unwrap().len();
     let parts: Vec<String> = pr_artifact_parts(&page)
         .into_iter()

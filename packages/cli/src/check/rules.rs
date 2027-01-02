@@ -61,17 +61,13 @@ pub(super) fn static_steps(runner: &Runner, id: &str, extraction: Option<&Value>
     let source = match runner.rules_source("working-tree", id) {
         Ok(Some(source)) => source,
         Ok(None) => return Vec::new(),
-        Err(_) => {
-            return steps(
-                runner,
-                id,
-                None,
-                Parts {
-                    tests: false,
-                    enforce: true,
-                },
-                None,
-            );
+        Err(error) => {
+            // A rules or tests file that can't be read fails validation, at its file.
+            let mut value = failed(FILE.0, FILE.1, &error);
+            let path = runtime::UnreadableRules::path(&error).unwrap_or_default().to_owned();
+            value["problems"] = json!(crate::rules_api::unenforceable(&error, &path, &[]));
+            value["file"] = json!(path);
+            return vec![value];
         }
     };
     let validation = validated(&source);

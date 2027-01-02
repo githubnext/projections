@@ -492,6 +492,16 @@ fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_move
         assert!(!ok && file["status"] == "fail", "{steps:#?}");
         assert!(file["message"].as_str().unwrap().contains("The extraction is invalid"), "{file}");
     }
+    // A tests file that can't be read fails validation too, rather than being passed over.
+    fs::write(root.join(".github/projections/deps/rules.test.yaml"), [0xff, 0xfe]).unwrap();
+    for args in [&["--static"][..], &["--static", "--from", "saved.json"][..]] {
+        let mut all = vec!["check", "-p", "deps", "--json"];
+        all.extend(args);
+        let (steps, ok) = steps(&all);
+        let file = steps.iter().find(|step| step["id"] == "rules-file").unwrap();
+        assert!(!ok && file["message"].as_str().unwrap().contains("is not UTF-8"), "{steps:#?}");
+        assert!(!steps.iter().any(|step| step["id"] == "rules"), "{steps:#?}");
+    }
     git(root, &["checkout", "--quiet", "--", "."]);
     // A flag only projections test takes says which command takes it.
     let output = cli(root, &["check", "-p", "deps", "--static", "--update"]);

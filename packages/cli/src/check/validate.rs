@@ -47,7 +47,8 @@ pub(super) fn note_moving(step: &mut Value, root: &Path, id: &str, definition: &
         "renderer" if !builds(root, definition) => return,
         "renderer" | "render" => "renderers",
         "png" => {
-            step["moving"] = json!(format!("projections show -p {id} --png FILE"));
+            let from = if supplied { " --from FILE" } else { "" };
+            step["moving"] = json!(format!("projections show -p {id}{from} --png FILE"));
             return;
         }
         _ => return,

@@ -174,4 +174,7 @@ fn a_moving_parity_step_keeps_its_revision() {
     let mut step = json!({"id": "render"});
     super::validate::note_moving(&mut step, root.path(), "deps", &definition, true, None);
     assert_eq!(step["moving"], "projections test renderers -p deps --from FILE");
+    let mut step = json!({"id": "png"});
+    super::validate::note_moving(&mut step, root.path(), "deps", &definition, true, None);
+    assert_eq!(step["moving"], "projections show -p deps --from FILE --png FILE");
 }

@@ -317,6 +317,49 @@ func TestADeclaredPathTheRevisionLacksIsMissingBesideOneItHas(t *testing.T) {
 	}
 }
 
+func TestADeclaredPathWithDotStepsSelectsWhatItsAnchorNames(t *testing.T) {
+	plain := decode(t, []byte(extractionOf(t, renamedUsers(), goorm.Default, map[string]any{"paths": []any{"cmd", "models"}})))
+	stepped := decode(t, []byte(extractionOf(t, renamedUsers(), goorm.Default,
+		map[string]any{"paths": []any{"cmd/server/..", "cmd/../models"}})))
+	if len(plain["entities"].([]any)) == 0 || !reflect.DeepEqual(stepped["entities"], plain["entities"]) {
+		t.Errorf("entities %v, want %v", stepped["entities"], plain["entities"])
+	}
+}
+
+func TestADeclaredPathThatClimbsBackIntoANestedProjectSelectsItsSources(t *testing.T) {
+	directory := t.TempDir()
+	files := map[string]string{}
+	for name, text := range renamedUsers() {
+		files["app/"+name] = text
+	}
+	writeFiles(t, directory, files)
+	entities := func(inputs map[string]any) (any, error) {
+		r := request(t, directory, inputs)
+		r.Repository.Project = "app"
+		extraction, err := goorm.Extract(r, goorm.Default)
+		if err != nil {
+			return nil, err
+		}
+		return decode(t, []byte(canonical(t, extraction)))["entities"], nil
+	}
+	plain, err := entities(map[string]any{"paths": []any{"cmd", "models"}})
+	if err != nil || len(plain.([]any)) == 0 {
+		t.Fatalf("entities %v (%v)", plain, err)
+	}
+	root, err := entities(map[string]any{"paths": []any{".."}})
+	if err != nil || !reflect.DeepEqual(root, plain) {
+		t.Errorf("the repository's root: entities %v (%v), want %v", root, err, plain)
+	}
+	climbing, err := entities(map[string]any{"paths": []any{"cmd", "../app/models"}, "exclude": []any{"../app/models/none"}})
+	if err != nil || !reflect.DeepEqual(climbing, plain) {
+		t.Errorf("entities %v (%v), want %v", climbing, err, plain)
+	}
+	if _, err := entities(map[string]any{"exclude": []any{"bad\\x/../models"}}); err == nil ||
+		!strings.Contains(err.Error(), "inputs.exclude isn't a list of paths") {
+		t.Errorf("a backslash in inputs.exclude: %v", err)
+	}
+}
+
 func TestAnApplicationThatRegistersOnlyThroughAHouseWrapperIsPresentWithItsExtension(t *testing.T) {
 	files := map[string]string{
 		"go.mod":             shopModule,

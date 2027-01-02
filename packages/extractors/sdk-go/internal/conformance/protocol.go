@@ -55,6 +55,8 @@ func protocol(text json.RawMessage) (any, error) {
 			found, err = request.SubjectMatches(check[1])
 		case "readText":
 			found, err = request.ReadText(check[1])
+		case "readDeclared":
+			found, err = readDeclared(request, check[1])
 		default:
 			return nil, errors.New("no check " + check[0])
 		}
@@ -119,6 +121,15 @@ func diagnostic(given json.RawMessage) extractor.Diagnostic {
 	var located extractor.Diagnostic
 	_ = json.Unmarshal(given, &located)
 	return located
+}
+
+// readDeclared reads path as the definition declares it: through [extractor.Request.DeclaredPath].
+func readDeclared(r *extractor.Request, path string) (string, error) {
+	declared, err := r.DeclaredPath(path)
+	if err != nil {
+		return "", err
+	}
+	return r.ReadText(declared)
 }
 
 // accessor answers a case's accessor, by its TypeScript name.

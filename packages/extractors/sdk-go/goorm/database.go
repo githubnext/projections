@@ -3,6 +3,7 @@ package goorm
 // The state the stages share, and the files stage that fills it from the revision.
 
 import (
+	pathpkg "path"
 	"slices"
 	"strings"
 	"unicode"
@@ -78,15 +79,6 @@ func applicationSource(path string) bool {
 	return true
 }
 
-// under is whether path is directory, or inside it.
-func under(path, directory string) bool {
-	for strings.HasPrefix(directory, "./") {
-		directory = directory[2:]
-	}
-	directory = strings.TrimRight(directory, "/")
-	return directory == "" || directory == "." || path == directory || strings.HasPrefix(path, directory+"/")
-}
-
 // modulePath is the module path a go.mod declares (`module example.com/forge`, quoted or not).
 func modulePath(text string) (string, bool) {
 	for _, line := range strings.Split(text, "\n") {
@@ -117,6 +109,14 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 	if err := checkExclude(exclude); err != nil {
 		return err
 	}
+	selected, err := inRepository(d.Request, "paths", paths)
+	if err != nil {
+		return err
+	}
+	excluded, err := inRepository(d.Request, "exclude", exclude)
+	if err != nil {
+		return err
+	}
 	files, err := d.Request.Files()
 	if err != nil {
 		return err
@@ -125,10 +125,11 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 		if !applicationSource(file) {
 			return false
 		}
-		if paths != nil && !slices.ContainsFunc(paths, func(path string) bool { return under(file, path) }) {
+		file = pathpkg.Join(d.Request.Project(), file)
+		if selected != nil && !slices.ContainsFunc(selected, func(path string) bool { return under(file, path) }) {
 			return false
 		}
-		return !slices.ContainsFunc(exclude, func(path string) bool { return under(file, path) })
+		return !slices.ContainsFunc(excluded, func(path string) bool { return under(file, path) })
 	}
 	for _, path := range files {
 		if !chosen(path) {

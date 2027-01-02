@@ -58,11 +58,13 @@ pub(super) fn steps(runner: &Runner, id: &str, extraction: Option<&Value>, parts
 fn unreadable(error: &anyhow::Error) -> String {
     let rules = runtime::UnreadableRules::path(error).unwrap_or_default();
     let tests = crate::layout::tests_for_rules(rules);
-    if format!("{error:#}").contains(tests.as_str()) {
-        tests
-    } else {
-        rules.to_owned()
-    }
+    // A tests file may have the other extension than its rules file's (`rules.yaml` beside `rules.test.yml`).
+    let stem = tests.trim_end_matches(".yaml").trim_end_matches(".yml");
+    let said = format!("{error:#}");
+    [format!("{stem}.yaml"), format!("{stem}.yml")]
+        .into_iter()
+        .find(|tests| said.contains(tests.as_str()))
+        .unwrap_or_else(|| rules.to_owned())
 }
 
 /// `projections check --static`'s rules steps for a projection with a rules file: that the rules file, and its tests file,

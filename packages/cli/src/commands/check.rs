@@ -134,6 +134,7 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
         bail!("{flag} runs tests, code or a browser, which projections check --static doesn't: {command} takes it");
     }
     let mode = args.mode();
+    let execution = execution_words(&args.execution);
     let runner = args.execution.runner(directory)?;
     install_cancellation(&runner)?;
     let report = check::check(
@@ -154,6 +155,7 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
             parity: args.parity,
             strict_determinism: args.strict_determinism,
             mode,
+            execution,
         },
     )
     .await?;
@@ -165,4 +167,40 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
     // The report ends by saying so.
     reported(report["ok"] == true, String::new)?;
     Ok(())
+}
+
+/// The execution options given, as the words that give them again: what the `projections test` command a moving step
+/// names keeps (`--trust`, ignored, isn't one).
+fn execution_words(execution: &Execution) -> Vec<String> {
+    let name = |value: Option<clap::builder::PossibleValue>| value.map(|value| value.get_name().to_owned()).unwrap_or_default();
+    let sources = &execution.sources;
+    let mut words = Vec::new();
+    if let Some(image) = &execution.container_image {
+        words.extend(["--container-image".to_owned(), image.clone()]);
+    }
+    if let Some(engine) = execution.container_engine {
+        words.extend(["--container-engine".to_owned(), name(clap::ValueEnum::to_possible_value(&engine))]);
+    }
+    if sources.no_cache {
+        words.push("--no-cache".to_owned());
+    }
+    if let Some(remote) = sources.remote {
+        words.push(format!("--remote={}", name(clap::ValueEnum::to_possible_value(&remote))));
+    }
+    for workflow in &sources.ci_workflow {
+        words.extend(["--ci-workflow".to_owned(), workflow.clone()]);
+    }
+    for artifact in &sources.artifact {
+        words.extend(["--artifact".to_owned(), artifact.display().to_string()]);
+    }
+    if sources.in_place {
+        words.push("--in-place".to_owned());
+    }
+    if let Some(workspace) = sources.workspace {
+        words.extend(["--workspace".to_owned(), name(clap::ValueEnum::to_possible_value(&workspace))]);
+    }
+    if sources.regenerate {
+        words.push("--regenerate".to_owned());
+    }
+    words
 }

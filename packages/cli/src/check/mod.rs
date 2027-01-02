@@ -65,6 +65,9 @@ pub struct Options {
     pub strict_determinism: bool,
     /// Which command runs: `check`, or `test` of some kinds.
     pub mode: Mode,
+    /// The execution options the command was given, as words (`--artifact DIR`, `--remote=on`, …), which the command a
+    /// moving step names keeps, so following it examines what this run did.
+    pub execution: Vec<String>,
 }
 
 /// The command a run is: `projections check`, which runs every step, or only validates (`--static`), or

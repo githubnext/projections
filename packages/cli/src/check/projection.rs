@@ -126,7 +126,17 @@ impl Checker<'_> {
         }
         if options.moving() {
             for step in &mut steps {
-                super::validate::note_moving(step, &self.root, &id, definition, options.from.is_some(), options.parity.as_deref());
+                super::validate::note_moving(
+                    step,
+                    &super::validate::Moving {
+                        root: &self.root,
+                        id: &id,
+                        definition,
+                        supplied: options.from.is_some(),
+                        parity: options.parity.as_deref(),
+                        execution: &options.execution,
+                    },
+                );
             }
         }
         Ok(entry(&id, definition, steps))

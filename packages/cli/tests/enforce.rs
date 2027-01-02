@@ -508,6 +508,16 @@ fn check_static_loads_the_rules_without_running_a_case_and_check_notes_what_move
         assert_eq!(file["problems"][0]["location"]["path"], ".github/projections/deps/rules.test.yaml");
         assert!(!steps.iter().any(|step| step["id"] == "rules"), "{steps:#?}");
     }
+    // A tests file with the other extension than the rules file's is the one named.
+    fs::rename(
+        root.join(".github/projections/deps/rules.test.yaml"),
+        root.join(".github/projections/deps/rules.test.yml"),
+    )
+    .unwrap();
+    let (renamed, _) = steps(&["check", "-p", "deps", "--static", "--json"]);
+    let file = renamed.iter().find(|step| step["id"] == "rules-file").unwrap();
+    assert_eq!(file["file"], ".github/projections/deps/rules.test.yml", "{renamed:#?}");
+    fs::remove_file(root.join(".github/projections/deps/rules.test.yml")).unwrap();
     git(root, &["checkout", "--quiet", "--", "."]);
     // A flag only projections test takes says which command takes it.
     let output = cli(root, &["check", "-p", "deps", "--static", "--update"]);

@@ -37,7 +37,31 @@ impl Checker<'_> {
 
 /// Notes on `step`, of a `projections check` that runs every step, the command that runs it once `check` only validates
 /// (`moving`), when it's a step that moves (deprecations: check-runs-tests).
-pub(super) fn note_moving(step: &mut Value, root: &Path, id: &str, definition: &Value, supplied: bool, parity: Option<&str>) {
+pub(super) struct Moving<'a> {
+    pub(super) root: &'a Path,
+    pub(super) id: &'a str,
+    pub(super) definition: &'a Value,
+    /// It checks a supplied extraction (`--from`).
+    pub(super) supplied: bool,
+    /// The commit `--parity` compares with CI's artifact.
+    pub(super) parity: Option<&'a str>,
+    /// The execution options the check was given, as words, which the commands keep.
+    pub(super) execution: &'a [String],
+}
+
+pub(super) fn note_moving(step: &mut Value, moving: &Moving<'_>) {
+    let Moving {
+        root,
+        id,
+        definition,
+        supplied,
+        parity,
+        execution,
+    } = *moving;
+    let options: String = execution
+        .iter()
+        .map(|word| format!(" {}", super::render::shell_word(word)))
+        .collect();
     let kind = match step["id"].as_str().unwrap_or_default() {
         "comparator-tests" => "comparators",
         "rule-tests" => "rules",
@@ -48,7 +72,7 @@ pub(super) fn note_moving(step: &mut Value, root: &Path, id: &str, definition: &
         "renderer" | "render" => "renderers",
         "png" => {
             let from = if supplied { " --from FILE" } else { "" };
-            step["moving"] = json!(format!("projections show -p {id}{from} --png FILE"));
+            step["moving"] = json!(format!("projections show -p {id}{from} --png FILE{options}"));
             return;
         }
         _ => return,
@@ -58,7 +82,7 @@ pub(super) fn note_moving(step: &mut Value, root: &Path, id: &str, definition: &
         (Some("parity"), Some(revision)) => format!(" --parity {}", super::render::shell_word(revision)),
         _ => String::new(),
     };
-    step["moving"] = json!(format!("projections test {kind} -p {id}{from}{parity}"));
+    step["moving"] = json!(format!("projections test {kind} -p {id}{from}{parity}{options}"));
 }
 
 /// Whether `projections check` builds the definition's renderer: a renderer package that declares a build.

@@ -180,6 +180,7 @@ pub async fn test(directory: &Path, mut args: Test) -> Result<()> {
                 kinds: args.kinds.iter().map(|kind| kind.kind()).collect(),
                 ci,
             }),
+            execution: Vec::new(),
         },
     )
     .await?;

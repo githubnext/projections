@@ -128,9 +128,28 @@ public final class FactoriesTest {
             String glob = run(root, "{\"sources\":[\"src/*.java\"]}", JpaSchema::defaults);
             assertEqual(glob, run(root, "{\"sources\":[\"src/../src/*.java\"]}", JpaSchema::defaults));
             assertEqual(folder, run(root, "{\"sources\":[\"lib/../src/PetOwner.java\"]}", JpaSchema::defaults));
+            assertEqual(folder, run(root, "{\"sources\":[\"src//\"]}", JpaSchema::defaults));
+            assertEqual(glob, run(root, "{\"sources\":[\"src//*.java\"]}", JpaSchema::defaults));
             if (Fixtures.readsRefused() == null) {
                 assertTrue(folder.contains("PetOwner"), folder);
             }
+        } finally {
+            Fixtures.delete(root);
+        }
+    }
+
+    @Test
+    void aSelectionThatLeavesTheProjectAndComesBackIsNamedFromIt() {
+        Path root = Fixtures.revision(Map.of("app/src/PetOwner.java", OWNER));
+        try {
+            Request request = Request.read(Fixtures.request(root, Json.parse("{}"))
+                    .replace("\"mode\":\"materialized\",", "\"mode\":\"materialized\",\"project\":\"app\","));
+            assertEqual("src", Subjects.resolved(request, "../app/src"));
+            assertEqual("src/*.java", Subjects.resolved(request, "../app//src/*.java"));
+            assertEqual(".", Subjects.resolved(request, "../app"));
+            assertEqual("../lib", Subjects.resolved(request, "../lib"));
+            // One the path rules refuse stays as written, for the subject check to refuse.
+            assertEqual("src\\x", Subjects.resolved(request, "src\\x"));
         } finally {
             Fixtures.delete(root);
         }

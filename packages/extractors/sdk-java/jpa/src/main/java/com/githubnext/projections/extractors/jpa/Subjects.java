@@ -23,20 +23,34 @@ final class Subjects {
      */
     static boolean matches(Request request, String pattern, List<String> files) {
         request.subjectMatches(pattern);
-        Glob glob = Glob.of(resolved(request, pattern));
+        Glob glob = Glob.of(pattern);
         return files.stream().anyMatch(file -> glob.matches(file));
     }
 
     /**
-     * {@code selection}, a path or glob {@code inputs.sources} declares that the subject checks accepted, with its
-     * {@code .} and {@code ..} steps resolved by their text ({@link Request#declaredPath}), as the files it names are
-     * listed.
+     * {@code selection}, a path or glob {@code inputs.sources} declares, as the project's files name it: its {@code .},
+     * {@code ..} and empty steps resolved by their text ({@link Request#declaredPath}), and one that climbs out of the
+     * project and back in named from the project. One that leaves the project stays as resolved, naming none of its
+     * files. One the path rules refuse is left as written, for the subject check to refuse in its own words.
      */
     static String resolved(Request request, String selection) {
+        String declared;
+        String repository;
         try {
-            return request.declaredPath(selection);
+            declared = request.declaredPath(selection);
+            repository = request.repositoryPath(declared);
         } catch (ExtractorInputException refused) {
-            throw new IllegalArgumentException(refused.getMessage(), refused);
+            return selection;
+        }
+        String project = request.project();
+        if (!declared.startsWith("..") || project.isEmpty()) {
+            return declared;
+        } else if (repository.equals(project)) {
+            return ".";
+        } else if (repository.startsWith(project + "/")) {
+            return repository.substring(project.length() + 1);
+        } else {
+            return declared;
         }
     }
 

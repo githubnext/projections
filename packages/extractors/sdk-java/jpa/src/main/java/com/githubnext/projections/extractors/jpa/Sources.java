@@ -69,19 +69,21 @@ final class Sources {
     }
 
     /**
-     * The files one selection names: a glob's matches, a folder's sources, or a file. Once the subject check accepts
-     * it, it is resolved as a declared path ({@link Subjects#resolved}), so {@code src/../src} names {@code src}.
+     * The files one selection names: a glob's matches, a folder's sources, or a file. It is resolved as a declared path
+     * first ({@link Subjects#resolved}), so the subject check and the files selected agree: {@code src/../src} and
+     * {@code src//} name {@code src}. One the revision lacks is a missing input as written.
      */
     private static List<String> selected(Request request, List<String> files, String selection, List<String> missing) {
         String trimmed = trimEndSlashes(trimStart(selection, "./"));
+        String resolved = Subjects.resolved(request, trimmed);
         List<String> chosen = new ArrayList<>();
         if (glob(trimmed)) {
-            if (!Subjects.matches(request, trimmed, files)) {
+            if (!Subjects.matches(request, resolved, files)) {
                 // A declared one the revision lacks is a missing input even when another is there.
                 missing.add(trimmed);
                 return chosen;
             }
-            Glob pattern = Glob.of(Subjects.resolved(request, trimmed));
+            Glob pattern = Glob.of(resolved);
             for (String file : files) {
                 if (sourceFile(file) && pattern.matches(file)) {
                     chosen.add(file);
@@ -90,13 +92,12 @@ final class Sources {
             return chosen;
         }
         // A revision without the file or folder (one before it was added) has no sources there.
-        if (!Subjects.exists(request, trimmed)) {
+        if (!Subjects.exists(request, resolved)) {
             missing.add(trimmed);
             return chosen;
         }
-        String resolved = Subjects.resolved(request, trimmed);
-        if (Subjects.isDirectory(request, trimmed)) {
-            String prefix = resolved.isEmpty() ? "" : resolved + "/";
+        if (Subjects.isDirectory(request, resolved)) {
+            String prefix = resolved.equals(".") || resolved.isEmpty() ? "" : resolved + "/";
             for (String file : files) {
                 if (file.startsWith(prefix) && sourceFile(file)) {
                     chosen.add(file);

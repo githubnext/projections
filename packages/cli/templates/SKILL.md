@@ -491,8 +491,8 @@ compared and what you couldn't verify.
    tool with `scope: "static"`, then the `test` tool, run the same). While
    editing the definition, extractor, or comparator, use
    `projections test -p <id> --no-browser` (or
-   `projections test comparators rules -p <id>` for the sandboxed cases
-   alone). For renderer changes, use
+   `projections test comparators rules -p <id>` for the comparator and rule
+   cases alone; a comparator case's `{revision: …}` runs the extractor). For renderer changes, use
    `projections test renderers -p <id> --scenario working-tree` to check one
    scenario. Run both before committing:
 

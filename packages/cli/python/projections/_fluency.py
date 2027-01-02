@@ -18,9 +18,9 @@ def _by_path(path: Sequence[str]) -> tuple[bytes, ...]:
 
 
 def _path(given: Any) -> Any:
-    """`given` as the facts table holds a path, a tuple of keys, when it is a list or tuple; else as it is, naming no
-    fact."""
-    return tuple(given) if isinstance(given, (list, tuple)) else given
+    """`given` as the facts table holds a path, a tuple of keys, when it is a sequence other than a string; else as it
+    is, naming no fact."""
+    return tuple(given) if isinstance(given, Sequence) and not isinstance(given, (str, bytes)) else given
 
 
 def fluency(schema: str, vocabularies: Iterable[str] = (), recorded: Iterable[Sequence[str]] = ()) -> dict[str, Any]:

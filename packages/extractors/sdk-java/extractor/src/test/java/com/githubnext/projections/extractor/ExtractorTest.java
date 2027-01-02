@@ -175,6 +175,17 @@ final class ExtractorTest {
         assertEqual(stated.unrecorded(), extraction.unrecorded());
         Fluency none = Fluency.state("graph/v0", List.of(), List.of());
         assertTrue(none.levels().isEmpty() && none.unrecorded().isEmpty(), "a schema without facts states nothing");
+        Fluency all = Fluency.state("api/v0", List.of(), recordedAll());
+        all.stateOn(extraction);
+        assertEqual(JsonNumber.of(3), extraction.fluency().get("api/v0"));
+        assertTrue(extraction.unrecorded() == null, "stating every fact removes the unrecorded it replaces");
+        none.stateOn(extraction);
+        assertTrue(extraction.fluency() == null, "stating nothing removes the fluency it replaces");
+    }
+
+    /** Every fact of api/v0, as a stage that records them all would. */
+    private static List<List<String>> recordedAll() {
+        return new java.util.ArrayList<>(Fluency.state("api/v0", List.of(), List.of()).unrecorded());
     }
 
     @Test

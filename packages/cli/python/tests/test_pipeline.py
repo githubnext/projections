@@ -2,6 +2,7 @@
 packages/cli/python/tests. The conformance suite holds the pipeline's composition, the preservation harness and a stage's
 failure summary to the other SDKs' (npm run tools -- test sdk-conformance)."""
 
+import collections
 import copy
 import gc
 import json
@@ -108,6 +109,9 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(projections.fluency("api/v0", recorded=context.recorded), {"fluency": {"api/v0": 3}})
         # A schema without facts states nothing.
         self.assertEqual(projections.fluency("graph/v0"), {})
+        # Any sequence of keys names a fact, as a tuple does.
+        recorded = [collections.UserList(fact) for fact in facts]
+        self.assertEqual(projections.fluency("api/v0", recorded=recorded), {"fluency": {"api/v0": 3}})
 
     def test_a_recorded_path_that_names_no_fact_fails_with_the_shared_message(self):
         message = '["contract","nonsense"] names no fact of api/v0 or the vocabularies the extraction follows'

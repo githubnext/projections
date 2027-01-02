@@ -90,22 +90,18 @@ public final class Fluency {
     }
 
     /**
-     * Writes what the extraction states to {@code extraction}: its {@code fluency} when a level is stated, and its
-     * {@code unrecorded} when a fact is; each other field as it was.
+     * Writes what the extraction states to {@code extraction}, replacing its {@code fluency} and {@code unrecorded}:
+     * each is removed when nothing is stated; every other field stays as it was.
      *
      * @param extraction the extraction
      * @return {@code extraction}
      */
     public Extraction stateOn(Extraction extraction) {
         Objects.requireNonNull(extraction, "extraction");
-        if (!levels.isEmpty()) {
-            JsonObject fluency = new JsonObject();
-            levels.forEach((owner, level) -> fluency.put(owner, JsonNumber.of(level)));
-            extraction.fluency(fluency);
-        }
-        if (!unrecorded.isEmpty()) {
-            extraction.unrecorded(unrecorded);
-        }
+        JsonObject fluency = new JsonObject();
+        levels.forEach((owner, level) -> fluency.put(owner, JsonNumber.of(level)));
+        extraction.fluency(levels.isEmpty() ? null : fluency);
+        extraction.unrecorded(unrecorded.isEmpty() ? null : unrecorded);
         return extraction;
     }
 

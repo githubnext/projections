@@ -59,7 +59,22 @@ export function parseProblems(value: unknown): RulesProblem[] {
 
 /** The structural rules' problems a check run reported: its Rules and Rule tests steps'. */
 export function stepProblems(steps: readonly {id: string; problems?: unknown}[]): RulesProblem[] {
-  return steps.filter(step => rulesSteps.has(step.id)).flatMap(step => parseProblems(step.problems))
+  const found = steps.filter(step => rulesSteps.has(step.id)).flatMap(step => parseProblems(step.problems))
+  // Validation and the tests can report the same file that doesn't load: each problem once.
+  const seen = new Set<string>()
+  return found.filter(problem => {
+    const key = JSON.stringify([
+      problem.location.path,
+      problem.location.line,
+      problem.location.column,
+      problem.rule,
+      problem.level,
+      problem.message,
+    ])
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /** A problem as a diagnostic, at its line (the file's first when it has none) and column. */

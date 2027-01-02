@@ -59,6 +59,20 @@ test("problems keep their file, line and rule; required rules' violations are er
     ]).map(problem => problem.rule),
     ['deps/small'],
   )
+  // A file that doesn't load, as check --static's rules file step and the test run both report it, is one problem.
+  const unloadable = {
+    rule: 'unenforceable-rules',
+    level: 'error',
+    message: 'rules.yaml is invalid',
+    location: {path: 'r.yaml', line: 2, column: 1},
+  }
+  assert.equal(
+    stepProblems([
+      {id: 'rules-file', problems: [unloadable]},
+      {id: 'rules', problems: [unloadable]},
+    ]).length,
+    1,
+  )
 })
 
 test("an enforcement says each projection's errors and advisory warnings apart, or why it couldn't be enforced", () => {

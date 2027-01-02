@@ -1162,7 +1162,7 @@
               "uniqueItems": true
             },
             "projections": {
-              "description": "The projections to test; default the current view's (current_view), else every one the working tree defines",
+              "description": "The projections to test; default the current view's (current_view), else every one the working tree defines; [] for every one, and with comparators, the comparator test files no projection uses",
               "items": {
                 "description": "A projection ID",
                 "maxLength": 100,
@@ -1170,7 +1170,6 @@
                 "type": "string"
               },
               "maxItems": 50,
-              "minItems": 1,
               "type": "array"
             },
             "scenarios": {

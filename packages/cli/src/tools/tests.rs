@@ -483,6 +483,9 @@ fn omitted_projections_and_revisions_come_from_the_viewer_and_say_so() {
     let (input, note) = with_view_defaults("check", json!({}), Some(&view)).unwrap();
     assert_eq!(input["projections"], json!(["map"]));
     assert!(note.unwrap().starts_with("Checked the projection the viewer shows (map)"));
+    // An explicit empty selection stays empty: every projection, not the view's.
+    let (input, _) = with_view_defaults("test", json!({"projections": []}), Some(&view)).unwrap();
+    assert_eq!(input["projections"], json!([]));
     let (input, note) = with_view_defaults("test", json!({}), Some(&view)).unwrap();
     assert_eq!(input["projections"], json!(["map"]));
     assert!(note.unwrap().ends_with("name projections to test others."));

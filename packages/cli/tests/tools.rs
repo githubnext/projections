@@ -312,6 +312,19 @@ async fn read_only_tools_answer_from_the_repository() {
     .await;
     let step = &covered.structured["projections"][0]["steps"][1];
     assert!(step["coverage"].is_object(), "{step}");
+    // projections [] tests every projection.
+    let every = call(&service, "test", json!({"projections": [], "kinds": ["comparators"]})).await;
+    let tested: Vec<&Value> = every.structured["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|projection| &projection["id"])
+        .collect();
+    assert!(
+        tested.contains(&&json!("deps")) && tested.contains(&&json!("map")),
+        "{}",
+        every.text
+    );
     let refused = call(
         &service,
         "test",

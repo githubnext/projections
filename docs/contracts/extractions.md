@@ -214,8 +214,8 @@ only objects of exactly that shape, and never fails.
   `data` and its `metadata` back the same way, so an extractor that replays an
   extraction writes it again as its writer wrote it: Rust's
   `numbers::read_written`, and `readWritten` elsewhere, in each SDK's idiom
-  (`read_written` in Python, Ruby and Elixir, `ReadWritten` in Go and .NET).
-  Java's is still to come.
+  (`read_written` in Python, Ruby and Elixir, `ReadWritten` in Go and .NET),
+  leaving out the runner's `correspondence`. Java's is still to come.
 - `data` and `metadata` themselves are never forms or escaped; the values inside
   them are, however deep.
 - The Engine reads paths literally: a volatile `path`, a tolerance's `spread` or

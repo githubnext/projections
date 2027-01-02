@@ -59,12 +59,14 @@ const decodedFields = (fields: unknown): unknown =>
  * items' `data` and its `metadata`, each exact number is the number it is (an integer a `bigint`, a double a `number`),
  * and each object escaped with `~` loses one. An extractor that replays an extraction reads it with this, so that
  * `result()` writes it again as it was. Pass the extraction's JSON: of a saved document, its `extraction`; of an
- * extractor's output, all but its `warnings`. A new extraction: `written` is unchanged.
+ * extractor's output, all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is
+ * left out. A new extraction: `written` is unchanged.
  */
 export function readWritten(written: Extraction): BuiltExtraction {
   const item = <Item extends {readonly data?: unknown}>(given: Item): Item =>
     isFields(given.data) ? {...given, data: decodedFields(given.data)} : given
-  const output: Fields = {...written, entities: written.entities.map(item), relationships: written.relationships.map(item)}
+  const {correspondence: _runners, ...extractors} = written
+  const output: Fields = {...extractors, entities: written.entities.map(item), relationships: written.relationships.map(item)}
   if (isFields(written.metadata)) output.metadata = decodedFields(written.metadata)
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The same extraction as its extractor held it: an exact number is a bigint, which JSON's types leave out.
   return output as unknown as BuiltExtraction

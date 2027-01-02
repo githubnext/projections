@@ -384,7 +384,8 @@ its items' `data` and its `metadata`, each exact number is the number it is (an 
 `Float`, or a `HeldNumber` when no `Float` writes its text), and each object escaped with `~` loses one. An
 extractor that replays an extraction reads it with this, so that `Request#write` writes it again as it was. Pass
 the extraction's JSON as `Json.parse` gives it: of a saved document, its `extraction`; of an extractor's output,
-all but its `warnings`. A new hash: `written` is unchanged.
+all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is left out. A new
+hash: `written` is unchanged.
 
 ### `Projections.relationship_id`
 

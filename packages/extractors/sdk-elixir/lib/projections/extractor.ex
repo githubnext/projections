@@ -253,9 +253,10 @@ defmodule Projections.Extractor do
   each object escaped with `~` loses one. An extractor that replays an extraction reads it with
   this, so that it writes it again as it was. `written` is the extraction's JSON as
   `Projections.JSON.decode!/1` reads it: of a saved document, its `extraction`; of an extractor's
-  output, all but its `warnings`.
+  output, all but its `warnings`. Its `correspondence`, which the runner writes and extractors
+  don't, is left out.
   """
   @spec read_written(map()) :: map()
   def read_written(written) when is_map(written) and not is_struct(written),
-    do: Projections.ExactNumbers.read(written)
+    do: written |> Map.delete("correspondence") |> Projections.ExactNumbers.read()
 end

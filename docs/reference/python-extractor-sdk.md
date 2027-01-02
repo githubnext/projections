@@ -293,7 +293,8 @@ fields `result()` takes: in its items' `data` and its `metadata`, each exact num
 an `int`, a double a `float`), and each object escaped with `~` loses one. An extractor that replays an extraction
 reads it with this, so that `result(**read_written(written))` writes it again as it was. Pass the extraction's JSON
 as a dict: of a saved document, its `extraction`; of an extractor's output, all but its `warnings`. Its
-`protocolVersion` is left out, as `result()` fills it in. A new dict: `written` is unchanged.
+`protocolVersion` is left out, as `result()` fills it in, and so is its `correspondence`, which the runner writes and
+extractors don't. A new dict: `written` is unchanged.
 
 ### `relationship_id`
 

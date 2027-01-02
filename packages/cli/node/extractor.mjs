@@ -342,7 +342,8 @@ const decodedFields = fields =>
  * items' `data` and its `metadata`, each exact number is the number it is (an integer a `bigint`, a double a `number`),
  * and each object escaped with `~` loses one. An extractor that replays an extraction reads it with this, so that
  * `result()` writes it again as it was. Pass the extraction's JSON: of a saved document, its `extraction`; of an
- * extractor's output, all but its `warnings`. A new extraction: `written` is unchanged.
+ * extractor's output, all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is
+ * left out. A new extraction: `written` is unchanged.
  */
 function readWritten(written) {
   const item = given =>
@@ -352,8 +353,9 @@ function readWritten(written) {
           data: decodedFields(given.data),
         }
       : given
+  const {correspondence: _runners, ...extractors} = written
   const output = {
-    ...written,
+    ...extractors,
     entities: written.entities.map(item),
     relationships: written.relationships.map(item),
   }

@@ -164,11 +164,12 @@ module GitHubNext
     # `Float`, or a `HeldNumber` when no `Float` writes its text), and each object escaped with `~` loses one. An
     # extractor that replays an extraction reads it with this, so that `Request#write` writes it again as it was. Pass
     # the extraction's JSON as `Json.parse` gives it: of a saved document, its `extraction`; of an extractor's output,
-    # all but its `warnings`. A new hash: `written` is unchanged.
+    # all but its `warnings`. Its `correspondence`, which the runner writes and extractors don't, is left out. A new
+    # hash: `written` is unchanged.
     def self.read_written(written)
       raise TypeError, "A written extraction is a Hash, not #{Messages.described(written)}" unless written.is_a?(Hash)
 
-      ExactNumbers.read(written)
+      ExactNumbers.read(written.except("correspondence"))
     end
   end
 end

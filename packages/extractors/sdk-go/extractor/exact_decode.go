@@ -76,7 +76,8 @@ func decoded(value any) any {
 // Numbers are as [Generate] gives them in an untyped value: a float64 within JavaScript's safe-integer range, and past
 // it a json.Number of its text, or a value that writes its text back when it is a double's text no float64 writes. An
 // extractor that replays an extraction reads it with this, so that [Write] writes it again as it was. text is the
-// extraction's JSON: of a saved document, its extraction; of an extractor's output, all but its warnings.
+// extraction's JSON: of a saved document, its extraction; of an extractor's output, all but its warnings. Its
+// correspondence, which the runner writes and extractors don't, isn't read: Extraction has no field for it.
 func ReadWritten(text []byte) (Extraction, error) {
 	var e Extraction
 	if err := json.Unmarshal(text, &e); err != nil {

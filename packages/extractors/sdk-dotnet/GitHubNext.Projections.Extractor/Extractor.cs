@@ -466,7 +466,8 @@ public static class Extractor
     /// The extraction <paramref name="written"/> holds, which <see cref="Request.Write"/> or another SDK's writer wrote,
     /// as its extractor held it: in its items' data and its metadata, each exact number is the number it is (a JSON
     /// number of its text), and each object escaped with <c>~</c> loses one. An extractor that replays an extraction
-    /// reads it with this, so that it writes it again as it was.
+    /// reads it with this, so that it writes it again as it was. Its <c>correspondence</c>, which the runner writes and
+    /// extractors don't, is left out.
     /// </summary>
     /// <param name="written">
     /// The extraction's JSON: of a saved document, its <c>extraction</c>; of an extractor's output, all but its
@@ -478,6 +479,7 @@ public static class Extractor
         ArgumentNullException.ThrowIfNull(written);
         var extraction = written.Deserialize<Extraction>() ?? throw new JsonException("The written extraction is null");
         ExactNumbers.Read(extraction);
+        extraction.Correspondence = null;
         return extraction;
     }
 

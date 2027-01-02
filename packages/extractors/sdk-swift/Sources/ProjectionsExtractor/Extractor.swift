@@ -149,9 +149,11 @@ public enum Extractor {
     /// (``JSONNumber/init(exactNumber:)``), and each object escaped with `~` loses one. An extractor that replays an
     /// extraction reads it with this, so that ``Request/encode(_:)-(JSONObject)`` writes it again as it was. `written`
     /// is the extraction's JSON: of a saved document, its `extraction`; of an extractor's output, all but its
-    /// `warnings`.
+    /// `warnings`. Its `correspondence`, which the runner writes and extractors don't, is left out.
     public static func readWritten(_ written: JSONObject) -> JSONObject {
-        ExactNumbers.read(written)
+        var read = ExactNumbers.read(written)
+        read.removeValue(forKey: "correspondence")
+        return read
     }
 
     /// The report of `failure` with `warnings` and its summary's `words` (``FailureWords``), within the bytes the

@@ -133,7 +133,8 @@ def read_written(written):
     an `int`, a double a `float`), and each object escaped with `~` loses one. An extractor that replays an extraction
     reads it with this, so that `result(**read_written(written))` writes it again as it was. Pass the extraction's JSON
     as a dict: of a saved document, its `extraction`; of an extractor's output, all but its `warnings`. Its
-    `protocolVersion` is left out, as `result()` fills it in. A new dict: `written` is unchanged."""
+    `protocolVersion` is left out, as `result()` fills it in, and so is its `correspondence`, which the runner writes and
+    extractors don't. A new dict: `written` is unchanged."""
 
     def items(listed):
         if not isinstance(listed, list):
@@ -143,7 +144,7 @@ def read_written(written):
             for item in listed
         ]
 
-    fields = {name: value for name, value in written.items() if name != "protocolVersion"}
+    fields = {name: value for name, value in written.items() if name not in ("protocolVersion", "correspondence")}
     fields.update(entities=items(written.get("entities", [])), relationships=items(written.get("relationships", [])))
     if "metadata" in written:
         fields["metadata"] = _decoded_fields(written["metadata"])

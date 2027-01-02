@@ -178,7 +178,8 @@ final class Extractor
      * The extraction `written` holds, which `Request::write` or another SDK's writer wrote, as its extractor held it: in
      * its items' `data` and its `metadata`, each exact number is the number it is (an `int`, a `float`, or an
      * `ExactNumber`), and each object escaped with `~` loses one. An extractor that replays an extraction reads it with
-     * this, so that it writes it again as it was.
+     * this, so that it writes it again as it was. Its `correspondence`, which the runner writes and extractors don't, is
+     * left out.
      *
      * @param \stdClass $written the extraction's JSON, as `Json::decode` reads it: of a saved document, its
      *     `extraction`; of an extractor's output, all but its `warnings`
@@ -187,7 +188,10 @@ final class Extractor
      */
     public static function readWritten(\stdClass $written): \stdClass
     {
-        return ExactNumbers::read($written);
+        $read = ExactNumbers::read($written);
+        unset($read->correspondence);
+
+        return $read;
     }
 
     /**

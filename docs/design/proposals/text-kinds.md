@@ -41,7 +41,8 @@ draws it rather than by counting characters.
 - An output fits where it is used (in review in
   [#2255](https://github.com/githubnext/projections/pull/2255)): a pull request
   page draws in the viewer's system fonts, so its text is measured in them; an
-  export keeps the bundled faces, so its widths are the same everywhere.
+  export keeps the bundled faces, so its widths are the same everywhere for the
+  characters they hold.
 
 ## The problem
 
@@ -118,13 +119,21 @@ One function lays out every kind, given a width to fill and a way to measure:
    `(?:www|mo` / `bile|m)\.` rather than a full line and `\.` alone, while
    `OrderService.Api`, which breaks after its dot at full width, never narrows
    to `Order` / `Service.Api`. SVG labels already balance this way
-   (`wrappedLabelRoom`).
+   (`wrappedLabelRoom`). In HTML, the browser lays lines out, and balances only
+   a pattern (`text-wrap: balance` on its one box, below): a name or a path
+   there fills each line greedily at its kind's opportunities, so
+   `aa.bbb.c.dddd` may read `aa.bbb.c.` / `dddd` in HTML and `aa.bbb.` /
+   `c.dddd` on a card. Both break at the same level; only how full the first
+   line is differs.
 4. A hash never breaks. It shows whole where it fits, else its start and its end
-   around an ellipsis, after any algorithm prefix (`sha256:6c41f2a9e0…7e8f`). A
-   hash inside prose, a name or a path keeps the hash rule; a pattern's
-   characters are never taken for a hash. A changed hash, cut, keeps where its
-   two sides differ (`cutChange`), so two hashes that differ only in their
-   middle never read the same.
+   around an ellipsis, after any algorithm prefix (`sha256:6c41f2a9e0…7e8f`).
+   Where even the shortest of those doesn't fit (`sha256:6c4…7e8f` in a 60 px
+   card), it drops the prefix (`6c41…7e8f`), then its end (`6c41…`), and at the
+   narrowest shows an ellipsis alone; its whole text is its title throughout,
+   and the width sweep includes prefixed hashes. A hash inside prose, a name or
+   a path keeps the hash rule; a pattern's characters are never taken for a
+   hash. A changed hash, cut, keeps where its two sides differ (`cutChange`), so
+   two hashes that differ only in their middle never read the same.
 5. HTML values wrap as far as they need: a changed value is never cut, except a
    hash. Where lines are limited (SVG titles at 3 lines, density cuts), the last
    line of an unchanged value is cut as the table says. A changed value cut at a
@@ -244,11 +253,15 @@ SVG has no line breaking, so the kit computes lines with `textKindLines`, and
 measures text in the font that draws it instead of counting characters:
 
 - **In a browser**, the measure is the browser's own: a canvas set to the SVG
-  text's computed font (`getComputedStyle(text).font`, with its
-  `font-variant-numeric`) measures each candidate string, kerning, ligatures and
-  font fallback included, cached by font and string. Whatever font draws the
-  text is what is measured: the bundled faces in an export, the viewer's system
-  fonts on a pull request page
+  text's computed font (`getComputedStyle(text).font`) measures each candidate
+  string, kerning, ligatures and font fallback included. A canvas's `font` can't
+  express a feature such as `font-variant-numeric: tabular-nums` (a card's
+  detail, `.graph-block-caption`), so text styled with one is measured instead
+  by a hidden SVG `text` with the same class and style
+  (`getComputedTextLength`). Either way, widths are cached by the text's
+  computed font, its `font-variant-numeric` and `font-feature-settings`, and the
+  string. Whatever font draws the text is what is measured: the bundled faces in
+  an export, the viewer's system fonts on a pull request page
   ([#2255](https://github.com/githubnext/projections/pull/2255)), a host theme's
   own family, and the system's fallback font for characters none of them has
   (CJK, Thai, emoji, measured as whole grapheme clusters with `Intl.Segmenter`).
@@ -280,7 +293,9 @@ measures text in the font that draws it instead of counting characters:
   where the font is available, else the table's. The line rule's `measure`
   callback is built on it. An export (images, documents, snapshots) draws the
   bundled faces, so there the table and the browser agree, and its layout is the
-  same on every machine.
+  same on every machine for the characters those faces hold. Characters they
+  lack fall back to the machine's own fonts even in an export, whose widths can
+  differ between machines; bundling fallback faces for them is left out (below).
 
 In the prototype, compact cards sized this way leave 6 to 8 px between every
 label and its expander (6 px is the designed gap; the rest is rounding to an
@@ -396,6 +411,9 @@ What becomes of the motivating pull requests:
   rules, and SVG breaks it only at the last resort.
 - Extractor-declared kinds: renderers declare them first. A label run could
   carry one later, as an additive schema field (0212).
+- Bundled fallback faces (CJK, Thai, emoji) for exports: they would make an
+  export's layout reproducible for every script, at the cost of megabytes in
+  every bundle.
 - `greedyWrap` and `balancedWrap` place whole items, not text, and only take
   their widths from the new measure.
 

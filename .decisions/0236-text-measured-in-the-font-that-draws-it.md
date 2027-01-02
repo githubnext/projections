@@ -51,4 +51,5 @@ characters the faces lack fall back to another font.
 ## Implications
 
 The bundled faces' widths come from a table generated from the fonts, so an
-export, which draws in them, lays out the same on every machine.
+export, which draws in them, lays out the same on every machine for the
+characters those faces hold.

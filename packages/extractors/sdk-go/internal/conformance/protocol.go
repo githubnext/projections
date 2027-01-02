@@ -16,6 +16,7 @@ type protocolCase struct {
 	Accessors []string          `json:"accessors"`
 	Checks    [][2]string       `json:"checks"`
 	Result    json.RawMessage   `json:"result"`
+	Written   json.RawMessage   `json:"readWritten"`
 	Warnings  []json.RawMessage `json:"warnings"`
 	Fail      []json.RawMessage `json:"fail"`
 }
@@ -85,15 +86,21 @@ func protocol(text json.RawMessage) (any, error) {
 		}
 		return raw(extractor.FailureReport(failed, request))
 	}
-	if c.Result == nil {
+	var extraction extractor.Extraction
+	switch {
+	case c.Written != nil:
+		if extraction, err = extractor.ReadWritten(c.Written); err != nil {
+			return nil, err
+		}
+	case c.Result == nil:
 		return checked, nil
-	}
-	extraction, err := fromCase(c.Result)
-	if err != nil {
-		return nil, err
-	}
-	if extraction, err = native(request, extraction); err != nil {
-		return nil, err
+	default:
+		if extraction, err = fromCase(c.Result); err != nil {
+			return nil, err
+		}
+		if extraction, err = native(request, extraction); err != nil {
+			return nil, err
+		}
 	}
 	if extraction, err = request.Finish(extraction); err != nil {
 		return nil, err

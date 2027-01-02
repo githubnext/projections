@@ -70,7 +70,9 @@ function protocol(stdClass $case): mixed
     if (isset($case->fail)) {
         return $request->failureReport(Extractor::fail(...$case->fail));
     }
-    if (!isset($case->result)) {
+    if (isset($case->readWritten)) {
+        return Json::decode($request->encode($request->finish(Extractor::readWritten($case->readWritten))));
+    } elseif (!isset($case->result)) {
         return $checked;
     }
 

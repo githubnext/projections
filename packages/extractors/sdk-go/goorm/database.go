@@ -3,6 +3,7 @@ package goorm
 // The state the stages share, and the files stage that fills it from the revision.
 
 import (
+	pathpkg "path"
 	"slices"
 	"strings"
 	"unicode"
@@ -78,13 +79,11 @@ func applicationSource(path string) bool {
 	return true
 }
 
-// under is whether path is directory, or inside it.
+// under is whether path is directory, or inside it. The directory's `.` and `..` steps are resolved by their text, as
+// [extractor.Request.SubjectExists] resolves the anchor it names, so `src/../models` selects what it found.
 func under(path, directory string) bool {
-	for strings.HasPrefix(directory, "./") {
-		directory = directory[2:]
-	}
-	directory = strings.TrimRight(directory, "/")
-	return directory == "" || directory == "." || path == directory || strings.HasPrefix(path, directory+"/")
+	directory = pathpkg.Clean(directory)
+	return directory == "." || path == directory || strings.HasPrefix(path, directory+"/")
 }
 
 // modulePath is the module path a go.mod declares (`module example.com/forge`, quoted or not).

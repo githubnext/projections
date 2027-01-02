@@ -317,6 +317,15 @@ func TestADeclaredPathTheRevisionLacksIsMissingBesideOneItHas(t *testing.T) {
 	}
 }
 
+func TestADeclaredPathWithDotStepsSelectsWhatItsAnchorNames(t *testing.T) {
+	plain := decode(t, []byte(extractionOf(t, renamedUsers(), goorm.Default, map[string]any{"paths": []any{"cmd", "models"}})))
+	stepped := decode(t, []byte(extractionOf(t, renamedUsers(), goorm.Default,
+		map[string]any{"paths": []any{"cmd/server/..", "cmd/../models"}})))
+	if len(plain["entities"].([]any)) == 0 || !reflect.DeepEqual(stepped["entities"], plain["entities"]) {
+		t.Errorf("entities %v, want %v", stepped["entities"], plain["entities"])
+	}
+}
+
 func TestAnApplicationThatRegistersOnlyThroughAHouseWrapperIsPresentWithItsExtension(t *testing.T) {
 	files := map[string]string{
 		"go.mod":             shopModule,

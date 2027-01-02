@@ -75,6 +75,27 @@
         }
       }
     },
+    "unrecorded": {
+      "description": "A fact only one side's extractor recorded, holding a value other than its default there; or a key of an open object, such as `contract.native`, that only one side has. The other side's extractor didn't record it, so whether the item changed in it is unknown.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "side", "value"],
+      "properties": {
+        "path": {
+          "description": "The fact's concrete path under `data`.",
+          "type": "array",
+          "items": {
+            "anyOf": [{"$ref": "#/$defs/text"}, {"description": "A position in a list of values.", "type": "integer", "minimum": 0}]
+          },
+          "minItems": 1
+        },
+        "side": {"description": "The side that records it.", "enum": ["before", "after"]},
+        "value": {
+          "$ref": "https://schemas.projections.githubnext.com/extraction/v0.json#/$defs/json",
+          "description": "Its value there."
+        }
+      }
+    },
     "contextIds": {
       "description": "Item IDs of one revision, entities or relationships, in UTF-16 order; never the change's own.",
       "type": "array",
@@ -120,6 +141,18 @@
           "minItems": 1,
           "maxItems": 60000
         },
+        "unrecorded": {
+          "description": "Facts only one side recorded, each with a value other than its default there, in path order; present exactly when there is one. Only on `exact` and `declared` changes, which they make `modified`. The Engine computes them from each side's `fluency` and `unrecorded`, and a comparison that lists others is invalid.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/unrecorded"},
+          "minItems": 1,
+          "maxItems": 60000
+        },
+        "unrecordedOnly": {
+          "description": "The facts in `unrecorded` are the only difference: nothing else differs and the pair is `exact`. The item may not have changed at all.",
+          "type": "boolean",
+          "const": true
+        },
         "summary": {"$ref": "#/$defs/text"},
         "context": {"$ref": "#/$defs/context"}
       },
@@ -161,7 +194,8 @@
               "before": {"minItems": 1, "maxItems": 1},
               "after": {"minItems": 2},
               "status": {"enum": ["modified", "unchanged"]},
-              "varied": false
+              "varied": false,
+              "unrecorded": false
             }
           }
         },
@@ -172,13 +206,19 @@
               "before": {"minItems": 2},
               "after": {"minItems": 1, "maxItems": 1},
               "status": {"enum": ["modified", "unchanged"]},
-              "varied": false
+              "varied": false,
+              "unrecorded": false
             }
           }
         },
         {
           "if": {"properties": {"correspondence": {"const": "none"}}},
-          "then": {"properties": {"status": {"enum": ["added", "removed"]}, "varied": false}}
+          "then": {"properties": {"status": {"enum": ["added", "removed"]}, "varied": false, "unrecorded": false}}
+        },
+        {"if": {"required": ["unrecorded"]}, "then": {"properties": {"status": {"const": "modified"}}}},
+        {
+          "if": {"required": ["unrecordedOnly"]},
+          "then": {"required": ["unrecorded"], "properties": {"correspondence": {"const": "exact"}}}
         }
       ]
     },

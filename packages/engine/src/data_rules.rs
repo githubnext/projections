@@ -56,7 +56,7 @@ impl FieldType {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Field {
     pub name: &'static str,
     pub field_type: FieldType,
@@ -66,6 +66,82 @@ pub struct Field {
     /// difference in it is never a change (decision 0211). Only a rule's
     /// top-level fields are marked.
     pub presentation: bool,
+    /// What makes it a fact, when it is one: a field without it is part of
+    /// its parent's value.
+    pub fact: Option<Fact>,
+}
+
+/// A fact's declaration (docs/contracts/fluency.md): the fluency
+/// level of its schema or vocabulary that added it and, when its absence
+/// means a value, that value. Without a default, absence means not recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fact {
+    pub since: u32,
+    pub default: Option<FactDefault>,
+}
+
+/// A fact's default: a value, or an empty list or object or `null`, which
+/// says there is none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FactDefault {
+    /// There is none, where the fact's own values can't say so: a
+    /// declaration without a type, a constant without a value written.
+    None,
+    Bool(bool),
+    Text(&'static str),
+    EmptyList,
+    EmptyObject,
+}
+
+impl FactDefault {
+    /// The default as a value.
+    pub fn to_datum(self) -> Datum {
+        match self {
+            Self::None => Datum::Null,
+            Self::Bool(value) => Datum::Bool(value),
+            Self::Text(text) => Datum::String(text.to_owned()),
+            Self::EmptyList => Datum::Array(Vec::new()),
+            Self::EmptyObject => Datum::Object(Fields::new()),
+        }
+    }
+
+    /// Whether `value` is the default.
+    pub fn is(self, value: &Datum) -> bool {
+        match (self, value) {
+            (Self::None, Datum::Null) => true,
+            (Self::Bool(default), Datum::Bool(value)) => default == *value,
+            (Self::Text(default), Datum::String(value)) => default == value,
+            (Self::EmptyList, Datum::Array(items)) => items.is_empty(),
+            (Self::EmptyObject, Datum::Object(fields)) => fields.is_empty(),
+            _ => false,
+        }
+    }
+}
+
+impl Field {
+    /// The field as a fact its schema or vocabulary added at fluency level
+    /// `since`, whose absence means it wasn't recorded.
+    pub const fn since(self, since: u32) -> Field {
+        Field {
+            fact: Some(Fact { since, default: None }),
+            ..self
+        }
+    }
+
+    /// The fact, whose absence means `default`.
+    pub const fn or(self, default: FactDefault) -> Field {
+        let since = match self.fact {
+            Some(fact) => fact.since,
+            None => panic!("only a fact has a default"),
+        };
+        Field {
+            fact: Some(Fact {
+                since,
+                default: Some(default),
+            }),
+            ..self
+        }
+    }
 }
 
 /// Fields of the `data` of the items of one collection, in one schema, of the
@@ -87,6 +163,7 @@ const fn field(name: &'static str, field_type: FieldType, required: bool) -> Fie
         field_type,
         required,
         presentation: false,
+        fact: None,
     }
 }
 
@@ -149,7 +226,7 @@ pub const DATA_RULES: &[DataRule] = &[
         collection: "entities",
         kinds: None,
         fields: &[
-            field("contract", Record(&api::CONTRACT), false),
+            field("contract", Record(&api::CONTRACT), false).since(api::INITIAL),
             presentation("written", Array(&Record(&api::WRITTEN_FRAGMENT))),
         ],
     },

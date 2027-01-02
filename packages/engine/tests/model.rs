@@ -91,6 +91,8 @@ fn typed_comparisons_write_the_protocols_json() {
         status: Status::Modified,
         correspondence: Correspondence::Exact,
         varied: Vec::new(),
+        unrecorded: Vec::new(),
+        unrecorded_only: false,
         summary: Some("Relabelled".to_owned()),
         context: None,
     };
@@ -139,6 +141,8 @@ fn typed_groups_write_the_protocols_json_and_none_writes_an_empty_list() {
         status: Status::Modified,
         correspondence: Correspondence::Exact,
         varied: Vec::new(),
+        unrecorded: Vec::new(),
+        unrecorded_only: false,
         summary: None,
         context: None,
     };

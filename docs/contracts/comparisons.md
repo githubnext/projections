@@ -56,6 +56,16 @@ Whenever any change has `varied`, the comparison includes `variation`, where
 changes with at least one `within: false` entry; otherwise `variation` is
 omitted.
 
+An `exact` or `declared` change also includes `unrecorded` when a
+[fact](fluency.md) is known to one side only and holds a value other than its
+default there: the extractor of the other side didn't record it, so whether the
+item changed in it is unknown. Each entry is `{path, side, value}`: the fact's
+concrete path under `data` (its keys, and its position in each list of values),
+the side that knows it and its value there, sorted by path. Such a change is
+`modified`, and `unrecordedOnly: true` when those facts are its only difference:
+nothing else differs, no volatile value differs beyond tolerance, and the change
+is `exact`.
+
 Any change whose status or identity changed may carry `context`: the IDs of
 surrounding items someone needs to understand it in each revision (`before` and
 `after`, each sorted in UTF-16 order and capped at 1,000, with a removal's
@@ -122,6 +132,10 @@ extractions:
   other correspondences) and is `modified` if and only if its canonical content
   differs modulo variation within tolerance (comparing relationship endpoints
   through one-to-one entity correspondence).
+- Every `exact` or `declared` change carries the exact `unrecorded` entries and
+  `unrecordedOnly` the Engine computes from each side's [fluency](fluency.md)
+  (`inconsistent-unrecorded`, or `unexpected-unrecorded` on other
+  correspondences).
 - `variation` is present if and only if a change has `varied`, with matching
   counts (`missing-variation`, `unexpected-variation`,
   `inconsistent-variation`).

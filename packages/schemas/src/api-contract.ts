@@ -1,6 +1,8 @@
 // The `api/v0` declarations' contract facts: the record every public API extractor writes in `data.contract`,
 // in terms every ecosystem shares. Part of the domain schemas' data rules (`./domains.ts`).
 
+import {apiFluency} from './constants.js'
+
 /** API declaration kinds, which carry a signature. */
 export const apiDeclarationKinds = ['export', 'type', 'member', 'function', 'class', 'interface', 'method', 'property', 'enum'] as const
 
@@ -59,6 +61,8 @@ const apiType = {
             description: 'The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.',
           },
           array: {
+            since: apiFluency.release0_11,
+            default: null,
             type: 'enum',
             values: ['mutable', 'readonly'],
             description:
@@ -96,51 +100,92 @@ export const apiContract = {
   about:
     "The language-neutral facts compatibility rules read about one declaration. Booleans that are absent are false. Facts only one ecosystem's rules read are in `native`.",
   fields: {
-    declaration: {type: 'enum', values: apiDeclarations, required: true, description: 'What kind of declaration it is.'},
+    declaration: {
+      since: apiFluency.initial,
+      type: 'enum',
+      values: apiDeclarations,
+      required: true,
+      description: 'What kind of declaration it is.',
+    },
     term: {
+      since: apiFluency.initial,
       type: 'text',
       required: true,
       description:
         "The ecosystem's own word for the kind of declaration, such as Rust's `trait-method`, Go's `func` or .NET's `record class`; a change of `term` is a change of kind.",
     },
-    visibility: {...visibility, required: true, description: 'Who can use it.'},
-    static: {type: 'boolean', description: 'It belongs to its type rather than to instances.'},
+    visibility: {since: apiFluency.initial, ...visibility, required: true, description: 'Who can use it.'},
+    static: {since: apiFluency.initial, default: false, type: 'boolean', description: 'It belongs to its type rather than to instances.'},
     abstract: {
+      since: apiFluency.initial,
+      default: false,
       type: 'boolean',
       description:
         "It has no implementation: implementers or subclasses must provide it (.NET `abstract` members and interface members without a default body, TypeScript's `abstract`, Rust trait items without a default, Go interface methods); a class that is abstract can't be instantiated.",
     },
     sealed: {
+      since: apiFluency.initial,
+      default: false,
       type: 'boolean',
       description:
         "Consumers can't inherit or implement it: a .NET type that is sealed, static or has no accessible constructor; a Rust trait with a supertrait outside the public API; a Go interface with unexported methods.",
     },
     readonly: {
+      since: apiFluency.initial,
+      default: false,
       type: 'boolean',
       description:
         "Consumers can read it but not assign it: .NET `readonly` fields, TypeScript `readonly` properties, Rust statics that aren't `mut`.",
     },
-    required: {type: 'boolean', description: 'Code creating an instance must set it: .NET `required` members.'},
-    optional: {type: 'boolean', description: 'It may be absent: a TypeScript optional (`?`) member.'},
+    required: {
+      since: apiFluency.initial,
+      default: false,
+      type: 'boolean',
+      description: 'Code creating an instance must set it: .NET `required` members.',
+    },
+    optional: {
+      since: apiFluency.initial,
+      default: false,
+      type: 'boolean',
+      description: 'It may be absent: a TypeScript optional (`?`) member.',
+    },
     nonExhaustive: {
+      since: apiFluency.initial,
+      default: false,
       type: 'boolean',
       description:
         'It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`.',
     },
     hiddenMembers: {
+      since: apiFluency.initial,
+      default: false,
       type: 'boolean',
       description:
         "It has fields or variants consumers can't see, so they can't construct it from its fields or destructure it exhaustively: Rust private fields and hidden variants.",
     },
     type: {
+      since: apiFluency.initial,
+      default: null,
       ...apiType,
       description:
         "Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type.",
     },
-    value: {type: 'string', description: "A constant's or enum member's value, as the language writes it."},
-    underlying: {type: 'string', description: "The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's."},
-    source: {type: 'string', description: 'What a re-export re-exports, as a path.'},
+    value: {
+      since: apiFluency.release0_5,
+      default: null,
+      type: 'string',
+      description: "A constant's or enum member's value, as the language writes it.",
+    },
+    underlying: {
+      since: apiFluency.initial,
+      default: null,
+      type: 'string',
+      description: "The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's.",
+    },
+    source: {since: apiFluency.initial, default: null, type: 'string', description: 'What a re-export re-exports, as a path.'},
     access: {
+      since: apiFluency.initial,
+      default: {},
       type: 'record',
       name: 'access',
       about: "A property's accessors, each with who can use it; an accessor that is absent doesn't exist.",
@@ -152,10 +197,14 @@ export const apiContract = {
       description: "A property's accessors.",
     },
     attributes: {
+      since: apiFluency.initial,
+      default: [],
       type: 'strings',
       description: 'Its attributes or annotations, each as the language writes it, such as .NET `System.ObsoleteAttribute("Use Run")`.',
     },
     signatures: {
+      since: apiFluency.initial,
+      default: [],
       type: 'array',
       items: {
         type: 'record',
@@ -199,8 +248,15 @@ export const apiContract = {
       description:
         'How it is called or constructed: one signature, or each overload in order. An indexer has one, whose parameters are its keys.',
     },
-    typeParameters: {...apiTypeParameters, description: "Its generic parameters; a callable's are its signatures'."},
+    typeParameters: {
+      since: apiFluency.release0_11,
+      default: [],
+      ...apiTypeParameters,
+      description: "Its generic parameters; a callable's are its signatures'.",
+    },
     supertypes: {
+      since: apiFluency.initial,
+      default: [],
       type: 'array',
       items: {
         type: 'record',
@@ -220,13 +276,21 @@ export const apiContract = {
       description:
         'What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements.',
     },
-    constraints: {type: 'strings', description: 'What an associated type must satisfy, each as the language writes it.'},
+    constraints: {
+      since: apiFluency.initial,
+      default: [],
+      type: 'strings',
+      description: 'What an associated type must satisfy, each as the language writes it.',
+    },
     printed: {
+      since: apiFluency.release0_11,
       type: 'string',
       description:
         "The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.",
     },
     native: {
+      since: apiFluency.initial,
+      default: {},
       type: 'object',
       description:
         "Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own.",

@@ -138,7 +138,6 @@ function itemReader(type, enums) {
   const scalars = {string: 'string', enum: 'string', boolean: 'bool', integer: 'int', number: 'float'}
   if (scalars[type.kind]) return `Json::${scalars[type.kind]}(...)`
   if (type.kind === 'named' && !enums.has(type.name)) return `${type.name}::fromJson(...)`
-  if (type.kind === 'array') throw new Error('PHP has no reader for a list of lists')
   return `static fn (mixed $item): mixed => ${reader(type, '$item', enums)}`
 }
 

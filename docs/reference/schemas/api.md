@@ -30,7 +30,7 @@ One member of a union type.
 |---|---|---|---|
 | `text` | string | Yes | The constituent as the language writes it, such as `"low"`. |
 | `primitive` | string |  | The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types. |
-| `array` | `"mutable"` or `"readonly"` |  | The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name. |
+| `array` | `"mutable"` or `"readonly"` |  | The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name. Default `null`. |
 
 No other properties are allowed.
 
@@ -119,26 +119,26 @@ The language-neutral facts compatibility rules read about one declaration. Boole
 | `declaration` | `"package"` or `"module"` or `"class"` or `"struct"` or `"union"` or `"enum"` or `"interface"` or `"alias"` or `"type"` or `"function"` or `"method"` or `"constructor"` or `"property"` or `"field"` or `"variant"` or `"constant"` or `"variable"` or `"event"` or `"index"` or `"call"` or `"construct"` or `"associated-type"` or `"implementation"` or `"re-export"` or `"macro"` | Yes | What kind of declaration it is. |
 | `term` | [`text`](extraction.md#text) | Yes | The ecosystem's own word for the kind of declaration, such as Rust's `trait-method`, Go's `func` or .NET's `record class`; a change of `term` is a change of kind. |
 | `visibility` | `"public"` or `"protected"` | Yes | Who can use it. |
-| `static` | boolean |  | It belongs to its type rather than to instances. |
-| `abstract` | boolean |  | It has no implementation: implementers or subclasses must provide it (.NET `abstract` members and interface members without a default body, TypeScript's `abstract`, Rust trait items without a default, Go interface methods); a class that is abstract can't be instantiated. |
-| `sealed` | boolean |  | Consumers can't inherit or implement it: a .NET type that is sealed, static or has no accessible constructor; a Rust trait with a supertrait outside the public API; a Go interface with unexported methods. |
-| `readonly` | boolean |  | Consumers can read it but not assign it: .NET `readonly` fields, TypeScript `readonly` properties, Rust statics that aren't `mut`. |
-| `required` | boolean |  | Code creating an instance must set it: .NET `required` members. |
-| `optional` | boolean |  | It may be absent: a TypeScript optional (`?`) member. |
-| `nonExhaustive` | boolean |  | It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`. |
-| `hiddenMembers` | boolean |  | It has fields or variants consumers can't see, so they can't construct it from its fields or destructure it exhaustively: Rust private fields and hidden variants. |
-| `type` | [`typeRef`](#typeref) |  | Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type. |
-| `value` | string |  | A constant's or enum member's value, as the language writes it. |
-| `underlying` | string |  | The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's. |
-| `source` | string |  | What a re-export re-exports, as a path. |
-| `access` | [`access`](#access) |  | A property's accessors. |
-| `attributes` | array of string |  | Its attributes or annotations, each as the language writes it, such as .NET `System.ObsoleteAttribute("Use Run")`. |
-| `signatures` | array of [`signature`](#signature) |  | How it is called or constructed: one signature, or each overload in order. An indexer has one, whose parameters are its keys. |
-| `typeParameters` | array of [`typeParameter`](#typeparameter) |  | Its generic parameters; a callable's are its signatures'. |
-| `supertypes` | array of [`supertype`](#supertype) |  | What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements. |
-| `constraints` | array of string |  | What an associated type must satisfy, each as the language writes it. |
+| `static` | boolean |  | It belongs to its type rather than to instances. Default `false`. |
+| `abstract` | boolean |  | It has no implementation: implementers or subclasses must provide it (.NET `abstract` members and interface members without a default body, TypeScript's `abstract`, Rust trait items without a default, Go interface methods); a class that is abstract can't be instantiated. Default `false`. |
+| `sealed` | boolean |  | Consumers can't inherit or implement it: a .NET type that is sealed, static or has no accessible constructor; a Rust trait with a supertrait outside the public API; a Go interface with unexported methods. Default `false`. |
+| `readonly` | boolean |  | Consumers can read it but not assign it: .NET `readonly` fields, TypeScript `readonly` properties, Rust statics that aren't `mut`. Default `false`. |
+| `required` | boolean |  | Code creating an instance must set it: .NET `required` members. Default `false`. |
+| `optional` | boolean |  | It may be absent: a TypeScript optional (`?`) member. Default `false`. |
+| `nonExhaustive` | boolean |  | It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`. Default `false`. |
+| `hiddenMembers` | boolean |  | It has fields or variants consumers can't see, so they can't construct it from its fields or destructure it exhaustively: Rust private fields and hidden variants. Default `false`. |
+| `type` | [`typeRef`](#typeref) |  | Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type. Default `null`. |
+| `value` | string |  | A constant's or enum member's value, as the language writes it. Default `null`. |
+| `underlying` | string |  | The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's. Default `null`. |
+| `source` | string |  | What a re-export re-exports, as a path. Default `null`. |
+| `access` | [`access`](#access) |  | A property's accessors. Default `{}`. |
+| `attributes` | array of string |  | Its attributes or annotations, each as the language writes it, such as .NET `System.ObsoleteAttribute("Use Run")`. Default `[]`. |
+| `signatures` | array of [`signature`](#signature) |  | How it is called or constructed: one signature, or each overload in order. An indexer has one, whose parameters are its keys. Default `[]`. |
+| `typeParameters` | array of [`typeParameter`](#typeparameter) |  | Its generic parameters; a callable's are its signatures'. Default `[]`. |
+| `supertypes` | array of [`supertype`](#supertype) |  | What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements. Default `[]`. |
+| `constraints` | array of string |  | What an associated type must satisfy, each as the language writes it. Default `[]`. |
 | `printed` | string |  | The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored. |
-| `native` | object |  | Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own. |
+| `native` | object |  | Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own. Default `{}`. |
 
 No other properties are allowed.
 

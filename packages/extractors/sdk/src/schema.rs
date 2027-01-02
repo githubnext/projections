@@ -252,6 +252,16 @@ pub struct Extraction {
     /// wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
     #[serde(rename = "correspondence", default, skip_serializing_if = "Option::is_none")]
     pub correspondence: Option<BTreeMap<String, Vec<String>>>,
+    /// How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+    /// each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
+    /// it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
+    /// has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
+    #[serde(rename = "fluency", default, skip_serializing_if = "Option::is_none")]
+    pub fluency: Option<BTreeMap<String, i64>>,
+    /// Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out:
+    /// each unknown, never its default, so no item has a value for them. Part of the digest.
+    #[serde(rename = "unrecorded", default, skip_serializing_if = "Option::is_none")]
+    pub unrecorded: Option<Vec<Vec<String>>>,
 }
 
 /// One thing an extraction describes.
@@ -286,6 +296,10 @@ pub struct Entity {
     /// How the item is known.
     #[serde(rename = "confidence", default, skip_serializing_if = "Option::is_none")]
     pub confidence: Option<Confidence>,
+    /// Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+    /// unknown for the item, never its default, so it has no value for them. Part of the digest.
+    #[serde(rename = "unrecorded", default, skip_serializing_if = "Option::is_none")]
+    pub unrecorded: Option<Vec<Vec<String>>>,
 }
 
 /// `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display
@@ -384,6 +398,10 @@ pub struct Relationship {
     /// How the item is known.
     #[serde(rename = "confidence", default, skip_serializing_if = "Option::is_none")]
     pub confidence: Option<Confidence>,
+    /// Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+    /// unknown for the item, never its default, so it has no value for them. Part of the digest.
+    #[serde(rename = "unrecorded", default, skip_serializing_if = "Option::is_none")]
+    pub unrecorded: Option<Vec<Vec<String>>>,
 }
 
 /// Values that may vary between runs at one revision. Without a tolerance any difference is expected variation; with
@@ -750,6 +768,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -765,6 +784,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -780,6 +800,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -795,6 +816,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -810,6 +832,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -825,6 +848,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -840,6 +864,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -855,6 +880,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -870,6 +896,7 @@ pub mod api {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -990,6 +1017,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -1005,6 +1033,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -1020,6 +1049,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -1035,6 +1065,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -1050,6 +1081,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -1065,6 +1097,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -1082,6 +1115,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 
@@ -1099,6 +1133,7 @@ pub mod database {
             previous_ids: None,
             evidence: None,
             confidence: None,
+            unrecorded: None,
         }
     }
 

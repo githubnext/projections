@@ -68,6 +68,27 @@ public interface Codec<T> {
     }
 
     /**
+     * The codec of a list whose items {@code items} reads: an array, read as a list over it, so the list reads and
+     * writes that very array.
+     *
+     * @param <T> the items' Java type
+     * @param items the items' codec
+     * @return the codec
+     */
+    static <T> Codec<java.util.List<T>> list(Codec<T> items) {
+        return of(
+                "an array of " + items.expected(),
+                value -> value instanceof JsonArray array ? new JsonList<>(array, items) : null,
+                values -> {
+                    JsonArray array = new JsonArray();
+                    for (T value : values) {
+                        array.add(items.encode(java.util.Objects.requireNonNull(value, "a list's item")));
+                    }
+                    return array;
+                });
+    }
+
+    /**
      * A codec that reads with {@code read}, which answers null for a value it doesn't read, and writes with
      * {@code write}.
      *

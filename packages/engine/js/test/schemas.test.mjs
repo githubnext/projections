@@ -21,7 +21,7 @@ import {engineCases} from './vectors.mjs'
 const engine = createNativeEngine()
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const published = join(root, 'packages/schemas/schemas')
-const ajv = new Ajv2020({allErrors: false, strictTuples: false})
+const ajv = new Ajv2020({keywords: ['since'], allErrors: false, strictTuples: false})
 for (const file of readdirSync(published, {recursive: true}).filter(entry => /v\d+\.json$/u.test(entry))) {
   ajv.addSchema(JSON.parse(readFileSync(join(published, file), 'utf8')))
 }

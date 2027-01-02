@@ -52,6 +52,13 @@ final readonly class Entity implements \JsonSerializable
         public ?array $evidence = null,
         /** How the item is known. */
         public ?Confidence $confidence = null,
+        /**
+         * Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+         * unknown for the item, never its default, so it has no value for them. Part of the digest.
+         *
+         * @var list<list<string>>|null
+         */
+        public ?array $unrecorded = null,
     ) {}
 
     /**
@@ -72,6 +79,7 @@ final readonly class Entity implements \JsonSerializable
             previousIds: Json::list($fields['previousIds'] ?? null, Json::string(...)),
             evidence: Json::list($fields['evidence'] ?? null, Evidence::fromJson(...)),
             confidence: Json::enum($fields['confidence'] ?? null, Confidence::class),
+            unrecorded: Json::list($fields['unrecorded'] ?? null, static fn (mixed $item): mixed => Json::list($item, Json::string(...))),
         );
     }
 
@@ -88,6 +96,7 @@ final readonly class Entity implements \JsonSerializable
             'previousIds' => $this->previousIds,
             'evidence' => $this->evidence,
             'confidence' => $this->confidence,
+            'unrecorded' => $this->unrecorded,
         ]);
     }
 }

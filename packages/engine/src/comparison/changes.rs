@@ -19,6 +19,14 @@ impl Integrity<'_> {
         Ok(())
     }
 
+    /// Only one-to-one changes have `unrecorded`. `path` is the list's.
+    pub(crate) fn allow_unrecorded(correspondence: Correspondence, path: &str) -> Result<(), Failure> {
+        if !correspondence.one_to_one() {
+            return Err(fail("unexpected-unrecorded", path, "Only one-to-one changes have unrecorded"));
+        }
+        Ok(())
+    }
+
     /// Records the IDs a change references on one side: each an item that
     /// exists there and belongs to no other change. `path` is the side's list.
     pub(crate) fn reference(&mut self, collection: Collection, side: Side, ids: &[String], path: &str) -> Result<(), Failure> {

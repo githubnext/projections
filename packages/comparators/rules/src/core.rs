@@ -6,6 +6,7 @@ use crate::rules::{Match, Pass};
 use crate::value::{item_to_cel, list, object, string, to_json};
 use cel::{Context, Value as Cel};
 use projections_comparator_default::matching::{self, Answer, Pairs, Side};
+use projections_engine::facts::Unrecorded;
 use projections_engine::volatility::Varied;
 use projections_engine::{Collection, Correspondence, Failure, ItemRef, Status, canonical};
 use std::cell::RefCell;
@@ -24,6 +25,11 @@ pub struct Change {
     pub varied: Vec<Varied>,
     /// Whether a one-to-one pair differs outside its volatile values.
     pub residual: bool,
+    /// The facts only one side knows, with a value other than their default
+    /// there.
+    pub unrecorded: Vec<Unrecorded>,
+    /// Whether those facts are the pair's only difference.
+    pub unrecorded_only: bool,
     pub summary: Option<String>,
     /// The core's context, with what the file's `context` rules add.
     pub context: Option<projections_engine::Context>,
@@ -41,6 +47,8 @@ impl From<matching::Change> for Change {
             origin: change.origin,
             varied: change.varied,
             residual: change.residual,
+            unrecorded: change.unrecorded,
+            unrecorded_only: change.unrecorded_only,
             summary: None,
             context: None,
         }
@@ -112,6 +120,8 @@ impl Change {
             status: self.status,
             correspondence: self.correspondence,
             varied: self.varied.clone(),
+            unrecorded: self.unrecorded.clone(),
+            unrecorded_only: self.unrecorded_only,
             summary: self.summary.clone(),
             context: self.context.clone(),
         }

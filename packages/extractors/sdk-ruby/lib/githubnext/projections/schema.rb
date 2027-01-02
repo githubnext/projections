@@ -229,6 +229,16 @@ module GitHubNext
         # match these claims before the item's other `previousIds`, so a claim the projection configures wins over one
         # the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
         field :correspondence, "correspondence", :object
+
+        # How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+        # each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
+        # it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
+        # has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
+        field :fluency, "fluency", :object
+
+        # Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
+        # out: each unknown, never its default, so no item has a value for them. Part of the digest.
+        field :unrecorded, "unrecorded", [[:string]]
       end
 
       # One thing an extraction describes.
@@ -261,6 +271,10 @@ module GitHubNext
 
         # How the item is known.
         field :confidence, "confidence", :string
+
+        # Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+        # unknown for the item, never its default, so it has no value for them. Part of the digest.
+        field :unrecorded, "unrecorded", [[:string]]
       end
 
       # `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a
@@ -353,6 +367,10 @@ module GitHubNext
 
         # How the item is known.
         field :confidence, "confidence", :string
+
+        # Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each
+        # unknown for the item, never its default, so it has no value for them. Part of the digest.
+        field :unrecorded, "unrecorded", [[:string]]
       end
 
       # Values that may vary between runs at one revision. Without a tolerance any difference is expected variation;

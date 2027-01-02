@@ -55,6 +55,8 @@ fn change(id: &str, collection: Collection, before: &[&str], after: &[&str], sta
         status,
         correspondence,
         varied: Vec::new(),
+        unrecorded: Vec::new(),
+        unrecorded_only: false,
         summary: None,
         context: None,
     }

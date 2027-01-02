@@ -11,7 +11,22 @@
       "correspondence": "exact",
       "id": "rust:kit::Bytes",
       "status": "modified",
-      "summary": "Breaking: Generic parameter `T` was added without a default."
+      "summary": "Breaking: Generic parameter `T` was added without a default.",
+      "unrecorded": [
+        {
+          "path": [
+            "contract",
+            "typeParameters"
+          ],
+          "side": "after",
+          "value": [
+            {
+              "constraints": [],
+              "name": "T"
+            }
+          ]
+        }
+      ]
     },
     {
       "after": [
@@ -176,7 +191,17 @@
       "correspondence": "exact",
       "id": "rust:kit::Level::Low",
       "status": "modified",
-      "summary": "Breaking: Its discriminant changed from implicit to `1`."
+      "summary": "Breaking: Its discriminant changed from implicit to `1`.",
+      "unrecorded": [
+        {
+          "path": [
+            "contract",
+            "value"
+          ],
+          "side": "after",
+          "value": "1"
+        }
+      ]
     },
     {
       "after": [

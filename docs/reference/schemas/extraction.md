@@ -20,6 +20,8 @@ definitions into [`packages/schemas/schemas/extraction/v0.json`](../../../packag
 | `presence` | `"present"` or `"absent"` |  | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `metadata` | [`data`](#data) |  | Data about the extraction as a whole. |
 | `correspondence` | map of array of [`text`](#text) |  | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
+| `fluency` | map of integer |  | How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest. |
+| `unrecorded` | array of [`factPath`](#factpath) |  | Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest. At least 1 item. At most 256 items. Items are unique. |
 
 No other properties are allowed.
 
@@ -85,6 +87,12 @@ Where an item was found: a file and, optionally, a place in it.
 
 No other properties are allowed.
 
+### `factPath`
+
+A fact's path under `data`, such as `["contract", "printed"]`: its keys, with lists of values passed through, so a path names the fact in every member.
+
+Type: array of [`text`](#text). At least 1 item. At most 32 items.
+
 ### `labelFormat`
 
 `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font.
@@ -117,6 +125,7 @@ One thing an extraction describes.
 | `previousIds` | [`previousIds`](#previousids) |  | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `evidence` | array of [`evidence`](#evidence) |  | Where the item was found. |
 | `confidence` | [`confidence`](#confidence) |  | How the item is known. |
+| `unrecorded` | array of [`factPath`](#factpath) |  | Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. At least 1 item. At most 256 items. Items are unique. |
 
 No other properties are allowed.
 
@@ -137,6 +146,7 @@ A directed link between two entities, by their IDs.
 | `previousIds` | [`previousIds`](#previousids) |  | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `evidence` | array of [`evidence`](#evidence) |  | Where the item was found. |
 | `confidence` | [`confidence`](#confidence) |  | How the item is known. |
+| `unrecorded` | array of [`factPath`](#factpath) |  | Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. At least 1 item. At most 256 items. Items are unique. |
 
 No other properties are allowed.
 

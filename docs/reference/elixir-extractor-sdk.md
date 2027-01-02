@@ -1057,6 +1057,9 @@ One thing an extraction describes.
   removal and an addition.
 * `:evidence` (`"evidence"`): Where the item was found.
 * `:confidence` (`"confidence"`): How the item is known.
+* `:unrecorded` (`"unrecorded"`): Facts of the extraction's fluency this item doesn't record,
+  such as a declaration whose emit failed: each unknown for the item, never its default, so it
+  has no value for them. Part of the digest.
 
 
 | Member | Signature | Description |
@@ -1128,6 +1131,15 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
   extraction, and each claim one of that item's `previousIds`. Comparators match these claims
   before the item's other `previousIds`, so a claim the projection configures wins over one the
   extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
+* `:fluency` (`"fluency"`): How much of each schema and vocabulary it follows the extractor
+  understands: the fluency level it writes for each, which rises as facts are added (each fact's
+  `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no
+  fact above it. Written, it names every schema and vocabulary it follows that has facts.
+  Omitted: level 1, where a later fact is known only for an item that writes it. Part of the
+  digest.
+* `:unrecorded` (`"unrecorded"`): Facts of its fluency the extraction doesn't record for any
+  item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no
+  item has a value for them. Part of the digest.
 
 
 | Member | Signature | Description |
@@ -1392,6 +1404,9 @@ A directed link between two entities, by their IDs.
   removal and an addition.
 * `:evidence` (`"evidence"`): Where the item was found.
 * `:confidence` (`"confidence"`): How the item is known.
+* `:unrecorded` (`"unrecorded"`): Facts of the extraction's fluency this item doesn't record,
+  such as a declaration whose emit failed: each unknown for the item, never its default, so it
+  has no value for them. Part of the digest.
 
 
 | Member | Signature | Description |

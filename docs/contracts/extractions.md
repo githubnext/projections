@@ -3,7 +3,8 @@
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
 `relationships`, along with optional `volatile`, `presentation`,
-`missingInputs`, `presence`, and `metadata` fields; `failure` and `warnings` are
+`missingInputs`, `presence`, `metadata`, `fluency` and `unrecorded` (which facts
+it knows; see [fluency](fluency.md)) fields; `failure` and `warnings` are
 reserved for what the extractor protocol carries beside an extraction (see
 [failures and warnings](extractors.md#failures-and-warnings)) and are never its
 fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,

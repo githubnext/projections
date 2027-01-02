@@ -50,7 +50,6 @@ function spelled(type, enums) {
     case 'map':
       return ':object'
     case 'array':
-      if (type.items.kind === 'array') throw new Error('Ruby has no spelling for an array of arrays')
       return `[${spelled(type.items, enums)}]`
     case 'named':
       return enums.has(type.name) ? ':string' : `:${type.name}`

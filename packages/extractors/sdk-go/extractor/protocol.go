@@ -178,6 +178,9 @@ type Entity struct {
 	Evidence []Evidence `json:"evidence,omitempty"`
 	// Confidence is how the item is known.
 	Confidence Confidence `json:"confidence,omitempty"`
+	// Unrecorded is facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed:
+	// each unknown for the item, never its default, so it has no value for them. Part of the digest.
+	Unrecorded [][]string `json:"unrecorded,omitempty"`
 }
 
 // Relationship is a directed link between two entities, by their IDs.
@@ -206,6 +209,9 @@ type Relationship struct {
 	Evidence []Evidence `json:"evidence,omitempty"`
 	// Confidence is how the item is known.
 	Confidence Confidence `json:"confidence,omitempty"`
+	// Unrecorded is facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed:
+	// each unknown for the item, never its default, so it has no value for them. Part of the digest.
+	Unrecorded [][]string `json:"unrecorded,omitempty"`
 }
 
 // Evidence is where an item was found: a file and, optionally, a place in it.

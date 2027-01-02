@@ -1,7 +1,7 @@
 import Type from 'typebox'
-import {Data} from './extraction.js'
+import {Data, JsonValue} from './extraction.js'
 import {annotated, Closed, define} from './support.js'
-import {maxChangeIds, maxComparisonChanges, maxComparisonGroups, maxContextIds, maxVariedValues} from '../constants.js'
+import {maxChangeIds, maxComparisonChanges, maxComparisonGroups, maxContextIds, maxUnrecordedValues, maxVariedValues} from '../constants.js'
 
 const document = 'comparison'
 
@@ -44,6 +44,29 @@ export const VariedSchema = define(
       ),
     },
     {description: 'One volatile value that differs between a matched pair.'},
+  ),
+)
+
+/**
+ * The JSON Schema of `Unrecorded`, the comparison schema's `$defs/unrecorded`: a fact known to one side of a matched
+ * pair only, with a value there other than its default.
+ */
+export const UnrecordedSchema = define(
+  document,
+  'unrecorded',
+  Closed(
+    {
+      path: Type.Array(Type.Union([Text, Type.Integer({minimum: 0, description: 'A position in a list of values.'})]), {
+        minItems: 1,
+        description: "The fact's concrete path under `data`.",
+      }),
+      side: Type.Enum(['before', 'after'], {description: 'The side that records it.'}),
+      value: annotated(JsonValue, {description: 'Its value there.'}),
+    },
+    {
+      description:
+        "A fact only one side's extractor recorded, holding a value other than its default there; or a key of an open object, such as `contract.native`, that only one side has. The other side's extractor didn't record it, so whether the item changed in it is unknown.",
+    },
   ),
 )
 
@@ -105,6 +128,20 @@ export const ChangeSchema = define(
             'The volatile values that differ, sorted by path; present exactly when one does. Only on `exact` and `declared` changes. An `exact` change whose every difference is within is `unchanged` and belongs to no step.',
         }),
       ),
+      unrecorded: Type.Optional(
+        Type.Array(UnrecordedSchema, {
+          minItems: 1,
+          maxItems: maxUnrecordedValues,
+          description:
+            "Facts only one side recorded, each with a value other than its default there, in path order; present exactly when there is one. Only on `exact` and `declared` changes, which they make `modified`. The Engine computes them from each side's `fluency` and `unrecorded`, and a comparison that lists others is invalid.",
+        }),
+      ),
+      unrecordedOnly: Type.Optional(
+        Type.Literal(true, {
+          description:
+            'The facts in `unrecorded` are the only difference: nothing else differs and the pair is `exact`. The item may not have changed at all.',
+        }),
+      ),
       summary: Type.Optional(Text),
       context: Type.Optional(ContextSchema),
     },
@@ -115,13 +152,15 @@ export const ChangeSchema = define(
         when({correspondence: {enum: ['exact', 'declared']}}, {before: one, after: one, status: {enum: ['modified', 'unchanged']}}),
         when(
           {correspondence: {const: 'split'}},
-          {before: one, after: {minItems: 2}, status: {enum: ['modified', 'unchanged']}, varied: false},
+          {before: one, after: {minItems: 2}, status: {enum: ['modified', 'unchanged']}, varied: false, unrecorded: false},
         ),
         when(
           {correspondence: {const: 'merge'}},
-          {before: {minItems: 2}, after: one, status: {enum: ['modified', 'unchanged']}, varied: false},
+          {before: {minItems: 2}, after: one, status: {enum: ['modified', 'unchanged']}, varied: false, unrecorded: false},
         ),
-        when({correspondence: {const: 'none'}}, {status: {enum: ['added', 'removed']}, varied: false}),
+        when({correspondence: {const: 'none'}}, {status: {enum: ['added', 'removed']}, varied: false, unrecorded: false}),
+        {if: {required: ['unrecorded']}, then: {properties: {status: {const: 'modified'}}}},
+        {if: {required: ['unrecordedOnly']}, then: {required: ['unrecorded'], properties: {correspondence: {const: 'exact'}}}},
       ],
     },
   ),

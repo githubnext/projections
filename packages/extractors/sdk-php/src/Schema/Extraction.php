@@ -88,6 +88,23 @@ final readonly class Extraction implements \JsonSerializable
          * @var array<string, mixed>|object|null
          */
         public array|object|null $correspondence = null,
+        /**
+         * How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+         * each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it
+         * lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it
+         * follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part
+         * of the digest.
+         *
+         * @var array<string, mixed>|object|null
+         */
+        public array|object|null $fluency = null,
+        /**
+         * Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
+         * out: each unknown, never its default, so no item has a value for them. Part of the digest.
+         *
+         * @var list<list<string>>|null
+         */
+        public ?array $unrecorded = null,
     ) {}
 
     /**
@@ -110,6 +127,8 @@ final readonly class Extraction implements \JsonSerializable
             presence: Json::enum($fields['presence'] ?? null, Presence::class),
             metadata: Json::object($fields['metadata'] ?? null),
             correspondence: Json::object($fields['correspondence'] ?? null),
+            fluency: Json::object($fields['fluency'] ?? null),
+            unrecorded: Json::list($fields['unrecorded'] ?? null, static fn (mixed $item): mixed => Json::list($item, Json::string(...))),
         );
     }
 
@@ -128,6 +147,8 @@ final readonly class Extraction implements \JsonSerializable
             'presence' => $this->presence,
             'metadata' => Json::asObject($this->metadata),
             'correspondence' => Json::asObject($this->correspondence),
+            'fluency' => Json::asObject($this->fluency),
+            'unrecorded' => $this->unrecorded,
         ]);
     }
 }

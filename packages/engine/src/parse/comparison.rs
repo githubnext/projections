@@ -2,10 +2,12 @@
 //! read: the parser reads each part, and the integrity core
 //! ([`crate::comparison`]) checks it, in the order the contract fixes.
 
+use super::datum::value as datum_value;
 use super::encode::to_value;
 use super::fields::{array, choice, fields, name, object, optional, text, version_zero};
 use crate::comparison::{Inconsistent, Integrity, reverse_steps};
 use crate::context::MAX_CONTEXT;
+use crate::facts::{PathStep, Unrecorded, steps_cmp};
 use crate::model::{Change, Collection, Context, Correspondence, Extraction, Reverse, Side, Status, StepKind};
 use crate::volatility::Varied;
 use crate::{Failure, fail, pointer, utf16_cmp};
@@ -73,6 +75,23 @@ fn inconsistent(inconsistent: Inconsistent) -> Failure {
             },
         ),
         Inconsistent::Status { path, message } => fail("inconsistent-status", &path, message),
+        Inconsistent::Unrecorded { path, expected } => fail(
+            "inconsistent-unrecorded",
+            &path,
+            &match expected.as_slice() {
+                [] => "No fact is known to one side only with a value other than its default, so the change has no unrecorded".to_owned(),
+                expected => format!("Expected unrecorded {}", to_value(&expected)),
+            },
+        ),
+        Inconsistent::UnrecordedOnly { path, expected } => fail(
+            "inconsistent-unrecorded",
+            &path,
+            if expected {
+                "The unrecorded facts are the pair's only difference, so the change is unrecordedOnly"
+            } else {
+                "The pair differs beyond its unrecorded facts, or has none, so the change isn't unrecordedOnly"
+            },
+        ),
     }
 }
 
@@ -88,6 +107,8 @@ fn claim(integrity: &mut Integrity, change: &Value, path: String) -> Result<(), 
             "status",
             "correspondence",
             "varied",
+            "unrecorded",
+            "unrecordedOnly",
             "summary",
             "context",
         ],
@@ -123,6 +144,29 @@ fn claim(integrity: &mut Integrity, change: &Value, path: String) -> Result<(), 
         varied(value, path)
     })?
     .unwrap_or_default();
+    let unrecorded = optional(change, "unrecorded", &path, |value, path| {
+        Integrity::allow_unrecorded(correspondence, path)?;
+        unrecorded(value, path)
+    })?
+    .unwrap_or_default();
+    let unrecorded_only = match change.get("unrecordedOnly") {
+        None => false,
+        Some(Value::Bool(true)) => true,
+        Some(_) => {
+            return Err(fail(
+                "invalid-type",
+                &pointer(&path, "unrecordedOnly"),
+                "Expected true; omit unrecordedOnly otherwise",
+            ));
+        }
+    };
+    if unrecorded_only && (correspondence != Correspondence::Exact || unrecorded.is_empty()) {
+        return Err(fail(
+            "unexpected-unrecorded",
+            &pointer(&path, "unrecordedOnly"),
+            "Only an exact change with unrecorded facts is unrecordedOnly",
+        ));
+    }
     let before = references(integrity, change, &path, collection, Side::Before)?;
     let after = references(integrity, change, &path, collection, Side::After)?;
     let mut claimed = Change {
@@ -133,6 +177,8 @@ fn claim(integrity: &mut Integrity, change: &Value, path: String) -> Result<(), 
         status,
         correspondence,
         varied,
+        unrecorded,
+        unrecorded_only,
         summary,
         context: None,
     };
@@ -214,6 +260,65 @@ fn ids(value: &Value, path: &str) -> Result<Vec<String>, Failure> {
             return Err(fail("duplicate-reference", &path, "Duplicate ID in a change"));
         }
         result.push(id.to_owned());
+    }
+    Ok(result)
+}
+
+/// A change's claimed `unrecorded`: nonempty, each a fact's concrete path,
+/// the side that knows it and its value there, sorted unique paths.
+fn unrecorded(value: &Value, path: &str) -> Result<Vec<Unrecorded>, Failure> {
+    let items = array(value, path)?;
+    if items.is_empty() {
+        return Err(fail(
+            "invalid-type",
+            path,
+            "Expected at least one unrecorded fact; omit unrecorded otherwise",
+        ));
+    }
+    let mut result: Vec<Unrecorded> = Vec::with_capacity(items.len());
+    for (position, item) in items.iter().enumerate() {
+        let item_path = pointer(path, &position.to_string());
+        fields(item, &["path", "side", "value"], &item_path)?;
+        let steps_path = pointer(&item_path, "path");
+        let steps = array(&item["path"], &steps_path)?;
+        if steps.is_empty() {
+            return Err(fail("invalid-type", &steps_path, "Expected a fact's path"));
+        }
+        let steps = steps
+            .iter()
+            .enumerate()
+            .map(|(index, step)| {
+                let at = pointer(&steps_path, &index.to_string());
+                match step {
+                    Value::Number(number) => number
+                        .as_u64()
+                        .map(|index| PathStep::Index(index as usize))
+                        .ok_or_else(|| fail("invalid-type", &at, "Expected a position: an integer, zero or more")),
+                    _ => Ok(PathStep::Key(name(step, &at)?)),
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let side = choice(
+            &item["side"],
+            &[Side::Before, Side::After],
+            Side::name,
+            &pointer(&item_path, "side"),
+            "Expected before or after",
+        )?;
+        let Some(raw) = item.get("value") else {
+            return Err(fail("invalid-type", &pointer(&item_path, "value"), "Expected the fact's value"));
+        };
+        if result
+            .last()
+            .is_some_and(|last| steps_cmp(&last.path, &steps) != std::cmp::Ordering::Less)
+        {
+            return Err(fail("invalid-unrecorded", &steps_path, "Unrecorded paths are unique and sorted"));
+        }
+        result.push(Unrecorded {
+            path: steps,
+            side,
+            value: datum_value(raw, &pointer(&item_path, "value"))?,
+        });
     }
     Ok(result)
 }

@@ -75,18 +75,19 @@
                     "macro"
                   ]
                 },
-                "required": true
+                "required": true,
+                "since": 1
               },
-              {"name":"term","type":"text","required":true},
-              {"name":"visibility","type":{"enum":["public","protected"]},"required":true},
-              {"name":"static","type":"boolean","required":false},
-              {"name":"abstract","type":"boolean","required":false},
-              {"name":"sealed","type":"boolean","required":false},
-              {"name":"readonly","type":"boolean","required":false},
-              {"name":"required","type":"boolean","required":false},
-              {"name":"optional","type":"boolean","required":false},
-              {"name":"nonExhaustive","type":"boolean","required":false},
-              {"name":"hiddenMembers","type":"boolean","required":false},
+              {"name":"term","type":"text","required":true,"since":1},
+              {"name":"visibility","type":{"enum":["public","protected"]},"required":true,"since":1},
+              {"name":"static","type":"boolean","required":false,"since":1,"default":false},
+              {"name":"abstract","type":"boolean","required":false,"since":1,"default":false},
+              {"name":"sealed","type":"boolean","required":false,"since":1,"default":false},
+              {"name":"readonly","type":"boolean","required":false,"since":1,"default":false},
+              {"name":"required","type":"boolean","required":false,"since":1,"default":false},
+              {"name":"optional","type":"boolean","required":false,"since":1,"default":false},
+              {"name":"nonExhaustive","type":"boolean","required":false,"since":1,"default":false},
+              {"name":"hiddenMembers","type":"boolean","required":false,"since":1,"default":false},
               {
                 "name": "type",
                 "type": {
@@ -101,7 +102,13 @@
                           "fields": [
                             {"name":"text","type":"string","required":true},
                             {"name":"primitive","type":"string","required":false},
-                            {"name":"array","type":{"enum":["mutable","readonly"]},"required":false}
+                            {
+                              "name": "array",
+                              "type": {"enum":["mutable","readonly"]},
+                              "required": false,
+                              "since": 3,
+                              "default": null
+                            }
                           ]
                         }
                       },
@@ -109,11 +116,13 @@
                     }
                   ]
                 },
-                "required": false
+                "required": false,
+                "since": 1,
+                "default": null
               },
-              {"name":"value","type":"string","required":false},
-              {"name":"underlying","type":"string","required":false},
-              {"name":"source","type":"string","required":false},
+              {"name":"value","type":"string","required":false,"since":2,"default":null},
+              {"name":"underlying","type":"string","required":false,"since":1,"default":null},
+              {"name":"source","type":"string","required":false,"since":1,"default":null},
               {
                 "name": "access",
                 "type": {
@@ -124,9 +133,11 @@
                     {"name":"init","type":{"enum":["public","protected"]},"required":false}
                   ]
                 },
-                "required": false
+                "required": false,
+                "since": 1,
+                "default": {}
               },
-              {"name":"attributes","type":"strings","required":false},
+              {"name":"attributes","type":"strings","required":false,"since":1,"default":[]},
               {
                 "name": "signatures",
                 "type": {
@@ -157,7 +168,9 @@
                                             {
                                               "name": "array",
                                               "type": {"enum":["mutable","readonly"]},
-                                              "required": false
+                                              "required": false,
+                                              "since": 3,
+                                              "default": null
                                             }
                                           ]
                                         }
@@ -199,7 +212,9 @@
                                     {
                                       "name": "array",
                                       "type": {"enum":["mutable","readonly"]},
-                                      "required": false
+                                      "required": false,
+                                      "since": 3,
+                                      "default": null
                                     }
                                   ]
                                 }
@@ -229,7 +244,9 @@
                     ]
                   }
                 },
-                "required": false
+                "required": false,
+                "since": 1,
+                "default": []
               },
               {
                 "name": "typeParameters",
@@ -244,7 +261,9 @@
                     ]
                   }
                 },
-                "required": false
+                "required": false,
+                "since": 3,
+                "default": []
               },
               {
                 "name": "supertypes",
@@ -257,14 +276,17 @@
                     ]
                   }
                 },
-                "required": false
+                "required": false,
+                "since": 1,
+                "default": []
               },
-              {"name":"constraints","type":"strings","required":false},
-              {"name":"printed","type":"string","required":false},
-              {"name":"native","type":"object","required":false}
+              {"name":"constraints","type":"strings","required":false,"since":1,"default":[]},
+              {"name":"printed","type":"string","required":false,"since":3},
+              {"name":"native","type":"object","required":false,"since":1,"default":{}}
             ]
           },
-          "required": false
+          "required": false,
+          "since": 1
         },
         {
           "name": "written",

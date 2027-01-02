@@ -76,7 +76,22 @@
       "correspondence": "exact",
       "id": "Job",
       "status": "modified",
-      "summary": "Breaking: Type parameter `U` was added without a default; code naming the type without it fails."
+      "summary": "Breaking: Type parameter `U` was added without a default; code naming the type without it fails.",
+      "unrecorded": [
+        {
+          "path": [
+            "contract",
+            "typeParameters"
+          ],
+          "side": "after",
+          "value": [
+            {
+              "constraints": [],
+              "name": "U"
+            }
+          ]
+        }
+      ]
     },
     {
       "after": [
@@ -193,7 +208,23 @@
       "correspondence": "exact",
       "id": "Unrecorded",
       "status": "modified",
-      "summary": "Compatible: Only the presentation of the signature changed."
+      "summary": "Compatible: Only the presentation of the signature changed.",
+      "unrecorded": [
+        {
+          "path": [
+            "contract",
+            "typeParameters"
+          ],
+          "side": "after",
+          "value": [
+            {
+              "constraints": [],
+              "name": "T"
+            }
+          ]
+        }
+      ],
+      "unrecordedOnly": true
     },
     {
       "after": [

@@ -229,4 +229,45 @@ public final class Extraction extends JsonRecord {
         set("correspondence", value, Codec.OBJECT);
         return this;
     }
+
+    /**
+     * How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+     * each, which rises as facts are added (each fact's <code>since</code>). It knows each fact up to its level unless
+     * it lists it in <code>unrecorded</code>, and writes no fact above it. Written, it names every schema and
+     * vocabulary it follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes
+     * it. Part of the digest. Null when it is absent.
+     */
+    public JsonObject fluency() {
+        return get("fluency", Codec.OBJECT);
+    }
+
+    /**
+     * Sets how much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+     * each, which rises as facts are added (each fact's <code>since</code>). It knows each fact up to its level unless
+     * it lists it in <code>unrecorded</code>, and writes no fact above it. Written, it names every schema and
+     * vocabulary it follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes
+     * it. Part of the digest. Null removes it.
+     */
+    public Extraction fluency(JsonObject value) {
+        set("fluency", value, Codec.OBJECT);
+        return this;
+    }
+
+    /**
+     * Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out:
+     * each unknown, never its default, so no item has a value for them. Part of the digest. Null when it is absent;
+     * otherwise the record's own list, which writes it.
+     */
+    public List<List<String>> unrecorded() {
+        return list("unrecorded", Codec.list(Codec.STRING));
+    }
+
+    /**
+     * Sets facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
+     * out: each unknown, never its default, so no item has a value for them. Part of the digest. Null removes it.
+     */
+    public Extraction unrecorded(List<? extends List<String>> value) {
+        setList("unrecorded", value, Codec.list(Codec.STRING));
+        return this;
+    }
 }

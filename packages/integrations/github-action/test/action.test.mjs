@@ -63,7 +63,7 @@ const cliVersion = existsSync(cli)
       .replace(/^projections /u, '')
   : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
 // The current manifest refers to earlier versions' shared definitions.
-const artifactSchemas = new Ajv2020({strict: true, strictTuples: false})
+const artifactSchemas = new Ajv2020({keywords: ['since'], strict: true, strictTuples: false})
 for (const version of [0, 1, 2, 3]) {
   artifactSchemas.addSchema(JSON.parse(readFileSync(path.join(root, `packages/schemas/schemas/artifact/v${version}.json`), 'utf8')))
 }

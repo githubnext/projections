@@ -513,6 +513,7 @@ Entity is one thing an extraction describes.
 | `LabelFormat` | `LabelFormat LabelFormat` | LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
 | `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
+| `Unrecorded` | `Unrecorded [][]string` | Unrecorded is facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. |
 
 ### `Evidence`
 
@@ -747,6 +748,7 @@ Relationship is a directed link between two entities, by their IDs.
 | `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `To` | `To string` | To is the ID of the entity the link ends at. |
+| `Unrecorded` | `Unrecorded [][]string` | Unrecorded is facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. |
 
 ### `Repository`
 

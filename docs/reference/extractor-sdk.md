@@ -3472,6 +3472,7 @@ One thing an extraction describes.
 | `label_format` | `pub label_format: Option<LabelFormat>` | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
 | `label_parts` | `pub label_parts: Option<Vec<LabelPart>>` | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
+| `unrecorded` | `pub unrecorded: Option<Vec<Vec<String>>>` | Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. |
 
 ### `schema::Evidence`
 
@@ -3499,6 +3500,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 |---|---|---|
 | `correspondence` | `pub correspondence: Option<BTreeMap<String, Vec<String>>>` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `entities` | `pub entities: Vec<Entity>` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. |
+| `fluency` | `pub fluency: Option<BTreeMap<String, i64>>` | How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest. |
 | `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
 | `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
@@ -3506,6 +3508,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
 | `relationships` | `pub relationships: Vec<Relationship>` | The extraction's relationships: directed links between its entities, by their IDs. |
 | `schema` | `pub schema: String` | The domain schema the extraction follows, such as `graph/v0`. |
+| `unrecorded` | `pub unrecorded: Option<Vec<Vec<String>>>` | Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest. |
 | `vocabularies` | `pub vocabularies: Option<Vec<String>>` | Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks their rules too. |
 | `volatile` | `pub volatile: Option<Vec<Volatile>>` | Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest. |
 
@@ -3687,6 +3690,7 @@ A directed link between two entities, by their IDs.
 | `label_parts` | `pub label_parts: Option<Vec<LabelPart>>` | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `to` | `pub to: String` | The ID of the entity the link ends at. |
+| `unrecorded` | `pub unrecorded: Option<Vec<Vec<String>>>` | Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. |
 
 ### `schema::Repository`
 

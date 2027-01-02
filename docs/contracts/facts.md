@@ -85,14 +85,9 @@ foreach (var location in facts.OfKind<SourceLocation>())
 Reading fails, naming the fact, when two facts have one ID, when a fact has no
 kind, or when a fact of a known kind doesn't match its schema.
 
-## Editions
+## Fluency
 
-A fact missing on one side of a comparison is never ambiguous. Each fact in a
-domain schema or vocabulary declares the edition that added it (`since`) and,
-when absence means a value, that value (`default`); without a `default`, absence
-means not recorded. Each extraction declares the editions it writes (`editions`)
-and the facts it didn't record (`unrecorded`). The Engine then compares a fact
-known to both sides with absence read as its default; one known to only one side
-reports no change at its default, and otherwise makes the item `modified` with
-the fact listed as `unrecorded`. An extraction without editions reads as
-edition 1.
+These helper facts have no fluency: the helper and its readers ship together.
+The facts of the domain schemas and vocabularies, such as `api/v0`'s `contract`,
+declare the fluency level that added them, so a fact missing on one side of a
+comparison is never ambiguous; see [fluency](fluency.md).

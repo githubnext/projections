@@ -207,13 +207,14 @@ One thing an extraction describes.
 | `evidence` | `var evidence: [Evidence]?` | Where the item was found. |
 | `id` | `var id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. Required. |
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
-| `init(id:kind:label:labelFormat:labelParts:data:previousIDs:evidence:confidence:)` | `init(id: String, kind: String, label: String, labelFormat: LabelFormat? = nil, labelParts: [LabelPart]? = nil, data: JSONObject? = nil, previousIDs: [String]? = nil, evidence: [Evidence]? = nil, confidence: Confidence? = nil)` | An `Entity` of these fields. |
+| `init(id:kind:label:labelFormat:labelParts:data:previousIDs:evidence:confidence:unrecorded:)` | `init(id: String, kind: String, label: String, labelFormat: LabelFormat? = nil, labelParts: [LabelPart]? = nil, data: JSONObject? = nil, previousIDs: [String]? = nil, evidence: [Evidence]? = nil, confidence: Confidence? = nil, unrecorded: [[String]]? = nil)` | An `Entity` of these fields. |
 | `kind` | `var kind: String` | What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. Required. |
 | `label` | `var label: String` | The entity's name as people read it. Required. |
 | `labelFormat` | `var labelFormat: LabelFormat?` | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
 | `labelParts` | `var labelParts: [LabelPart]?` | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `previousIDs` | `var previousIDs: [String]?` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+| `unrecorded` | `var unrecorded: [[String]]?` | Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. |
 
 ### `Evidence`
 
@@ -261,8 +262,9 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `correspondence` | `var correspondence: JSONObject?` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `encode(to:)` | `func encode(to encoder: any Encoder) throws` |  |
 | `entities` | `var entities: [Entity]` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. Required. |
+| `fluency` | `var fluency: JSONObject?` | How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest. |
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
-| `init(protocolVersion:schema:vocabularies:entities:relationships:volatile:presentation:missingInputs:presence:metadata:correspondence:)` | `init(protocolVersion: Int = Contract.protocolVersion, schema: String = Contract.defaultSchema, vocabularies: [String]? = nil, entities: [Entity] = [], relationships: [Relationship] = [], volatile: [Volatile]? = nil, presentation: [Presentation]? = nil, missingInputs: [String]? = nil, presence: Presence? = nil, metadata: JSONObject? = nil, correspondence: JSONObject? = nil)` | An `Extraction` of these fields. |
+| `init(protocolVersion:schema:vocabularies:entities:relationships:volatile:presentation:missingInputs:presence:metadata:correspondence:fluency:unrecorded:)` | `init(protocolVersion: Int = Contract.protocolVersion, schema: String = Contract.defaultSchema, vocabularies: [String]? = nil, entities: [Entity] = [], relationships: [Relationship] = [], volatile: [Volatile]? = nil, presentation: [Presentation]? = nil, missingInputs: [String]? = nil, presence: Presence? = nil, metadata: JSONObject? = nil, correspondence: JSONObject? = nil, fluency: JSONObject? = nil, unrecorded: [[String]]? = nil)` | An `Extraction` of these fields. |
 | `metadata` | `var metadata: JSONObject?` | Data about the extraction as a whole. |
 | `missingInputs` | `var missingInputs: [String]?` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `var presence: Presence?` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
@@ -271,6 +273,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `relationships` | `var relationships: [Relationship]` | The extraction's relationships: directed links between its entities, by their IDs. Required. |
 | `schema` | `var schema: String` | The domain schema the extraction follows, such as `graph/v0`. Required. |
 | `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+| `unrecorded` | `var unrecorded: [[String]]?` | Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest. |
 | `vocabularies` | `var vocabularies: [String]?` | Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks their rules too. |
 | `volatile` | `var volatile: [Volatile]?` | Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest. |
 
@@ -792,7 +795,7 @@ A directed link between two entities, by their IDs.
 | `from` | `var from: String` | The ID of the entity the link starts at. Required. |
 | `id` | `var id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. Required. |
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
-| `init(id:kind:from:to:label:labelFormat:labelParts:data:previousIDs:evidence:confidence:)` | `init(id: String, kind: String, from: String, to: String, label: String? = nil, labelFormat: LabelFormat? = nil, labelParts: [LabelPart]? = nil, data: JSONObject? = nil, previousIDs: [String]? = nil, evidence: [Evidence]? = nil, confidence: Confidence? = nil)` | A `Relationship` of these fields. |
+| `init(id:kind:from:to:label:labelFormat:labelParts:data:previousIDs:evidence:confidence:unrecorded:)` | `init(id: String, kind: String, from: String, to: String, label: String? = nil, labelFormat: LabelFormat? = nil, labelParts: [LabelPart]? = nil, data: JSONObject? = nil, previousIDs: [String]? = nil, evidence: [Evidence]? = nil, confidence: Confidence? = nil, unrecorded: [[String]]? = nil)` | A `Relationship` of these fields. |
 | `kind` | `var kind: String` | What the link is, such as `depends-on` or `contains`. Required. |
 | `label` | `var label: String?` | The link's name as people read it, if it has one. |
 | `labelFormat` | `var labelFormat: LabelFormat?` | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
@@ -800,6 +803,7 @@ A directed link between two entities, by their IDs.
 | `previousIDs` | `var previousIDs: [String]?` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `to` | `var to: String` | The ID of the entity the link ends at. Required. |
 | `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+| `unrecorded` | `var unrecorded: [[String]]?` | Facts of the extraction's fluency this item doesn't record, such as a declaration whose emit failed: each unknown for the item, never its default, so it has no value for them. Part of the digest. |
 
 ### `Repository`
 

@@ -5,7 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js'
 import {domainSchemas, kindLabelFormat, schemaUrl, vocabularies} from '../dist/index.js'
 
 // Extractor argv intentionally has an executable prefix and an open argument tail.
-const ajv = new Ajv2020({allErrors: true, strictTuples: false})
+const ajv = new Ajv2020({keywords: ['since'], allErrors: true, strictTuples: false})
 const directory = new URL('../schemas/', import.meta.url)
 // Every published document: `<name>/v<major>.json`, as `{name, version}`.
 const published = readdirSync(directory, {recursive: true})
@@ -106,9 +106,9 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
-  const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false})
+  const strict = new Ajv2020({keywords: ['since'], strict: true, strictTuples: false, strictTypes: false, strictRequired: false})
   for (const entry of published) strict.addSchema(JSON.parse(readFileSync(schemaFile(entry), 'utf8')))
-  const artifacts = new Ajv2020({strict: true, strictTuples: false})
+  const artifacts = new Ajv2020({keywords: ['since'], strict: true, strictTuples: false})
   for (const version of [0, 1, 2]) artifacts.addSchema(JSON.parse(readFileSync(schemaFile({name: 'artifact', version}), 'utf8')))
   for (const version of [0, 1, 2]) artifacts.getSchema(id('artifact', version))
   for (const entry of published) {

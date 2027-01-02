@@ -49,6 +49,11 @@ fn object_fields(object: &Map<String, Value>, path: &Path) -> Result<Fields, Fai
         .collect()
 }
 
+/// A JSON value as a [`Datum`].
+pub(crate) fn value(value: &Value, path: &str) -> Result<Datum, Failure> {
+    datum(value, &Path::Built(path))
+}
+
 /// A JSON object's fields as [`Fields`].
 pub(crate) fn fields(object: &Map<String, Value>, path: &str) -> Result<Fields, Failure> {
     object_fields(object, &Path::Built(path))

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import test from 'node:test'
-import {pathToFileURL} from 'node:url'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {checkCatalogs, keyLines} from './message-catalogs.mjs'
 import {trackedCatalogs, unregisteredCatalogs} from './message-catalog-owners.mjs'
 
@@ -112,7 +112,7 @@ test("a regional catalog's gaps its language's catalog words don't fall back to 
 })
 
 test('every message catalog in the repository belongs to a registered owner, and one that no owner registers is an error', () => {
-  const root = new URL('../../', import.meta.url).pathname
+  const root = fileURLToPath(new URL('../../', import.meta.url))
   assert.deepEqual(unregisteredCatalogs(trackedCatalogs(root)), [])
   assert.deepEqual(unregisteredCatalogs(['packages/new/messages/en.json']), [
     {

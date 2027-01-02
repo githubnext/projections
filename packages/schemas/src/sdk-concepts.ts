@@ -210,7 +210,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       typescript: declaredPathGap,
       python: declaredPathGap,
       rust: ['Context::declared_path'],
-      go: declaredPathGap,
+      go: ['Request.DeclaredPath'],
       dotnet: declaredPathGap,
       java: declaredPathGap,
       swift: declaredPathGap,

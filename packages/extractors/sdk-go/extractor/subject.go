@@ -34,13 +34,17 @@ func (s *subject) record(name string, exists bool) {
 }
 
 // anchorName is an anchor as the extraction names it: without a leading ./ or a trailing /; "" for the project
-// itself, which only a path anchor may name.
+// itself, which only a path anchor may name. One that holds a `\`, as no declared path may, is blank or is absolute is
+// an error; an anchor may leave the project with `..`, but not the repository, which [Request.anchorPath] checks.
 func anchorName(anchor string, glob bool) (string, error) {
 	invalid := errors.New(say(messageAnchorInvalid, "anchor", quoted(anchor)))
+	if err := declared(anchor); err != nil {
+		return "", err
+	}
 	if strings.TrimSpace(anchor) == "" {
 		return "", invalid
 	}
-	if strings.HasPrefix(anchor, "/") || slices.Contains(strings.Split(anchor, "/"), "..") {
+	if strings.HasPrefix(anchor, "/") {
 		return "", errors.New(say(messageAnchorOutsideProject, "anchor", quoted(anchor)))
 	}
 	name := anchor
@@ -95,25 +99,31 @@ func (r *Request) listing() ([]string, error) {
 }
 
 // SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a
-// schema file), is one of the project's [Request.Files] or a folder holding some. [Request.Finish] reports the
-// subject's presence: [Absent] when no anchor checked exists (the extraction must then have no items, and names those
-// anchors in MissingInputs), else [Present], when anchors checked beside one that exists, such as a fallback location,
-// aren't missing. Don't check inputs whose absence leaves the subject in place this way.
+// schema file), is one of the revision's files or a folder holding some. [Request.Finish] reports the subject's
+// presence: [Absent] when no anchor checked exists (the extraction must then have no items, and names those anchors in
+// MissingInputs), else [Present], when anchors checked beside one that exists, such as a fallback location, aren't
+// missing. Don't check inputs whose absence leaves the subject in place this way. The path is one the definition
+// declares: its `.` and `..` steps are resolved by their text, so it may leave the project but never the repository,
+// and one that holds a `\` or is absolute is an error.
 func (r *Request) SubjectExists(path string) (bool, error) {
 	name, err := anchorName(path, false)
 	if err != nil {
 		return false, err
 	}
-	if err := r.requireInScope(name, false); err != nil {
-		return false, err
-	}
-	files, err := r.listing()
+	// An anchor may leave the project (`..`), but not the repository.
+	resolved, err := r.anchorPath(path, name)
 	if err != nil {
 		return false, err
 	}
-	exists := name == "" || slices.ContainsFunc(files, func(file string) bool {
-		return file == name || strings.HasPrefix(file, name+"/")
-	})
+	if err := r.requireInScope(path, name, false); err != nil {
+		return false, err
+	}
+	exists := name == ""
+	if !exists {
+		if exists, err = r.holds(resolved); err != nil {
+			return false, err
+		}
+	}
 	r.subject.record(name, exists)
 	return exists, nil
 }
@@ -121,13 +131,14 @@ func (r *Request) SubjectExists(path string) (bool, error) {
 // SubjectMatches is [Request.SubjectExists] for a glob anchor: whether pattern (* within a folder, ** across folders,
 // ? one character) matches one of the project's [Request.Files]. One that matches none is a missing input when no
 // anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a
-// wildcard is matched within the scope.
+// wildcard is matched within the scope. Its `.` and `..` steps are resolved by their text, as a path anchor's are, and
+// one that climbs above the repository, holds a `\` or is absolute is an error.
 func (r *Request) SubjectMatches(pattern string) (bool, error) {
-	name, err := anchorName(pattern, true)
+	name, err := r.globAnchor(pattern)
 	if err != nil {
 		return false, err
 	}
-	if err := r.requireInScope(name, true); err != nil {
+	if err := r.requireInScope(pattern, name, true); err != nil {
 		return false, err
 	}
 	files, err := r.listing()

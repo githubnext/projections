@@ -501,6 +501,28 @@ func TestFilesListsACheckoutTheWayGitDoesAndACopyWhole(t *testing.T) {
 	}
 }
 
+func TestAGlobAnchorIsCheckedBeforeItsDotStepsAreDropped(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	request := &Request{Repository: Repository{Mode: "materialized", Root: root}}
+	for _, pattern := range []string{"src/../*.txt", ".//*.txt"} {
+		if found, err := request.SubjectMatches(pattern); err != nil || !found {
+			t.Errorf("%q: got %v (%v), want a match", pattern, found, err)
+		}
+	}
+	refused := map[string]string{
+		"bad\x00/../*.txt": "isn't within the repository",
+		"bad\\x/../*.txt":  "Use / to separate the folders of a declared path",
+	}
+	for pattern, want := range refused {
+		if _, err := request.SubjectMatches(pattern); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: got %v, want an error saying %q", pattern, err, want)
+		}
+	}
+}
+
 func TestCanonicalJSONIsWhatEncodingJSONWrites(t *testing.T) {
 	for _, check := range []struct {
 		value any

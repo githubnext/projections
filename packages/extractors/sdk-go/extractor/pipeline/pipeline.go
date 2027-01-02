@@ -168,9 +168,9 @@ func (p Pipeline[State]) After(name string, add ...Stage[State]) Pipeline[State]
 	return slices.Concat(p[:at+1], add, p[at+1:]).unique()
 }
 
-// Replace is p with the stage named name replaced by with. Without one, or when with doesn't give each guarantee the
-// stage it replaces gave, the composition fails when it runs. A guarantee with gives without a check keeps the replaced
-// stage's checks of it, each of which must hold.
+// Replace is p with the stage named name replaced by with. Without one, when with has another stage's name, or else
+// when with doesn't give each guarantee the stage it replaces gave, the composition fails when it runs. A guarantee with
+// gives without a check keeps the replaced stage's checks of it, each of which must hold.
 func (p Pipeline[State]) Replace(name string, with Stage[State]) Pipeline[State] {
 	p = p.unique()
 	at := p.index(name)
@@ -180,10 +180,14 @@ func (p Pipeline[State]) Replace(name string, with Stage[State]) Pipeline[State]
 	kept, dropped := with.keeping(p[at])
 	out := slices.Clone(p)
 	out[at] = kept
+	// A name the replacement repeats is the composition's failure before any guarantee it drops.
+	if err := out.duplicate(); err != nil {
+		return out.failing(err)
+	}
 	if dropped != nil {
 		return out.failing(dropped)
 	}
-	return out.unique()
+	return out
 }
 
 // Without is p without the stage named name. Without one, the composition fails when it runs. Two stages with one name

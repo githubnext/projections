@@ -28,7 +28,7 @@ const MAX_EXPRESSION_NESTING: u32 = 250;
 /// `glob` as the runner builds it, or why it can't: its alternatives nest deeper than [`MAX_ALTERNATES_DEPTH`], it
 /// doesn't parse, or its regular expression nests deeper than globset's regex parser takes.
 pub fn glob(glob: &str) -> Result<Glob> {
-    if let Some(reason) = alternates_too_deep(glob) {
+    if let Some(reason) = alternates_too_deep(glob)? {
         bail!("the glob {glob} nests too deep to match: {reason}");
     }
     let built = parsed(glob)?;
@@ -46,7 +46,7 @@ pub fn matcher(glob: &str) -> Option<GlobMatcher> {
 /// `glob` as [`glob`] builds it, else, when it nests too deep, the path it names, which only that path matches. A glob
 /// within the limits that doesn't parse is still an error.
 pub fn or_literal(glob: &str) -> Result<Glob> {
-    if alternates_too_deep(glob).is_some() {
+    if alternates_too_deep(glob)?.is_some() {
         return Ok(parsed(&globset::escape(glob))?);
     }
     let built = parsed(glob)?;
@@ -62,16 +62,16 @@ fn parsed(glob: &str) -> Result<Glob, globset::Error> {
 }
 
 /// Why `glob`'s alternatives nest past the depth every SDK holds, which globset 0.4.22 doesn't parse; `None` when they
-/// don't.
-fn alternates_too_deep(glob: &str) -> Option<String> {
-    let depth = alternates_depth(glob);
-    if depth > MAX_ALTERNATES_DEPTH {
-        Some(format!(
-            "its alternatives nest {depth} deep, and may nest {MAX_ALTERNATES_DEPTH} deep at most"
-        ))
-    } else {
-        None
-    }
+/// don't. globset reads a glob from the start and stops at its first error, so a glob that fails to parse before its
+/// alternatives nest too deep (`[z-a]{{…}}`) is that error: the part before the group past the limit, with the groups
+/// open there closed, is parsed first.
+fn alternates_too_deep(glob: &str) -> Result<Option<String>, globset::Error> {
+    let (depth, past) = alternates_depth(glob);
+    let Some(past) = past else { return Ok(None) };
+    parsed(&format!("{}{}", &glob[..past], "}".repeat(MAX_ALTERNATES_DEPTH)))?;
+    Ok(Some(format!(
+        "its alternatives nest {depth} deep, and may nest {MAX_ALTERNATES_DEPTH} deep at most"
+    )))
 }
 
 /// Why globset can't compile `glob`'s matcher without panicking; `None` when it can.
@@ -92,17 +92,24 @@ fn expression_too_deep(glob: &Glob) -> Option<String> {
 
 /// How deep the alternatives in `glob` nest, counting every group, as globset reads it from the start: `{` within a
 /// class (`[{]`) or escaped (`\{`, where `\` escapes) is a literal, and a `}` that closes no group ends the count, where
-/// globset stops parsing.
-fn alternates_depth(glob: &str) -> usize {
+/// globset stops parsing. With it, the byte offset of the `{` that opens the first group past [`MAX_ALTERNATES_DEPTH`],
+/// if any.
+fn alternates_depth(glob: &str) -> (usize, Option<usize>) {
     let escapes = !std::path::is_separator('\\');
     let mut open: usize = 0;
     let mut deepest = 0;
+    let mut past = None;
     let mut characters = glob.chars();
-    while let Some(character) = characters.next() {
+    loop {
+        let offset = glob.len() - characters.as_str().len();
+        let Some(character) = characters.next() else { break };
         match character {
             '{' => {
                 open += 1;
                 deepest = deepest.max(open);
+                if open > MAX_ALTERNATES_DEPTH && past.is_none() {
+                    past = Some(offset);
+                }
             }
             '}' => {
                 let Some(outer) = open.checked_sub(1) else { break };
@@ -115,7 +122,7 @@ fn alternates_depth(glob: &str) -> usize {
             _ => {}
         }
     }
-    deepest
+    (deepest, past)
 }
 
 /// Moves `characters` past a class's members and its closing `]`, as globset reads them: after an optional `!` or `^`,
@@ -135,6 +142,10 @@ fn skip_class(characters: &mut std::str::Chars<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn depth(glob: &str) -> usize {
+        alternates_depth(glob).0
+    }
 
     /// `x` inside `depth` groups that each also hold `a`: `{a,{a,…{a,x}…}}`.
     fn nested(depth: usize) -> String {
@@ -163,31 +174,44 @@ mod tests {
     }
 
     #[test]
+    fn a_glob_that_fails_to_parse_before_it_nests_too_deep_is_that_error() {
+        // globset reads from the start: an invalid range before the alternatives is the error, not their depth.
+        let early = format!("[z-a]/{}", nested(MAX_ALTERNATES_DEPTH + 1));
+        assert!(or_literal(&early).is_err());
+        let error = glob(&early).unwrap_err().to_string();
+        assert!(!error.contains("nests too deep"), "{error}");
+        // After the group past the limit, globset never reaches it, so the glob names only the path it is.
+        let late = format!("{}/[z-a]", nested(MAX_ALTERNATES_DEPTH + 1));
+        assert!(or_literal(&late).expect("it names its path").compile_matcher().is_match(&late));
+        assert!(glob(&late).unwrap_err().to_string().contains("nests too deep"));
+    }
+
+    #[test]
     fn every_group_counts() {
-        assert_eq!(alternates_depth(&nested(3)), 3);
+        assert_eq!(depth(&nested(3)), 3);
         // Groups that write nothing count too, as globset counts them.
-        assert_eq!(alternates_depth(&empty(400)), 400);
+        assert_eq!(depth(&empty(400)), 400);
         assert!(super::matcher(&empty(MAX_ALTERNATES_DEPTH)).expect("at the limit").is_match("x"));
         assert!(super::matcher(&empty(MAX_ALTERNATES_DEPTH + 1)).is_none());
         let literal = or_literal(&empty(MAX_ALTERNATES_DEPTH + 1)).expect("it parses").compile_matcher();
         assert!(literal.is_match(empty(MAX_ALTERNATES_DEPTH + 1)) && !literal.is_match("x"));
-        assert_eq!(alternates_depth("{a,{}}"), 2);
-        assert_eq!(alternates_depth("{a}{b}"), 1);
+        assert_eq!(depth("{a,{}}"), 2);
+        assert_eq!(depth("{a}{b}"), 1);
         // Braces in a class, or escaped, are literals.
-        assert_eq!(alternates_depth("[{]{a,[]{}]}"), 1);
-        assert_eq!(alternates_depth("[!{]x"), 0);
+        assert_eq!(depth("[{]{a,[]{}]}"), 1);
+        assert_eq!(depth("[!{]x"), 0);
         if !std::path::is_separator('\\') {
-            assert_eq!(alternates_depth(r"\{{a}"), 1);
+            assert_eq!(depth(r"\{{a}"), 1);
         }
         // A `}` that closes no group ends the count, where globset stops parsing.
-        assert_eq!(alternates_depth(&format!("}}{}", "{".repeat(200))), 0);
+        assert_eq!(depth(&format!("}}{}", "{".repeat(200))), 0);
     }
 
     #[test]
     fn a_glob_whose_expression_nests_too_deep_never_reaches_globset_s_compiler() {
         // Each group also nests a sequence: within the alternatives' limit, past the expression's.
         let glob = format!("{}x{}", "{a".repeat(84), ",b}".repeat(84));
-        assert!(alternates_depth(&glob) <= MAX_ALTERNATES_DEPTH);
+        assert!(depth(&glob) <= MAX_ALTERNATES_DEPTH);
         assert!(super::matcher(&glob).is_none());
         // Each refusal says which limit it passed.
         let error = super::glob(&glob).unwrap_err().to_string();

@@ -8,7 +8,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.githubnext.projections</groupId>
   <artifactId>projections-spring-routes</artifactId>
-  <version>0.15.0</version>
+  <version>0.16.0</version>
   <packaging>jar</packaging>
   <name>Projections extractors: Spring routes</name>
   <description>The spring-routes extractor built from public parts: a started Spring Boot application's HTTP routes, read from Spring MVC's own mappings, as named stages a team composes its conventions on</description>
@@ -37,12 +37,12 @@
     <dependency>
       <groupId>com.githubnext.projections</groupId>
       <artifactId>projections-extractor</artifactId>
-      <version>0.15.0</version>
+      <version>0.16.0</version>
     </dependency>
     <dependency>
       <groupId>com.githubnext.projections</groupId>
       <artifactId>projections-spring</artifactId>
-      <version>0.15.0</version>
+      <version>0.16.0</version>
     </dependency>
   </dependencies>
 </project>

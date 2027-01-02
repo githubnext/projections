@@ -582,3 +582,10 @@ fn a_rerun_reports_differing_fluency_and_unrecorded_facts() {
         ]
     );
 }
+
+#[test]
+fn a_schema_without_facts_names_none_in_unrecorded() {
+    let graph = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": [],
+        "unrecorded": [["contract", "sealed"]]});
+    assert_eq!(failure(&graph).0, "unknown-fact");
+}

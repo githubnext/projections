@@ -11,15 +11,6 @@ defmodule Projections.Schema.Extraction do
   * `:vocabularies` (`"vocabularies"`): Vocabularies the extraction follows: typed conventions
     over its schema, such as `dependency-injection/v0` over `architecture/v0`. The engine checks
     their rules too.
-  * `:fluency` (`"fluency"`): How much of each schema and vocabulary it follows the extractor
-    understands: the fluency level it writes for each, which rises as facts are added (each fact's
-    `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no
-    fact above it. Written, it names every schema and vocabulary it follows that has facts.
-    Omitted: level 1, where a later fact is known only for an item that writes it. Part of the
-    digest.
-  * `:unrecorded` (`"unrecorded"`): Facts of its fluency the extraction doesn't record for any
-    item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no
-    item has a value for them. Part of the digest.
   * `:entities` (`"entities"`, required): The extraction's entities: as many as its definition's
     `execution.maxEntities` allows (50,000 by default), at most 250,000.
   * `:relationships` (`"relationships"`, required): The extraction's relationships: directed links
@@ -47,6 +38,15 @@ defmodule Projections.Schema.Extraction do
     extraction, and each claim one of that item's `previousIds`. Comparators match these claims
     before the item's other `previousIds`, so a claim the projection configures wins over one the
     extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
+  * `:fluency` (`"fluency"`): How much of each schema and vocabulary it follows the extractor
+    understands: the fluency level it writes for each, which rises as facts are added (each fact's
+    `since`). It knows each fact up to its level unless it lists it in `unrecorded`, and writes no
+    fact above it. Written, it names every schema and vocabulary it follows that has facts.
+    Omitted: level 1, where a later fact is known only for an item that writes it. Part of the
+    digest.
+  * `:unrecorded` (`"unrecorded"`): Facts of its fluency the extraction doesn't record for any
+    item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no
+    item has a value for them. Part of the digest.
   """
 
   use Projections.Record,
@@ -54,8 +54,6 @@ defmodule Projections.Schema.Extraction do
       {:protocol_version, "protocolVersion", :value},
       {:schema, "schema", :value},
       {:vocabularies, "vocabularies", {:list, :value}},
-      {:fluency, "fluency", :value},
-      {:unrecorded, "unrecorded", {:list, {:list, :value}}},
       {:entities, "entities", {:list, Projections.Schema.Entity}},
       {:relationships, "relationships", {:list, Projections.Schema.Relationship}},
       {:volatile, "volatile", {:list, Projections.Schema.Volatile}},
@@ -63,7 +61,9 @@ defmodule Projections.Schema.Extraction do
       {:missing_inputs, "missingInputs", {:list, :value}},
       {:presence, "presence", :value},
       {:metadata, "metadata", :value},
-      {:correspondence, "correspondence", {:map, {:list, :value}}}
+      {:correspondence, "correspondence", {:map, {:list, :value}}},
+      {:fluency, "fluency", :value},
+      {:unrecorded, "unrecorded", {:list, {:list, :value}}}
     ],
     required: [:protocol_version, :schema, :entities, :relationships]
 
@@ -71,8 +71,6 @@ defmodule Projections.Schema.Extraction do
           protocol_version: integer() | nil,
           schema: String.t() | nil,
           vocabularies: [String.t()] | nil,
-          fluency: %{optional(String.t()) => integer()} | nil,
-          unrecorded: [[String.t()]] | nil,
           entities: [Projections.Schema.Entity.t()] | nil,
           relationships: [Projections.Schema.Relationship.t()] | nil,
           volatile: [Projections.Schema.Volatile.t()] | nil,
@@ -81,6 +79,8 @@ defmodule Projections.Schema.Extraction do
           presence: Projections.Schema.Presence.t() | nil,
           metadata: %{optional(String.t()) => term()} | nil,
           correspondence: %{optional(String.t()) => [String.t()]} | nil,
+          fluency: %{optional(String.t()) => integer()} | nil,
+          unrecorded: [[String.t()]] | nil,
           extra: %{optional(String.t()) => term()}
         }
 end

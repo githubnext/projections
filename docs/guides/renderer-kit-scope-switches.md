@@ -33,13 +33,18 @@ The kit's shell measures the page as the host's new scope arrives and, once the
 renderer has drawn it, moves each block from where it was to where it is:
 
 - A block both views draw glides to its new place, carrying what it holds.
-- A block only the new view draws fades in where it goes, or opens out of the
-  closed fold that presented it (`data-entity-aliases`).
-- A block only the old view drew fades out where it was, or closes into the fold
-  that now presents it. The glide draws a copy of it, inert and hidden from
-  assistive technology, after React has removed it. The copies cannot widen the
-  document: a wide departing table row stays within the page's scrollable width
-  instead of zooming out a phone's viewport.
+- In a list (blocks that stack down, or across, in both views), a block only one
+  view draws travels with its neighbors rather than standing still while they
+  slide past it. See
+  [Rows travel with their neighbors](#rows-travel-with-their-neighbors).
+- Elsewhere, such as a grid that wraps, a block only the new view draws fades in
+  where it goes, or opens out of the closed fold that presented it
+  (`data-entity-aliases`), and a block only the old view drew fades out where it
+  was, or closes into the fold that now presents it.
+- The glide draws what the old view had and the new one doesn't as a copy of it,
+  inert and hidden from assistive technology, after React has removed it. The
+  copies cannot widen the document: a wide departing table row stays within the
+  page's scrollable width instead of zooming out a phone's viewport.
 
 A list folded with `useFolds` and `Fold`, a `DataTable`, a `Group`, or any other
 HTML a renderer lays out with CSS gets this with no code of its own. The glide
@@ -48,14 +53,38 @@ travels (`viewChangeDuration`), and under the host's reduced motion the new view
 lands at once.
 
 A `DataTable`'s horizontal scroll box follows its rows as they glide into place,
-shrinking or growing, without changing the layout of what follows it. A row
-restored to a growing table fades in only once the box has grown over it.
+shrinking or growing, without changing the layout of what follows it.
+
+### Rows travel with their neighbors
+
+A row drawn at only one end of a switch never fades in or out where it stands,
+and never sits still while the rows around it slide across it:
+
+- At the end that doesn't draw it, it sits at the average position of its
+  nearest neighbors that both views draw, the one above it and the one below it
+  in list order. From there it travels with them.
+- It grows into the gap those neighbors open as it arrives, or shrinks out of
+  the gap they close as it leaves. It's drawn whole, never squeezed: it shows
+  through a window that opens from its middle, as wide as the room they have
+  opened.
+- The rows that come or go between the same two neighbors move as one run. Where
+  a gap both loses and gains rows, such as a fold row ("12 unchanged
+  declarations") giving way to the rows it folded, what leaves takes one share
+  of the room and what arrives takes the rest, so the two never overlap.
+- With a neighbor on one side only, the run travels with that neighbor. With
+  none, it starts where the list does.
+
+A fold row is a row like any other here. In every frame, each row and fold shows
+in a place of its own, and nothing shows through a row it's behind. A block with
+a `clip-path` of its own keeps it, and fades instead. A switch reversed partway
+starts each row from where it was drawn and how much of it showed.
 
 On a large page, past 4,000 elements, the glide looks inside the blocks that are
 or hold an item (`data-entity-id`) or a fold (`data-entity-aliases`), and inside
 other blocks only as far as the rest of those 4,000 allows. What it doesn't look
 inside, such as a card's fields, moves with the block that holds it, so every
-item still glides, and an item that arrives in such a block fades in.
+item still glides, and an item that arrives in such a block grows in at the
+block's start.
 
 ## A picture you lay out yourself
 

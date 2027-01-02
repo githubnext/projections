@@ -54,10 +54,12 @@ export function clipTo(
     return undefined
   }
   // Clipped already by its own clip, or moving: clipped to what held it by a mask, so both apply, and it can stay put.
-  const [width, height] = [was.width / scale.x - left - right, was.height / scale.y - top - bottom]
-  const theirs = maskTo(ghost, {left, top, width: Math.max(0, width), height: Math.max(0, height)})
+  // The mask is the whole clip, past the ghost's own box, so a ghost that travels farther than its own size (with its
+  // neighbors, in a list) is still inside it.
+  const [maskLeft, maskTop] = [(clip.x - was.x) / scale.x, (clip.y - was.y) / scale.y]
+  const theirs = maskTo(ghost, {left: maskLeft, top: maskTop, width: clip.width / scale.x, height: clip.height / scale.y})
   const [hx, hy] = [moved?.x ?? 0, moved?.y ?? 0]
-  return (x, y, mix) => `${left - (x - hx * mix) / scale.x}px ${top - (y - hy * mix) / scale.y}px${theirs ? `, ${theirs}` : ''}`
+  return (x, y, mix) => `${maskLeft - (x - hx * mix) / scale.x}px ${maskTop - (y - hy * mix) / scale.y}px${theirs ? `, ${theirs}` : ''}`
 }
 
 /** A comma-separated CSS list's items, split only at the commas outside parentheses. */

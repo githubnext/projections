@@ -13,6 +13,9 @@ import {dropReturning, glides, leaving, stopMoves} from './glide-stop.js'
 import {holdAnchor} from './glide-anchor.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
+import {gapWindow, placeInGaps} from './glide-gaps.js'
+import {cutsUnder, type GlideCut} from './glide-cuts.js'
+import {drawnAgain, leavingCopies, openingAnimations, returningFrom, type LeavingCopy} from './glide-returning.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -37,6 +40,14 @@ export interface GlideCapture {
   clips: ReadonlySet<Element>
   /** How present each block was drawn: its opacity, as it was then, times that of each block it sat in. */
   opacities: ReadonlyMap<Element, number>
+  /** What a glide's moving clip hid of each block caught growing in or shrinking out (a switch reversed partway). */
+  cuts: ReadonlyMap<Element, GlideCut>
+  /**
+   * What a glide was drawing leaving through a moving clip (`leavingKey`: an item by its `data-entity-id`, else a block
+   * by what it is and says, such as a fold row), where each copy was drawn and what of it showed, in the order they were
+   * drawn: what the next view draws again starts from there, not from nothing.
+   */
+  leaving: ReadonlyMap<string, readonly LeavingCopy[]>
 }
 
 const box = (element: Element): GlideBox | undefined => {
@@ -101,7 +112,9 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     root,
     [...root.attributes].map(({name, value}) => [name, value] as const),
   )
-  const capture = {boxes, ids, folds, parents, children, attributes, clips, opacities}
+  const cuts = cutsUnder(root)
+  const leftBehind = leavingCopies(cuts, box)
+  const capture = {boxes, ids, folds, parents, children, attributes, clips, opacities, cuts, leaving: leftBehind}
   heldWhole.set(capture, unmeasured(page.whole))
   return capture
 }
@@ -126,8 +139,9 @@ function ghostLayer(root: Element, captured: GlideCapture): HTMLElement | SVGEle
 
 /**
  * Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
- * box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
- * it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
+ * box to its new one, and, in a list, each block only one view draws with its neighbors, growing into or shrinking out
+ * of the gap they open or close (`gapPlaces`); elsewhere, each block only the new view draws fades in where it goes, or
+ * out of the fold that presented it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
  * its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity.
  * The animations carry `viewChangeAnimationId`, so a check can wait for them. While they play, the browser's scroll
  * anchoring leaves the page where the glide measured it.
@@ -141,6 +155,9 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   const {found} = page
   const items: GlideItem<Element>[] = []
   const drawn = new Map<Element, GlideItem<Element>>()
+  // What the glide was drawing leaving that this view draws again (`GlideCapture.leaving`).
+  const returning = returningFrom(captured.leaving)
+  const {cuts} = returning
   // A block without a box (`display: contents`, an empty element) passes its parent on to what it holds.
   const parents = new Map<Element, Element | undefined>()
   for (const {element, parent} of found) {
@@ -153,6 +170,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     let was = same ? captured.boxes.get(element) : undefined
     // What a block the old view took whole held then, now that the block holds an item: only that item is new.
     if (!same && id === null && held?.within.has(element)) was = movedWith(now, carrier && drawn.get(carrier))
+    was ??= drawnAgain(element, now, carrier && drawn.get(carrier), returning)
     const item: GlideItem<Element> = {
       key: element,
       parent: carrier,
@@ -164,6 +182,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     drawn.set(element, item)
     items.push(item)
   }
+  // In a list, what only one view draws goes with its neighbors, in the gap they leave it.
+  const gaps = placeInGaps(root, captured, items, cuts)
   const {steps, duration} = planGlide(items)
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
@@ -173,18 +193,19 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   const folds = new Map<string, GlideBox>()
   for (const {key, now} of items) for (const id of presents(key)) folds.set(id, now)
   const layer = ghostLayer(root, captured)
-  const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root))
+  const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root), gaps)
   if (!ghosts.length) layer.remove()
   if (!steps.length && !ghosts.length) return
   const animations: Animation[] = []
   for (const {element, frames} of ghosts) {
     const {x: sx, y: sy} = drawnScale(root)
     const animation = element.animate(
-      frames.map(({offset, x, y, opacity, maskPosition}) => ({
+      frames.map(({offset, x, y, opacity, maskPosition, clipPath}) => ({
         offset,
         translate: `${x / sx}px ${y / sy}px`,
         opacity,
         ...(maskPosition === undefined ? {} : {maskPosition}),
+        ...(clipPath === undefined ? {} : {clipPath}),
       })),
       // Held at its end once finished, gone, until its layer is removed: unfilled, it would be drawn whole a frame.
       {duration, id: viewChangeAnimationId, fill: 'forwards'},
@@ -213,7 +234,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
         ),
       )
     }
-    if (step.arrives) {
+    if (step.gap) animations.push(gapWindow(step.key, step.gap, glided, timing))
+    else if (step.arrives) {
       animations.push(
         step.key.animate(
           frames.map(({offset, opacity}) => ({offset, opacity})),
@@ -222,6 +244,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
       )
     }
   }
+  // What a returning block hid opens as it goes, to nothing once it lands.
+  animations.push(...openingAnimations(cuts, duration))
   animations.push(...tableClipAnimations(tables, items, duration))
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,

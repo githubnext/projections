@@ -105,7 +105,7 @@ const rowTop = (page: Page) =>
 /**
  * Switches the page drawn to the other scope and reads every frame of the glide: each row drawn (opaque at all) where
  * the frame shows it that the table's box cuts, at its scrollbar where one takes room; a row both views draw also where
- * it isn't the one painted at its middle (a row the switch restores fades in where rows still gliding pass over it). A
+ * it isn't the one painted at its middle (a row the switch restores is still growing in). A
  * wide table is scrolled across first. Rows that `rewrap` taller glide over one another (each starts where its
  * shorter self was), so only where the box cuts them is read. Also whether the box ever scrolls down or across, and
  * the last row's height before and after.
@@ -132,8 +132,20 @@ async function switchAndReadRows(page: Page, options: {wide: boolean; scoped: bo
         movedAcross ||= scroll.scrollLeft !== left
         for (const row of scroll.querySelectorAll('[data-entity-id]')) {
           const restored = !previous.has(row.getAttribute('data-entity-id'))
-          const drawn = row.getBoundingClientRect()
-          if (drawn.top < 0 || drawn.bottom > innerHeight || drawn.height === 0 || Number(getComputedStyle(row).opacity) < 0.01) continue
+          // What shows of it: its box, less what its clip hides at its top and bottom (a row growing into its gap).
+          const rowBox = row.getBoundingClientRect()
+          const [cutTop = 0, , cutBottom = cutTop] = /inset\(([^)]*)\)/u
+            .exec(getComputedStyle(row).clipPath)?.[1]
+            ?.split(' ')
+            .map(Number.parseFloat) ?? [0]
+          const drawn = {
+            left: rowBox.left,
+            right: rowBox.right,
+            top: rowBox.top + Math.max(0, cutTop),
+            bottom: rowBox.bottom - Math.max(0, cutBottom),
+            height: rowBox.height - Math.max(0, cutTop) - Math.max(0, cutBottom),
+          }
+          if (drawn.top < 0 || drawn.bottom > innerHeight || drawn.height <= 0 || Number(getComputedStyle(row).opacity) < 0.01) continue
           const visibleLeft = Math.max(drawn.left, clip.left, 0)
           const visibleRight = Math.min(drawn.right, clip.right, innerWidth)
           if (visibleRight <= visibleLeft) continue
@@ -164,7 +176,7 @@ async function switchAndReadRows(page: Page, options: {wide: boolean; scoped: bo
   )
 }
 
-// `trailing` folds every row after its one shown row: on a switch to All, those rows fade in as the box grows over them.
+// `trailing` folds every row after its one shown row: on a switch to All, those rows grow in as the box grows over them.
 // `rewrap` restores a row with a long name on a switch to All, in a frame too narrow for every column to fit, so the
 // rows both scopes draw wrap onto more lines and grow taller as they glide.
 for (const drawn of ['table', 'wide', 'trailing', 'rewrap'] as const) {
@@ -547,7 +559,7 @@ test('a growing table keeps its columns: no vertical scrollbar narrows them mid-
   })
 })
 
-test('rows restored to a wide table fade in only above its scrollbar', async ({
+test('rows restored to a wide table show only above its scrollbar', async ({
   playwright,
   browserName,
   viewport,
@@ -578,8 +590,17 @@ test('rows restored to a wide table fade in only above its scrollbar', async ({
           const clipBottom = box.top + scroll.clientTop + scroll.clientHeight
           for (const row of scroll.querySelectorAll('[data-entity-id]')) {
             const opacity = Number(getComputedStyle(row).opacity)
-            const drawn = row.getBoundingClientRect()
-            if (opacity < 0.01 || drawn.height === 0) continue
+            // What shows of it: its box, less what its clip hides at its bottom (a row growing into its gap).
+            const rowBox = row.getBoundingClientRect()
+            const [cutTop = 0, , cutBottom = cutTop] = /inset\(([^)]*)\)/u
+              .exec(getComputedStyle(row).clipPath)?.[1]
+              ?.split(' ')
+              .map(Number.parseFloat) ?? [0]
+            const drawn = {
+              bottom: rowBox.bottom - Math.max(0, cutBottom),
+              height: rowBox.height - Math.max(0, cutTop) - Math.max(0, cutBottom),
+            }
+            if (opacity < 0.01 || drawn.height <= 0) continue
             samples++
             if (drawn.bottom > clipBottom + 1) {
               cut.push({at: step / steps, id: row.getAttribute('data-entity-id') ?? '', bottom: drawn.bottom, clipBottom, opacity})

@@ -15,7 +15,10 @@ export interface MotionFrame {
    * the recording asks for routes (`motionStart`'s `routes`), for `link-shape`.
    */
   routes?: Record<string, string>
-  /** The keys of items drawn part-transparent, fading in or out (`motionFadingOpacity`). */
+  /**
+   * The keys of items drawn part-transparent, fading in or out (`motionFadingOpacity`), or through a clip that moves,
+   * growing in or shrinking out.
+   */
   fading?: string[]
   /**
    * The item each named drawing draws (`data-entity-id`), by its key, where the key names a drawing of it (a link between

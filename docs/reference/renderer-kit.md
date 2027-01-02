@@ -1809,12 +1809,14 @@ The attribute a density cut carries (`densityCut`), which the `wrap-before-cut` 
 ### `departureFrames`
 
 ```ts
-departureFrames(was: GlideBox, into: GlideBox | undefined, duration: number): Array<{ mix: number; offset: number; opacity: number; x: number; y: number }>
+departureFrames(was: GlideBox, into: GlideBox | undefined, duration: number, gap?: GlideGapPlace): Array<{ inset?: GlideGapInset; mix: number; offset: number; opacity: number; x: number; y: number }>
 ```
 
-A block that leaves: drawn where the old view had it (`was`), fading out, and moving into the fold that now presents
-it (`into`), where there is one. Its frames over the change, as `glideFrames`: `x` and `y` how far from where it was,
-and `mix` how far through the change it is (0 to 1).
+A block that leaves: drawn where the old view had it (`was`). In a list (`gap`, from `glideGaps`), it travels with its
+neighbors, drawn whole, shrinking out of the gap they close (`inset`, how much of it is hidden at each side along the
+list's axis, CSS px on screen, `glideGapInset`); elsewhere, it fades out, moving into the fold that now presents it (`into`), where
+there is one. Its frames over the change, as `glideFrames`: `x` and `y` how far from where it was, and `mix` how far
+through the change it is (0 to 1).
 
 ### `departurePresence`
 
@@ -3118,6 +3120,14 @@ gatherChanges(steps: ReadonlyArray<{ op: ProseRun["op"]; part: ProsePart }>): Ar
 The aligned tokens as runs, each stretch of changes gathered into one removed run then one added run: spaces kept
 between two changes join both sides, so `the old way` → `a new path` reads as one change, not three interleaved ones.
 
+### `GlideAxis`
+
+```ts
+type GlideAxis = "x" | "y"
+```
+
+The axis a list stacks its blocks along: down (`y`), or across (`x`).
+
 ### `GlideBox`
 
 ```ts
@@ -3136,20 +3146,98 @@ An element's border box on screen, CSS px.
 ### `glideFrame`
 
 ```ts
-glideFrame<K>(step: GlideStep<K>, mix: number): { offset: Point; opacity: number }
+glideFrame<K>(step: GlideStep<K>, mix: number): { inset?: GlideGapInset; offset: Point; opacity: number }
 ```
 
-A step's frame `mix` (0 to 1) of the way: how far from its place it is drawn, and how present.
+A step's frame `mix` (0 to 1) of the way: how far from its place it is drawn, how present, and, for an arrival in a
+gap, how much of it is hidden at its start and end along its list's axis (`inset`, CSS px on screen, `glideGapInset`).
 
 ### `glideFrames`
 
 ```ts
-glideFrames<K>(step: GlideStep<K>, duration: number, opacity?: number): Array<{ offset: number; opacity: number; x: number; y: number }>
+glideFrames<K>(step: GlideStep<K>, duration: number, opacity?: number): Array<{ inset?: GlideGapInset; offset: number; opacity: number; x: number; y: number }>
 ```
 
 A step's frames over its plan's duration, evenly spaced in time (`glideKeyframes` of them), each eased on the view
 change clock (`viewChangeMix`): for a player that interpolates linearly between them, such as the Web Animations API.
-`opacity` is the block's own opacity once it has arrived.
+`opacity` is the block's own opacity once it has arrived. An arrival in a gap has its `inset` at each frame too,
+which, like its offset, is linear in the eased mix, so a player's interpolation between frames draws it exactly.
+
+### `GlideGapBlock`
+
+```ts
+interface GlideGapBlock<K>
+```
+
+One block of a list across a view change: its box in the old view (`was`), the new one (`now`), or both.
+
+| Member | Signature | Description |
+|---|---|---|
+| `key` | `key: K` | The block. |
+| `now` | `now?: GlideBox \| undefined` | Its box in the new view, on screen; absent when only the old view drew it. |
+| `shown` | `shown?: GlideBox \| undefined` | What of it showed in the old view, on screen, where a clip cut it: a block caught growing in or shrinking out by a switch reversed partway. Its list stacks, and its gap's room is, by what showed; it is placed by its whole box. |
+| `was` | `was?: GlideBox \| undefined` | Its box in the old view, on screen; absent when only the new view draws it. |
+
+### `glideGapInset`
+
+```ts
+glideGapInset(place: Pick<GlideGapPlace, "arrives" | "at" | "run" | "size">, mix: number): GlideGapInset
+```
+
+How much of a block in a gap (`place`) is hidden at its start and its end along its list's axis, `mix` of the way
+through the change, CSS px on screen: its run shows through a window in the middle of it as long as the run times how
+far it has arrived (or how far from leaving it is), so what shows of a gap's runs fills the room its neighbors leave
+and no more. Both are linear in `mix`, so a player's interpolation between frames draws them exactly; past the block's
+own edges they are negative, where it draws nothing.
+
+### `GlideGapInset`
+
+```ts
+interface GlideGapInset
+```
+
+How much of a block is hidden at its start and at its end along its list's axis, CSS px (`glideGapInset`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `end` | `end: number` | Hidden from its end: negative past it, where it draws nothing. |
+| `start` | `start: number` | Hidden from its start: negative past it, where it draws nothing. |
+
+### `GlideGapPlace`
+
+```ts
+interface GlideGapPlace
+```
+
+Where a block drawn at only one end of a view change is drawn at the other, in the gap its neighbors leave it
+(`glideGaps`), and how much of it shows on the way (`glideGapInset`). The blocks that arrive in one gap move as one
+run, and so do those that leave it: every block of a run has the same `offset`, and the run shows through a window
+in the middle of it that grows (or shrinks) with the room its neighbors open (or close).
+
+| Member | Signature | Description |
+|---|---|---|
+| `arrives` | `arrives: boolean` | Whether only the new view draws it (it arrives), rather than only the old one (it leaves). |
+| `at` | `at: number` | Where it starts in its run, CSS px on screen from the run's start. |
+| `axis` | `axis: GlideAxis` | The axis its list stacks along, which it grows and shrinks along. |
+| `offset` | `offset: Point` | How far from its box at the end that draws it, CSS px on screen, it is drawn at the end that doesn't: for an arrival, where it starts, from where it goes; for a departure, where it ends, from where it was. |
+| `run` | `run: number` | How long its run is along the axis, CSS px on screen: the room it fills once it has arrived, or before it leaves. |
+| `size` | `size: number` | Its size along the axis, CSS px on screen. |
+
+### `glideGaps`
+
+```ts
+glideGaps<K>(before: ReadonlyArray<GlideGapBlock<K>>, after: ReadonlyArray<GlideGapBlock<K>>, edge?: GlideGapBlock<unknown>): Map<K, GlideGapPlace>
+```
+
+Where each block of a list drawn at only one end of a view change is drawn at the other (`GlideGapPlace`): in the gap
+between its nearest neighbors drawn at both ends, so it travels with them. `before` is the list's blocks in the old
+view, in order, and `after` in the new one; a block both draw is in both, with both its boxes. `edge` is the block
+that holds the list, for a run with no neighbor on either side, which starts where the list does. A single block
+arriving between two neighbors that touched starts where they touched, halfway between them, and grows into the
+room they open; a run of them shares that room in order. What leaves does the same, backwards, and where a gap both
+loses and gains blocks (a fold opening into the rows it held), what leaves closes before what arrives opens, in the
+same room. Empty for a list whose blocks don't stack along one axis in both views (a grid that wraps), or whose blocks
+both views draw change order.
 
 ### `GlideItem`
 
@@ -3162,6 +3250,7 @@ One block of the page across a view change, in document order: a block after the
 | Member | Signature | Description |
 |---|---|---|
 | `from` | `from?: GlideBox \| undefined` | For a block only the new view draws, the box of the fold that stood for it in the old view, which it opens out of. |
+| `gap` | `gap?: GlideGapPlace \| undefined` | For a block only the new view draws in a list, where it starts in the gap its neighbors leave it (`glideGaps`), which it grows into as they open it: it travels with them rather than fading in where it goes, or out of a fold. |
 | `key` | `key: K` | The block: what its step names. |
 | `now` | `now: GlideBox` | Its box in the new view. |
 | `own` | `own?: boolean \| undefined` | Whether it moves itself across a view change (the SDK's `ownViewChange`): it is carried as far as the block it sits in moves, and no further, its own move left to it. |
@@ -3189,12 +3278,14 @@ interface GlideStep<K>
 ```
 
 How one block moves: it starts `offset` CSS px from where the new view puts it, relative to the block it sits in (which
-carries it the rest of the way), and eases to it; `arrives` when only the new view draws it, which fades it in where
-it goes, or, when `opens`, out of the fold that stood for it as it moves out of the fold's place.
+carries it the rest of the way), and eases to it; `arrives` when only the new view draws it, which grows it into the
+gap its neighbors open (`gap`), or else fades it in where it goes, or, when `opens`, out of the fold that stood for it
+as it moves out of the fold's place.
 
 | Member | Signature | Description |
 |---|---|---|
 | `arrives` | `arrives: boolean` | Whether only the new view draws it, so it fades in. |
+| `gap` | `gap?: GlideGapPlace \| undefined` | For an arrival in a list, the gap it grows into (`glideGaps`): drawn whole, shown through a widening window (`glideGapInset`). |
 | `key` | `key: K` | The block that moves. |
 | `offset` | `offset: Point` | Where it starts, CSS px from where the new view puts it, relative to the block it sits in. |
 | `opens` | `opens: boolean` | Whether it arrives out of the fold that stood for it. |
@@ -5432,8 +5523,8 @@ planGlide<K>(items: Iterable<GlideItem<K>>): GlidePlan<K>
 ```
 
 How a page moves from one view to the next: each block both views draw from where it was (`was`) to where it is
-(`now`), and each block only the new view draws fading in, from the fold that stood for it (`from`) where there was
-one. A block moves with the block it sits in, so only what moves within its parent gets a step of its own: an item
+(`now`), and each block only the new view draws growing into the gap its neighbors open (`gap`), or else fading in,
+from the fold that stood for it (`from`) where there was one. A block moves with the block it sits in, so only what moves within its parent gets a step of its own: an item
 shown above a list moves the list's later items, and each carries what it holds. A block that moves itself (`own`)
 is only carried. A block that moves less than
 `glideLeastMovePx` doesn't move. The plan takes as long as its farthest block's travel needs.
@@ -8734,10 +8825,27 @@ The page's blocks as the old view drew them: each element's box, its item, and w
 | `boxes` | `boxes: ReadonlyMap<Element, GlideBox>` | Each element's box. |
 | `children` | `children: ReadonlyMap<Element, ReadonlyArray<Element>>` | The blocks in each block (and the root), in order: a ghost is drawn among stand-ins for its old siblings. |
 | `clips` | `clips: ReadonlySet<Element>` | The blocks that clipped what they held (`overflow`): a ghost is clipped to their old boxes, as it was. |
+| `cuts` | `cuts: ReadonlyMap<Element, GlideCut>` | What a glide's moving clip hid of each block caught growing in or shrinking out (a switch reversed partway). |
 | `folds` | `folds: ReadonlyMap<string, GlideBox>` | The box of the closed fold that presented each item (`data-entity-aliases`), which the item opens out of. |
 | `ids` | `ids: ReadonlyMap<Element, null \| string>` | Each element's `data-entity-id`: an element drawn for another item since is another block. |
+| `leaving` | `leaving: ReadonlyMap<string, { box: GlideBox; cut: GlideCut }>` | Each item a glide was drawing leaving, by its `data-entity-id`, where it was drawn and what of it showed: an item the next view draws again starts from there, not from nothing. |
 | `opacities` | `opacities: ReadonlyMap<Element, number>` | How present each block was drawn: its opacity, as it was then, times that of each block it sat in. |
 | `parents` | `parents: ReadonlyMap<Element, Element>` | The element each block sat in, a block without a box (`display: contents`) included: what a block the new view drops is drawn leaving under (`drawGhosts`). |
+
+### `GlideCut`
+
+```ts
+interface GlideCut
+```
+
+How much of a block a glide's clip hides at each side, on screen, CSS px: 0 where it hides nothing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `bottom` | `bottom: number` | Hidden from its bottom edge. |
+| `left` | `left: number` | Hidden from its left edge. |
+| `right` | `right: number` | Hidden from its right edge. |
+| `top` | `top: number` | Hidden from its top edge. |
 
 ### `GraphAnchor`
 
@@ -9424,8 +9532,9 @@ playGlide(root: Element, captured: GlideCapture): void
 ```
 
 Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
-box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
-it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
+box to its new one, and, in a list, each block only one view draws with its neighbors, growing into or shrinking out
+of the gap they open or close (`gapPlaces`); elsewhere, each block only the new view draws fades in where it goes, or
+out of the fold that presented it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
 its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity.
 The animations carry `viewChangeAnimationId`, so a check can wait for them. While they play, the browser's scroll
 anchoring leaves the page where the glide measured it.

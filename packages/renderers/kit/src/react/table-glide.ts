@@ -101,7 +101,8 @@ export function tableReveals(
   const boxes = new Map(items.map(item => [item.key, item.now]))
   const mixes = glideMixes(duration)
   for (const step of steps) {
-    if (!step.arrives || step.opens) continue
+    // One that grows into the gap its neighbors open is inside them, so the box, which holds them, holds it.
+    if (!step.arrives || step.opens || step.gap) continue
     const clip = growing.find(({scroll}) => scroll !== step.key && scroll.contains(step.key))
     const box = boxes.get(step.key)
     if (!clip || !box) continue

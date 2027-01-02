@@ -5,8 +5,8 @@ import {fileURLToPath} from 'node:url'
 /**
  * The page's glide across a switch between Changes and All (`useScopeGlide`) moves only what is its own: it waits for
  * every part still drawing the new scope, even one that starts as another finishes, stops under reduced motion, and
- * leaves a drawing that moves its own view (`ownViewChange`) to its own move. A block only the old scope drew fades out
- * where it was, drawn by the glide once the page has dropped it.
+ * leaves a drawing that moves its own view (`ownViewChange`) to its own move. A block only the old scope drew leaves with
+ * its neighbors, drawn by the glide once the page has dropped it.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 
@@ -187,7 +187,7 @@ for (const scale of [0.75, 1, 1.25]) {
   })
 }
 
-test('a block only the old scope drew fades out where it was, then is gone', async ({page}) => {
+test('a block only the old scope drew leaves with its neighbors, shrinking out of the gap they close, then is gone', async ({page}) => {
   const was = await page.evaluate(() => document.getElementById('leaves')?.getBoundingClientRect().top ?? Number.NaN)
   await switchToChanges(page)
   // Read in the task that draws the new scope, and a frame later: the page has dropped it; the glide draws it leaving.
@@ -196,18 +196,30 @@ test('a block only the old scope drew fades out where it was, then is gone', asy
       const drawn = document.querySelector('[data-projections-glide-ghosts] [data-entity-id="leaves"]')
       if (!drawn) return undefined
       const animations = drawn.getAnimations()
+      // How much of it shows: its height less what its clip hides at its top and bottom.
+      const [top = 0, , bottom = top] = /inset\(([^)]*)\)/u
+        .exec(getComputedStyle(drawn).clipPath)?.[1]
+        ?.split(' ')
+        .map(Number.parseFloat) ?? [0]
+      const {height} = drawn.getBoundingClientRect()
       return {
         top: drawn.getBoundingClientRect().top,
+        shown: height - Math.max(0, top) - Math.max(0, bottom),
+        height,
         opacity: Number(getComputedStyle(drawn).opacity),
         id: drawn.id,
         inert: drawn.closest('[inert]') !== null,
         animations: animations.length,
+        clips: animations.some(
+          animation =>
+            animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some(frame => typeof frame.clipPath === 'string'),
+        ),
       }
     }
     globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
     const first = ghost()
     // Read once the glide has stepped a third of its way, frame by frame, however few frames a slow machine paints in
-    // a given time: by then it is fading.
+    // a given time: by then it is shrinking.
     const [animation] = document.querySelector('[data-projections-glide-ghosts] [data-entity-id="leaves"]')?.getAnimations() ?? []
     const third = Number(animation?.effect?.getTiming().duration) / 3
     await new Promise<void>(resolve => {
@@ -223,9 +235,13 @@ test('a block only the old scope drew fades out where it was, then is gone', asy
   expect(start, 'drawn leaving').toBeDefined()
   expect(Math.abs((start?.top ?? Number.NaN) - was), 'where it was').toBeLessThan(2)
   expect(start?.opacity, 'whole as the move starts').toBeGreaterThan(0.99)
+  expect(Math.abs((start?.shown ?? 0) - (start?.height ?? Number.NaN)), 'all of it shows as the move starts').toBeLessThan(1)
   expect(start?.id, 'not the page’s own element').toBe('')
   expect(start?.inert, 'out of reach of focus and pointer').toBe(true)
-  expect(later?.opacity ?? 0, 'fading on the way').toBeLessThan(0.99)
+  expect(later?.opacity, 'drawn whole on the way, not faded where it was').toBeGreaterThan(0.99)
+  // Its run shows through a window that closes from the run's middle, which reaches it in its own time.
+  expect(later?.clips, 'shown through a window that closes with the gap').toBe(true)
+  expect(Math.abs((later?.top ?? was) - was), 'moving with its neighbors').toBeGreaterThan(1)
   await expect(page.locator('[data-projections-glide-ghosts]'), 'gone once the glide ends').toHaveCount(0, {timeout: 5000})
 })
 
@@ -262,7 +278,7 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
       named: document.querySelectorAll('[data-renderer="glide"]').length,
       ownClip: ownClip ? [getComputedStyle(ownClip).clipPath, getComputedStyle(ownClip).maskSize] : undefined,
       leaves: leaves ? getComputedStyle(leaves).color : undefined,
-      clipped: clipped ? getComputedStyle(clipped).clipPath : undefined,
+      clipped: clipped ? getComputedStyle(clipped).maskSize : undefined,
       moded: moded ? getComputedStyle(moded).color : undefined,
       wrapped: ghost('wrapped') !== null,
       shrunk: shrunk?.width,
@@ -275,7 +291,8 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
   expect(was.striped?.background, 'striped as the second of its list').toBe('rgb(200, 0, 0)')
   expect(ghosts.striped, 'still the second of its list').toBe('rgb(200, 0, 0)')
   expect(ghosts.faint, 'no more present than it was').toBeLessThanOrEqual(0.51)
-  expect(ghosts.clipped, 'clipped as what it sat in clipped it').toContain('150px')
+  // Leaving with its neighbors, it moves: clipped by a mask, which stays with what clipped it.
+  expect(ghosts.clipped, 'clipped as what it sat in clipped it').toBe('50px 20px')
   expect(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
   expect(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
   expect(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')
@@ -308,24 +325,32 @@ test('what leaves keeps what it refers to inside it, and a block inside a scaled
   expect(Math.abs((ghost.part ?? 0) - (was ?? Number.NaN)), 'drawn as wide as it was').toBeLessThan(1)
 })
 
-test('a block closing into its fold is clipped where what held it clipped it, however far it moves', async ({page}) => {
+test('a block leaving a box that clips it is clipped where that box clips it, however far it moves', async ({page}) => {
+  const holderTop = () =>
+    page.evaluate(() => {
+      const holder = document.querySelector('.page [data-entity-id="folded"]')?.parentElement
+      return holder instanceof HTMLElement ? holder.offsetTop : undefined
+    })
+  const was = (await holderTop()) ?? Number.NaN
   await switchToChanges(page)
-  const frames = await page.evaluate(() => {
+  const {frames, now} = await page.evaluate(() => {
+    const holder = document.querySelector('.page [data-entity-id="folded"]')?.parentElement
     globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
     const ghost = document.querySelector('[data-projections-glide-ghosts] [data-entity-id="folded"]')
     const [animation] = ghost?.getAnimations() ?? []
     const keyframes = animation?.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []
-    return keyframes.map(frame => [String(frame.translate), String(frame.maskPosition)])
+    return {frames: keyframes.map(frame => [String(frame.translate), String(frame.maskPosition)]), now: holder?.offsetTop}
   })
   expect(frames.length, 'drawn leaving').toBeGreaterThan(1)
-  expect(frames[0], 'where it was').toEqual(['0px', '0px 0px'])
-  // The box that held it glides with the page; the ghost moves with it and 20 px further, into its fold. Its mask goes
-  // 20 px up on it, so the clip moves as the box does, not as the ghost does.
+  const [, startY = Number.NaN] = (frames[0]?.[1] ?? '').split(' ').map(Number.parseFloat)
   // Read as numbers: an engine may draw a hair off a whole pixel.
   const [maskX = Number.NaN, maskY = Number.NaN] = (frames.at(-1)?.[1] ?? '').split(' ').map(Number.parseFloat)
+  const [, movedY = Number.NaN] = (frames.at(-1)?.[0] ?? '').split(' ').map(Number.parseFloat)
+  expect(movedY, 'it moves, with its neighbors').not.toBe(0)
+  // The box that held it glides with the page; the ghost moves its own way. Its mask moves against the ghost as far as
+  // the ghost moves past the box, so the clip stays with the box.
   expect(maskX, 'the clip moving with what made it, across').toBeCloseTo(0, 2)
-  expect(maskY, 'the clip moving with what made it, down').toBeCloseTo(-20, 2)
-  expect(frames.at(-1)?.[0], 'into its fold').not.toBe('0px')
+  expect(maskY - startY, 'the clip moving with what made it, down').toBeCloseTo((now ?? Number.NaN) - was - movedY, 1)
 })
 
 test('past the limit of blocks drawn leaving, those in view are drawn first', async ({page}) => {
@@ -333,7 +358,7 @@ test('past the limit of blocks drawn leaving, those in view are drawn first', as
   await switchToChanges(page)
   const near = await page.evaluate(() => {
     globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}, many: true})
-    // Drawn leaving: a copy of it that fades out, not a hidden stand-in for its place.
+    // Drawn leaving: a copy of it that leaves, not a hidden stand-in for its place.
     return (document.querySelector('[data-projections-glide-ghosts] [data-entity-id="near"]')?.getAnimations().length ?? 0) > 0
   })
   expect(near, 'the block in view, after 400 out of it, is drawn leaving').toBe(true)
@@ -349,7 +374,7 @@ test('a page with more elements than a glide measures still glides each item, bo
     return (document.querySelector('[data-projections-glide-ghosts] [data-entity-id="leaves"]')?.getAnimations().length ?? 0) > 0
   }, drawn(true))
   expect(await playing(page, 'block'), 'glides to Changes').toBe(1)
-  expect(leaving, 'what only All drew fades out').toBe(true)
+  expect(leaving, 'what only All drew leaves').toBe(true)
   // Landed, so the switch back starts from Changes: an engine that hasn't drawn a frame of the glide still draws the
   // block where All had it, with nowhere to move.
   await page.evaluate(() => {
@@ -357,7 +382,8 @@ test('a page with more elements than a glide measures still glides each item, bo
   })
   await page.evaluate(() => globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null}))
   // The striped list held no item in Changes, so the glide measured it without what it holds, room allowing; in All it
-  // holds one again, which fades in, while what it held in both stays, the row below gliding down to make room.
+  // holds one again, which grows into the room its neighbors open, while what it held in both stays, the row below
+  // gliding down to make room.
   const back = await page.evaluate(all => {
     globalThis.scopeGlide.render(all)
     const list = document.querySelector('.page .striped')
@@ -369,20 +395,20 @@ test('a page with more elements than a glide measures still glides each item, bo
         ) ?? false
     const late = document.querySelector('.page .late')
     return {
-      late: plays(late?.querySelector('[data-entity-id="late"]'), 'opacity'),
+      late: plays(late?.querySelector('[data-entity-id="late"]'), 'clipPath'),
       // Each row the late list held in Changes, pushed down a row by the item at its top: whether it moves or fades.
       lateRows: [...(late?.querySelectorAll('li:not([data-entity-id])') ?? [])].filter(
         item => plays(item, 'opacity') || plays(item, 'translate'),
       ).length,
-      returning: plays(list?.querySelector('[data-entity-id="striped"]'), 'opacity'),
+      returning: plays(list?.querySelector('[data-entity-id="striped"]'), 'clipPath'),
       kept: [...(list?.querySelectorAll('li:not([data-entity-id])') ?? [])].map(item => [plays(item, 'opacity'), plays(item, 'translate')]),
     }
   }, drawn(false))
   expect(await playing(page, 'block'), 'glides back to All').toBe(1)
-  expect(back.returning, 'what the list holds again fades in').toBe(true)
+  expect(back.returning, 'what the list holds again grows in').toBe(true)
   // The crowd left too little room to look inside the late list in Changes, so it was measured whole: the item All
-  // gives it fades in, and what it held moves with it, neither fading in nor moving on its own.
-  expect(back.late, 'the item the list measured whole gains fades in').toBe(true)
+  // gives it grows in, and what it held moves with it, neither growing in nor moving on its own.
+  expect(back.late, 'the item the list measured whole gains grows in').toBe(true)
   expect(back.lateRows, 'what that list held moves with it').toBe(0)
   expect(back.kept, 'what the list held in both stays, the row below it gliding down').toEqual([
     [false, false],
@@ -406,7 +432,7 @@ test('a switch reversed mid-fade takes away the ghost of what comes back, and on
   expect(drawn.regioned, 'an item in a region drawn leaving, drawn once').toBe(1)
 })
 
-test('a block drawn leaving stays gone once its fade ends, until the glide takes it away', async ({page}) => {
+test('a block drawn leaving stays gone once it has left, until the glide takes it away', async ({page}) => {
   await switchToChanges(page)
   const ended = await page.evaluate(async () => {
     globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
@@ -414,11 +440,16 @@ test('a block drawn leaving stays gone once its fade ends, until the glide takes
     const [animation] = drawn?.getAnimations() ?? []
     if (!drawn || !animation) return undefined
     await animation.finished
-    // Read as soon as its fade ends, before the glide removes it: a frame drawn now would draw it so.
-    return {opacity: Number(getComputedStyle(drawn).opacity), drawn: drawn.isConnected}
+    // Read as soon as it has left, before the glide removes it: a frame drawn now would draw it so.
+    const [top = 0, , bottom = top] = /inset\(([^)]*)\)/u
+      .exec(getComputedStyle(drawn).clipPath)?.[1]
+      ?.split(' ')
+      .map(Number.parseFloat) ?? [0]
+    const shown = drawn.getBoundingClientRect().height - Math.max(0, top) - Math.max(0, bottom)
+    return {opacity: Number(getComputedStyle(drawn).opacity), shown, drawn: drawn.isConnected}
   })
   expect(ended, 'drawn leaving').toBeDefined()
-  expect(ended?.drawn ? ended.opacity : 0, 'gone, not whole again').toBe(0)
+  expect(ended?.drawn && ended.shown > 0.5 ? ended.opacity : 0, 'gone, not whole again').toBe(0)
 })
 
 test('a scope that arrives before the page is first painted lands at once', async ({page}) => {

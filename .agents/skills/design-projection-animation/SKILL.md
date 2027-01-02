@@ -29,7 +29,11 @@ guide. Read them, and the code they name in `packages/renderers/kit/src/`
   its relationships before closing the gap. Keep connected changes in one step
   when splitting them would show a state that never existed.
 - Keep stable identities where they are. An entering item fades or scales in at
-  its destination; it never travels from an unrelated origin.
+  its destination; it never travels from an unrelated origin. In a list or
+  table, a row at one end only (a fold row included) travels with its neighbors
+  instead, growing into or shrinking out of their gap, and never stands still
+  while rows slide across it
+  ([rows travel with their neighbors](../../../docs/guides/renderer-kit-scope-switches.md#rows-travel-with-their-neighbors)).
 - Route at the cards' positions at the **same** progress. Check shaft,
   arrowhead, tail and emphasis together; a route between overlapping cards is
   wrong however good the router is.

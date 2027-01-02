@@ -10,6 +10,19 @@ extension Request {
         try RepositoryPaths.join(project, relative)
     }
 
+    /// `declared`, a path the definition declares (an input naming a file or folder to read), as a path in the project
+    /// to read it by, with its `.` and `..` steps resolved by their text: it may leave the project, never the
+    /// repository. Read a file the revision lists by its path as listed instead, which may hold a `\` where the
+    /// system allows one.
+    ///
+    /// - Throws: ``ExtractorInputError`` when it holds a `\`, on every system, saying to use `/`
+    ///   (``RepositoryPaths/declared(_:)``), or when it is absolute or climbs above the repository.
+    public func declaredPath(_ declared: String) throws -> String {
+        try RepositoryPaths.declared(declared)
+        _ = try repositoryPath(declared)
+        return RepositoryPaths.lexical(declared)
+    }
+
     /// Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories
     /// alone, never a symlink, and existing unless `allowMissing`. Use it for a directory to run a tool in; read files
     /// with ``readBytes(_:maxBytes:)`` or ``readText(_:)``.

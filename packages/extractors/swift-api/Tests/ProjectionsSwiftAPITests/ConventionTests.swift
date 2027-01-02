@@ -125,6 +125,9 @@ import Testing
             (".", .imported("nope"), ["Ledger", ""], ["symbolGraphPath": "nope", "modules": ["Ledger", ""]]),
             ("nope", .dumped(swift: "", scratch: nil), nil, ["packagePath": "nope", "swiftPath": ""]),
             (".", .dumped(swift: "swift", scratch: ""), nil, ["scratchPath": ""]),
+            // A declared path separates its folders with `/` alone, on every system.
+            ("Packages\\Ledger", .dumped(swift: "swift", scratch: nil), nil, ["packagePath": "Packages\\Ledger"]),
+            (".", .imported("graphs\\out"), nil, ["symbolGraphPath": "graphs\\out"]),
         ]
         for (package, graphs, modules, inputs) in cases {
             let byHand = run(try request(root: scratch.path, inputs: ["symbolGraphPath": "graphs"], files: [])) { _ in
@@ -143,5 +146,10 @@ import Testing
             #expect(summary == fromInputs.summary, "\(inputs)")
             #expect(first == fromInputs.first, "\(inputs)")
         }
+        let backslash = #expect(throws: ExtractorFailure.self) {
+            try Options(definition: ["inputs": ["packagePath": "Packages\\Ledger"]])
+        }
+        #expect(
+            backslash?.first?.message == "Use / to separate the folders of a declared path, not \\: Packages\\Ledger")
     }
 }

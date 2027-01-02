@@ -37,16 +37,19 @@ struct Subject {
     }
 
     /// An anchor as the extraction names it: without a leading `./` or a trailing `/`; `""` for the project itself,
-    /// which only a path anchor may name.
+    /// which only a path anchor may name. One that holds a `\` is refused, as every declared path is
+    /// (``RepositoryPaths/declared(_:)``), and so is one that starts at a root; its `..` steps may leave the project,
+    /// never the repository (``anchorPath(_:_:project:)``).
     static func anchorName(_ anchor: String, glob: Bool) throws -> String {
         let invalid = ProtocolError(Words.say(Messages.anchorInvalid, ["anchor": Words.quoted(anchor)]))
+        if let refusal = RepositoryPaths.backslashRefusal(anchor) {
+            throw ProtocolError(refusal)
+        }
         if anchor.allSatisfy(\.isWhitespace) {
             throw invalid
         }
-        if anchor.startsExactly(with: "/")
-            || anchor.exactSplit(where: { $0 == "/" }).contains(where: { $0.isExactly("..") })
-        {
-            throw ProtocolError(Words.say(Messages.anchorOutsideProject, ["anchor": Words.quoted(anchor)]))
+        if anchor.startsExactly(with: "/") {
+            throw outsideProject(anchor)
         }
         // Trimmed by bytes: Swift reads a `/` and a combining mark after it as one character.
         var name = anchor
@@ -63,6 +66,40 @@ struct Subject {
         } else {
             return ""
         }
+    }
+
+    /// The glob anchor `pattern` as the extraction names it (``anchorName(_:glob:)``), with its `.` and `..` steps
+    /// resolved by their text (``RepositoryPaths/globPattern(_:)``): an error when it climbs above the repository from
+    /// the project `project`, or resolves to nothing. It is checked as written first, so a step a `..` drops
+    /// (`bad\0/../*.swift`) can't hide a `\` or a NUL.
+    static func globAnchor(_ pattern: String, project: String) throws -> String {
+        let name = try anchorName(pattern, glob: true)
+        let invalid = ProtocolError(Words.say(Messages.anchorInvalid, ["anchor": Words.quoted(pattern)]))
+        if pattern.unicodeScalars.contains("\0") {
+            throw invalid
+        }
+        guard RepositoryPaths.dotSteps(pattern) else { return name }
+        let resolved = RepositoryPaths.globPattern(pattern)
+        _ = try anchorPath(pattern, resolved, project: project)
+        if resolved.isEmpty {
+            throw invalid
+        }
+        return resolved
+    }
+
+    /// The anchor `name`, as `anchor` gave it, as a repository-relative path from the project `project`, read by its
+    /// text: `.` steps drop and each `..` climbs one folder, out of the project if it must; one that climbs above the
+    /// repository, or is rooted once its leading `./` is dropped (`.//a`), is an error.
+    static func anchorPath(_ anchor: String, _ name: String, project: String) throws -> String {
+        let path = RepositoryPaths.lexical(project + "/" + name)
+        if name.startsExactly(with: "/") || path.isExactly("..") || path.startsExactly(with: "../") {
+            throw outsideProject(anchor)
+        }
+        return path
+    }
+
+    private static func outsideProject(_ anchor: String) -> ProtocolError {
+        ProtocolError(Words.say(Messages.anchorOutsideProject, ["anchor": Words.quoted(anchor)]))
     }
 
     /// `extraction`, normalized, with the anchors it lacks added to its `missingInputs` when none of those checked

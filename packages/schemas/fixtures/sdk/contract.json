@@ -618,7 +618,7 @@
         "go": {"gap":"not yet (#1787)"},
         "dotnet": {"gap":"not yet (#1787)"},
         "java": {"gap":"not yet (#1787)"},
-        "swift": {"gap":"not yet (#1787)"},
+        "swift": ["Request.declaredPath()"],
         "elixir": {"gap":"not yet (#1787)"},
         "php": {"gap":"not yet (#1787)"},
         "ruby": {"gap":"not yet (#1787)"}

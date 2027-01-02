@@ -110,9 +110,15 @@ public struct Options: Hashable, Sendable {
         func nonempty(_ value: String, _ label: String, _ summary: String) throws {
             _ = try invalid(summary) { try text(.string(value), label) }
         }
+        // A declared path separates its folders with `/` alone, on every system.
+        func declared(_ value: String, _ summary: String) throws {
+            try invalid(summary) { try RepositoryPaths.declared(value) }
+        }
         try nonempty(package, "inputs.packagePath", packagePath)
+        try declared(package, packagePath)
         if case .imported(let path) = graphs {
             try nonempty(path, "inputs.symbolGraphPath", symbolGraphPath)
+            try declared(path, symbolGraphPath)
         }
         for module in modules ?? [] {
             try nonempty(module, "inputs.modules", modulesInput)

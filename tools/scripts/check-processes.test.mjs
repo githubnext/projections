@@ -115,6 +115,27 @@ test('an attribute in a comment or a string compiles nothing out', () => {
   assert.deepEqual(findings(['#![cfg(test)]', after].join('\n'), rust), [])
 })
 
+test("an inner attribute compiles only the block it's in for tests, or at the file's level the file", () => {
+  const text = [
+    'fn before() { Command::new("a"); }', // 1
+    'mod helpers {', // 2
+    '    #![cfg(test)]', // 3
+    '    fn fixture() { Command::new("b"); }', // 4
+    '}', // 5
+    'fn between() { Command::new("c"); }', // 6
+    'mod outer {', // 7
+    '    fn kept() { Command::new("d"); }', // 8
+    '    mod inner {', // 9
+    '        #![cfg(all(test, unix))]', // 10
+    '        fn fixture() { Command::new("e"); }', // 11
+    '    }', // 12
+    '    fn also_kept() { Command::new("f"); }', // 13
+    '}', // 14
+    'fn after() { Command::new("g"); }', // 15
+  ].join('\n')
+  assert.deepEqual(findings(text, rust), [1, 6, 8, 13, 15])
+})
+
 test("the CLI's Rust sources are read, and code outside it is not", () => {
   assert.equal(rust.read('packages/cli/src/doctor/go.rs'), true)
   assert.equal(rust.read('packages/cli/src/runtime/process.rs'), true)

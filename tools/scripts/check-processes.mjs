@@ -103,14 +103,15 @@ export function rustWithoutTests(text) {
   const kept = [...lines]
   let covered = -1
   // Read as code: an attribute in a comment or a string compiles nothing out.
-  for (const {line, open, inner} of cfgAttributes(lines)) {
+  for (const {line, open, inner, scope} of cfgAttributes(lines)) {
     if (line <= covered) continue
     const close = closing(lines, open, '(', ')')
     if (!testCondition.test(between(lines, open, close))) continue
-    // An inner attribute (`#![cfg(test)]`) compiles the whole file only for tests.
-    if (inner) return lines.map(() => '').join('\n')
-    covered = itemEnd(lines, {line: close.line, column: close.column + 1})
-    for (let blank = line; blank <= Math.min(covered, lines.length - 1); blank++) kept[blank] = ''
+    // An inner attribute (`#![cfg(test)]`) compiles the block it's in only for tests, or at the file's level, the file.
+    if (inner && !scope) return lines.map(() => '').join('\n')
+    const from = scope?.from ?? line
+    covered = scope?.to ?? itemEnd(lines, {line: close.line, column: close.column + 1})
+    for (let blank = from; blank <= Math.min(covered, lines.length - 1); blank++) kept[blank] = ''
   }
   return kept.join('\n')
 }

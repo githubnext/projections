@@ -1,5 +1,6 @@
 // The `cfg` attributes of Rust source, from the tokens of ci-rust-tokens.ts, for ci-guards.ts and
 // tools/scripts/check-processes.mjs: read as code, so never one in a comment or a string.
+import {closing} from './ci-rust-brackets.ts'
 import {tokens, type Place} from './ci-rust-tokens.ts'
 
 /** A `cfg` attribute that starts its line: where its condition's `(` is, and whether it's an inner one (`#![cfg(…)]`). */
@@ -8,6 +9,11 @@ export interface CfgAttribute {
   line: number
   open: Place
   inner: boolean
+  /**
+   * For an inner attribute, the lines (from 0) of the block it applies to, from its `{` to its `}`: an inline module's
+   * or a function's. `undefined` for one at the file's level, which applies to the whole file, and for an outer one.
+   */
+  scope?: {from: number; to: number}
 }
 
 /** The tokens that start an outer (`#[cfg(`) or inner (`#![cfg(`) `cfg` attribute, after its `#`. */
@@ -21,13 +27,20 @@ const innerCfg = ['!', '[', 'cfg', '(']
 export function cfgAttributes(lines: readonly string[]): CfgAttribute[] {
   const all = [...tokens(lines, {line: 0, column: 0})]
   const found: CfgAttribute[] = []
+  // The braces open at each token: the innermost is the block an inner attribute there applies to.
+  const braces: Place[] = []
   for (const [index, token] of all.entries()) {
+    if (token.text === '{') braces.push(token)
+    else if (token.text === '}') braces.pop()
     if (token.text !== '#' || lines[token.line]?.search(/\S/u) !== token.column) continue
     const follows = (expected: readonly string[]) => expected.every((text, offset) => all[index + 1 + offset]?.text === text)
     const inner = follows(innerCfg)
     if (!inner && !follows(outerCfg)) continue
     const open = all[index + (inner ? innerCfg.length : outerCfg.length)]
-    if (open) found.push({line: token.line, open: {line: open.line, column: open.column}, inner})
+    if (!open) continue
+    const block = inner ? braces.at(-1) : undefined
+    const scope = block && {from: block.line, to: closing(lines, block, '{', '}').line}
+    found.push({line: token.line, open: {line: open.line, column: open.column}, inner, ...(scope && {scope})})
   }
   return found
 }

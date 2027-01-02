@@ -28,10 +28,15 @@ function guards(text: string): {whole: boolean; items: Range[]} {
   if (goBuild.test(lines.slice(0, goBuildLines).join('\n'))) return {whole: true, items: []}
   const items: Range[] = []
   // Read as code: an attribute in a comment or a string guards nothing.
-  for (const {line: index, open, inner} of cfgAttributes(lines)) {
+  for (const {line: index, open, inner, scope} of cfgAttributes(lines)) {
     const end = closing(lines, open, '(', ')')
     if (!osTerm.test(lines.slice(index, end.line + 1).join('\n'))) continue
-    if (inner) return {whole: true, items: []}
+    // An inner guard covers the block it's in (an inline module's), or at the file's level, the file.
+    if (inner && !scope) return {whole: true, items: []}
+    if (scope) {
+      items.push({from: scope.from + 1, to: scope.to + 1})
+      continue
+    }
     items.push({from: index + 1, to: itemEnd(lines, {line: end.line, column: end.column + 1}) + 1})
   }
   return {whole: false, items}

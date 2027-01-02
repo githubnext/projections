@@ -138,21 +138,21 @@ extension ScopeGlob {
                 case "[":
                     try characterClass()
                 case "{":
+                    // Past `maxAlternatesDepth` groups, every one counted, the runner's matcher doesn't compile the
+                    // glob.
+                    guard alternates.count < ScopeGlob.maxAlternatesDepth else { throw Unparsed() }
                     alternates.append(branches.count)
                     branches.append([])
                 case "}":
                     guard let start = alternates.popLast() else { throw Unparsed() }
                     let held = Array(branches[start...])
                     branches.removeSubrange(start...)
-                    // Computed once, as each group closes: a group that writes nothing keeps nothing, so
-                    // alternatives nested however deeply never build a deep tree.
-                    let inner = held.lazy.flatMap { $0 }.map(\.depth).max() ?? 0
+                    // Computed once, as each group closes: a group that writes nothing keeps nothing.
                     let writes = held.contains { branch in !branch.allSatisfy(\.isEmpty) }
-                    guard !writes || inner < ScopeGlob.maxAlternatesDepth else { throw Unparsed() }
                     push(
                         writes
-                            ? .alternates(held, depth: inner + 1, nesting: ScopeGlob.alternatesNesting(held))
-                            : .alternates([], depth: 0, nesting: 0))
+                            ? .alternates(held, writes: true, nesting: ScopeGlob.alternatesNesting(held))
+                            : .alternates([], writes: false, nesting: 0))
                 case "," where !alternates.isEmpty:
                     branches.append([])
                 case "\\":

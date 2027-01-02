@@ -110,7 +110,7 @@ pub fn valid(path: &str) -> bool {
 
 /// A scope's glob as a matcher: `*` and `?` stay within one path segment, `**` spans any. `None` for a glob that
 /// doesn't compile, which then names only the path it is, as one whose alternatives nest past
-/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`] (globset would panic compiling some of those).
+/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`] (globset 0.4.22 doesn't parse those).
 pub fn matcher(glob: &str) -> Option<GlobMatcher> {
     projections_extractor_sdk::runner_globs::matcher(glob)
 }
@@ -405,7 +405,7 @@ mod tests {
         let deepest = [Entry::Declared(deepest)];
         assert_eq!(expand(&deepest, &files), strings(&["a", "x"]));
         assert!(within(&deepest, "x/y.txt"));
-        // One deeper, globset would panic compiling it: a definition can't declare it, and it matches only itself.
+        // One deeper, globset 0.4.22 doesn't parse it: a definition can't declare it, and it matches only itself.
         let past = nested(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH + 1);
         assert!(!valid(&past));
         let entry = [Entry::Declared(past.clone())];

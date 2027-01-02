@@ -10,9 +10,9 @@ _GLOB_CHARACTERS = frozenset("*?[{")
 # that directory: `notes/**`, `packages/*` and `src/**/*` each hold anything inside theirs.
 _COVERING_ENDINGS = ("/**/*", "/**", "/*")
 
-# The deepest that alternatives which write something may nest: the runner's matcher writes each as two nested levels
-# of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
-_MAX_ALTERNATES_DEPTH = 124
+# The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob whose
+# groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
+_MAX_ALTERNATES_DEPTH = 99
 
 # The deepest a glob's regular expression may nest: regex-syntax's limit, which the runner's matcher keeps. It counts a
 # level for each group, alternation, sequence of more than one item, repetition and bracketed class, and for a class's
@@ -87,9 +87,6 @@ class _Parser:
         self.current = None
         self.branches = [[]]
         self.alternates = []
-        # Each open group of alternatives: the deepest group that writes something closed inside it, and whether
-        # anything does.
-        self.groups = []
 
     def bump(self):
         self.previous = self.current
@@ -181,22 +178,9 @@ class _Parser:
         if ord(end) < ord(span[0]):
             raise _Unparsed()
 
-    def close_group(self):
-        """Closes the innermost group: one whose branches write something nests a level deeper than its deepest, and
-        past _MAX_ALTERNATES_DEPTH the runner's matcher doesn't compile the glob."""
-        inner, writes = self.groups.pop()
-        if not writes:
-            return
-        if inner >= _MAX_ALTERNATES_DEPTH:
-            raise _Unparsed()
-        if self.groups:
-            self.groups[-1] = [max(self.groups[-1][0], inner + 1), True]
-
     def parse(self):
         character = self.bump()
         while character is not None:
-            if self.groups and character not in "{},":
-                self.groups[-1][1] = True
             if character == "?":
                 self.push(("any",))
             elif character == "*":
@@ -204,13 +188,14 @@ class _Parser:
             elif character == "[":
                 self.character_class()
             elif character == "{":
+                # Past _MAX_ALTERNATES_DEPTH groups, every one counted, the runner's matcher doesn't compile the glob.
+                if len(self.alternates) >= _MAX_ALTERNATES_DEPTH:
+                    raise _Unparsed()
                 self.alternates.append(len(self.branches))
                 self.branches.append([])
-                self.groups.append([0, False])
             elif character == "}":
                 if not self.alternates:
                     raise _Unparsed()
-                self.close_group()
                 start = self.alternates.pop()
                 branches = self.branches[start:]
                 del self.branches[start:]

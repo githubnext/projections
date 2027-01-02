@@ -8,10 +8,10 @@ export const HEX_RADIX = 16
 /** The values a byte takes, which a scope glob's class picks among. */
 export const BYTE_VALUES = 256
 /**
- * The deepest that a scope glob's alternatives which write something may nest: the runner's matcher writes each as two
- * nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
+ * The deepest that a scope glob's alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses
+ * a glob whose groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
  */
-export const MAX_ALTERNATES_DEPTH = 124
+export const MAX_ALTERNATES_DEPTH = 99
 /**
  * The deepest a scope glob's regular expression may nest in the runner's matcher: regex-syntax's limit, which globset's
  * regex compiler keeps. A sequence, class or star inside alternatives nests a level more, so a glob within

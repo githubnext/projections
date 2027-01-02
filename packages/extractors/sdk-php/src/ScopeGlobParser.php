@@ -13,24 +13,16 @@ namespace GitHubNext\Projections\Extractor;
 final class ScopeGlobParser
 {
     /**
-     * The deepest that alternatives which write something may nest: the runner's matcher writes each as two nested
-     * levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
+     * The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a glob
+     * whose groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
      */
-    private const MAX_ALTERNATES_DEPTH = 124;
+    private const MAX_ALTERNATES_DEPTH = 99;
 
     /** The glob's tokens as globset parses them, each a list of a kind and its parts. */
     private array $branches = [[]];
 
     /** Where each open `{`'s alternatives start among the branches. */
     private array $alternates = [];
-
-    /**
-     * Each open group of alternatives: the deepest group that writes something closed inside it, and whether anything
-     * does.
-     *
-     * @var list<array{int, bool}>
-     */
-    private array $groups = [];
 
     /** The glob's characters, and where the parser is in them. */
     private array $characters;
@@ -196,36 +188,11 @@ final class ScopeGlobParser
         return $point;
     }
 
-    /**
-     * Closes the innermost group, false when the runner's matcher doesn't compile the glob: one whose branches write
-     * something nests a level deeper than its deepest, and none may nest past MAX_ALTERNATES_DEPTH.
-     */
-    private function closeGroup(): bool
-    {
-        [$inner, $writes] = array_pop($this->groups);
-        if (!$writes) {
-            return true;
-        }
-        if ($inner >= self::MAX_ALTERNATES_DEPTH) {
-            return false;
-        }
-        $last = array_key_last($this->groups);
-        if ($last !== null) {
-            $this->groups[$last] = [max($this->groups[$last][0], $inner + 1), true];
-        }
-
-        return true;
-    }
-
     /** The glob's tokens, or null when the runner's matcher doesn't compile it. */
     private function tokens(): ?array
     {
         $character = $this->bump();
         while ($character !== null) {
-            $last = array_key_last($this->groups);
-            if ($last !== null && !in_array($character, ['{', '}', ','], true)) {
-                $this->groups[$last][1] = true;
-            }
             if ($character === '?') {
                 $this->push(['any']);
             } elseif ($character === '*') {
@@ -235,11 +202,14 @@ final class ScopeGlobParser
                     return null;
                 }
             } elseif ($character === '{') {
+                // Past MAX_ALTERNATES_DEPTH groups, every one counted, the runner's matcher doesn't compile the glob.
+                if (count($this->alternates) >= self::MAX_ALTERNATES_DEPTH) {
+                    return null;
+                }
                 $this->alternates[] = count($this->branches);
                 $this->branches[] = [];
-                $this->groups[] = [0, false];
             } elseif ($character === '}') {
-                if ($this->alternates === [] || !$this->closeGroup()) {
+                if ($this->alternates === []) {
                     return null;
                 }
                 $start = array_pop($this->alternates);

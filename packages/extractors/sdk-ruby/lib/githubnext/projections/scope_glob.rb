@@ -25,9 +25,9 @@ module GitHubNext
 
       # A glob's tokens, as globset parses them: arrays of a kind and its parts.
       class Parser
-        # The deepest that alternatives which write something may nest: the runner's matcher writes each as two nested
-        # levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
-        MAX_ALTERNATES_DEPTH = 124
+        # The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a
+        # glob whose groups nest 100 deep. Every group counts, even one whose branches write nothing (`{}`, `{,}`).
+        MAX_ALTERNATES_DEPTH = 99
 
         def initialize(glob)
           @characters = glob.chars
@@ -36,15 +36,11 @@ module GitHubNext
           @current = nil
           @branches = [[]]
           @alternates = []
-          # Each open group of alternatives: the deepest group that writes something closed inside it, and whether
-          # anything does.
-          @groups = []
         end
 
         def parse
           character = bump
           until character.nil?
-            @groups.last[1] = true unless @groups.empty? || ["{", "}", ","].include?(character)
             token(character)
             character = bump
           end
@@ -60,10 +56,7 @@ module GitHubNext
           when "?" then push([:any])
           when "*" then star
           when "[" then character_class
-          when "{"
-            @alternates << @branches.length
-            @branches << []
-            @groups << [0, false]
+          when "{" then open_alternates
           when "}" then close_alternates
           when "\\"
             escaped = bump
@@ -79,23 +72,21 @@ module GitHubNext
           end
         end
 
+        # Opens a group: past MAX_ALTERNATES_DEPTH groups, every one counted, the runner's matcher doesn't compile the
+        # glob.
+        def open_alternates
+          raise Unparsed if @alternates.length >= MAX_ALTERNATES_DEPTH
+
+          @alternates << @branches.length
+          @branches << []
+        end
+
         def close_alternates
           raise Unparsed if @alternates.empty?
 
-          close_group
           start = @alternates.pop
           branches = @branches.slice!(start..)
           push([:alternates, branches, Nesting.alternates(branches)])
-        end
-
-        # Closes the innermost group: one whose branches write something nests a level deeper than its deepest, and past
-        # MAX_ALTERNATES_DEPTH the runner's matcher doesn't compile the glob.
-        def close_group
-          inner, writes = @groups.pop
-          return unless writes
-          raise Unparsed if inner >= MAX_ALTERNATES_DEPTH
-
-          @groups[-1] = [[@groups.last[0], inner + 1].max, true] unless @groups.empty?
         end
 
         def bump

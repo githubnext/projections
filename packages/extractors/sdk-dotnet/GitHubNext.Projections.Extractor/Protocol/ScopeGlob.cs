@@ -148,10 +148,16 @@ internal static partial class ScopeGlob
     /// <summary>A glob's tokens, as globset parses them.</summary>
     private sealed class Parser(string glob)
     {
+        /// <summary>
+        /// The deepest that alternatives may nest: the runner's matcher holds globset 0.4.22's limit, which refuses a
+        /// glob whose groups nest 100 deep. Every group counts, even one whose branches write nothing (<c>{}</c>,
+        /// <c>{,}</c>).
+        /// </summary>
+        private const int MaxAlternatesDepth = 99;
+
         private readonly List<string> _characters = Characters(glob);
         private readonly List<List<Token>> _branches = [[]];
         private readonly Stack<int> _alternates = new();
-        private readonly ScopeGlobAlternates _depth = new();
         private int _index;
         private string? _previous;
         private string? _current;
@@ -192,7 +198,6 @@ internal static partial class ScopeGlob
         {
             for (var character = Bump(); character is not null; character = Bump())
             {
-                _depth.Read(character);
                 switch (character)
                 {
                     case "?":
@@ -205,12 +210,16 @@ internal static partial class ScopeGlob
                         Class();
                         break;
                     case "{":
+                        if (_alternates.Count >= MaxAlternatesDepth)
+                        {
+                            throw new UnparsedException();
+                        }
+
                         _alternates.Push(_branches.Count);
                         _branches.Add([]);
-                        _depth.Open();
                         break;
                     case "}":
-                        if (!_alternates.TryPop(out var start) || !_depth.Close())
+                        if (!_alternates.TryPop(out var start))
                         {
                             throw new UnparsedException();
                         }

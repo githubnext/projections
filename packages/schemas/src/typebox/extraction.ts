@@ -339,18 +339,6 @@ export const ExtractionSchema = define(
           uniqueItems: true,
         }),
       ),
-      fluency: Type.Optional(
-        Dictionary(Type.Integer({minimum: 1, maximum: safe}), {
-          propertyNames: {enum: [...domainSchemas, ...vocabularyNames]},
-          description:
-            "How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). " +
-            'It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. ' +
-            'Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.',
-        }),
-      ),
-      unrecorded: Unrecorded(
-        "Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest.",
-      ),
       entities: Type.Array(EntitySchema, {
         maxItems: maxEntities,
         description:
@@ -400,6 +388,19 @@ export const ExtractionSchema = define(
             "The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. " +
             "Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.",
         }),
+      ),
+      // Last, so SDKs whose generated constructors take fields in order keep their positions.
+      fluency: Type.Optional(
+        Dictionary(Type.Integer({minimum: 1, maximum: safe}), {
+          propertyNames: {enum: [...domainSchemas, ...vocabularyNames]},
+          description:
+            "How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for each, which rises as facts are added (each fact's `since`). " +
+            'It knows each fact up to its level unless it lists it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that has facts. ' +
+            'Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.',
+        }),
+      ),
+      unrecorded: Unrecorded(
+        "Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves out: each unknown, never its default, so no item has a value for them. Part of the digest.",
       ),
     },
     {

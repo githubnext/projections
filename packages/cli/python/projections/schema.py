@@ -222,14 +222,6 @@ Extraction = TypedDict(
         # Vocabularies the extraction follows: typed conventions over its schema, such as `dependency-injection/v0` over
         # `architecture/v0`. The engine checks their rules too.
         "vocabularies": list[Literal["dependency-injection/v0", "infrastructure/v0", "runtime-policy/v0", "agentic-workflows/v0", "aspire/v0", "scenarios/v0"]],
-        # How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
-        # each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
-        # it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
-        # has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
-        "fluency": Mapping[str, int],
-        # Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
-        # out: each unknown, never its default, so no item has a value for them. Part of the digest.
-        "unrecorded": list[list[str]],
         # The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at
         # most 250,000.
         "entities": list["Entity"],
@@ -260,6 +252,14 @@ Extraction = TypedDict(
         # match these claims before the item's other `previousIds`, so a claim the projection configures wins over one
         # the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
         "correspondence": Mapping[str, list[str]],
+        # How much of each schema and vocabulary it follows the extractor understands: the fluency level it writes for
+        # each, which rises as facts are added (each fact's `since`). It knows each fact up to its level unless it lists
+        # it in `unrecorded`, and writes no fact above it. Written, it names every schema and vocabulary it follows that
+        # has facts. Omitted: level 1, where a later fact is known only for an item that writes it. Part of the digest.
+        "fluency": Mapping[str, int],
+        # Facts of its fluency the extraction doesn't record for any item, such as those of a stage a pipeline leaves
+        # out: each unknown, never its default, so no item has a value for them. Part of the digest.
+        "unrecorded": list[list[str]],
     },
     total=False,
 )

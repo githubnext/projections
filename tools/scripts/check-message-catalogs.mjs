@@ -1,35 +1,17 @@
 // Checks every owner's message catalogs in this repository (message-catalogs.mjs): errors as `path:line: message`,
 // then the report, each language's messages that fall back to English. Exits 1 on an error.
 // Usage: node tools/scripts/check-message-catalogs.mjs [--json]
-import {execFileSync} from 'node:child_process'
 import {existsSync, readdirSync, readFileSync} from 'node:fs'
 import {basename, dirname, join} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {checkCatalogs, keyLines, reportLines} from './message-catalogs.mjs'
+import {owners, trackedCatalogs, unregisteredCatalogs} from './message-catalog-owners.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const {isLocaleTag} = await import(new URL('../../packages/renderers/sdk/dist/presentation.js', import.meta.url).href)
 
-/**
- * Who owns messages, and where their catalogs are: adding an owner is one entry. `module`: a TypeScript module that
- * exports its English (`english`, the export's name), with each translation a module beside it named after its locale
- * (`messages.fr.ts`, `messages.pt-BR.ts`) whose one export is its catalog; both are read from the workspace's build
- * (its `src` built to `dist`). `directory`: JSON catalogs, one per locale (`en.json`, `fr.json`), English `en.json`.
- */
-const owners = [
-  // The kit takes a blank translation only where blank means something (its `blankable`, in its messages.ts).
-  {owner: 'kit', module: 'packages/renderers/kit/src/messages.ts', english: 'kitMessages', blankable: ['legend.entity-kinds']},
-  {owner: 'host', module: 'packages/host/core/src/messages.ts', english: 'hostMessages'},
-  {owner: 'cli', directory: 'packages/cli/messages'},
-  {owner: 'rules', directory: 'packages/comparators/rules/messages'},
-  {owner: 'extractor-sdks', directory: 'packages/extractors/sdk/messages'},
-]
-
 /** The English of a JSON owner's catalogs. */
 const englishFile = 'en.json'
-
-/** Paths of a test's or a fixture's catalogs, which no owner registers. */
-const testPaths = /(?:^|\/)(?:test|tests|fixtures)\//u
 
 /** The errors found reading the files, before any message is checked. */
 const readErrors = []
@@ -115,17 +97,7 @@ function directoryCatalogs({directory}) {
   return {english: english ?? {file: `${directory}/${englishFile}`, messages: {}}, catalogs}
 }
 
-/** Catalog directories in packages that no owner registers, so the check would never read them. */
-function unregistered() {
-  const listed = execFileSync('git', ['ls-files', '-z', '--', `packages/*/messages/${englishFile}`], {cwd: root, encoding: 'utf8'})
-  const registered = new Set(owners.flatMap(owner => (owner.directory ? [owner.directory] : [])))
-  return listed
-    .split('\0')
-    .filter(path => path && !testPaths.test(path) && !registered.has(dirname(path)))
-    .map(file => ({file, message: 'a catalog no owner in tools/scripts/check-message-catalogs.mjs registers, so nothing checks it'}))
-}
-
-const errors = [...unregistered()]
+const errors = unregisteredCatalogs(trackedCatalogs(root))
 const reports = []
 for (const owner of owners) {
   const read = owner.module ? await moduleCatalogs(owner) : directoryCatalogs(owner)

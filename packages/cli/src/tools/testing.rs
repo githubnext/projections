@@ -33,7 +33,7 @@ pub(super) async fn test(service: &Service, input: &Value) -> Answer {
     // An option only one kind reads, given with a run that leaves that kind out, says so rather than doing nothing.
     for (given, option, kind) in [
         (input["coverage"] == true, "coverage", Kind::Comparators),
-        (input["browser"] == false, "browser", Kind::Renderers),
+        (input.get("browser").is_some(), "browser", Kind::Renderers),
     ] {
         if given && !runs(kind) {
             return Err(Failure(format!(

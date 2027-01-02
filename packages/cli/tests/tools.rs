@@ -330,7 +330,7 @@ async fn read_only_tools_answer_from_the_repository() {
     let refused = call(
         &service,
         "test",
-        json!({"projections": ["deps"], "kinds": ["rules"], "coverage": true}),
+        json!({"projections": ["deps"], "kinds": ["rules"], "coverage": true, "browser": true}),
     )
     .await;
     assert!(refused.error, "{}", refused.text);

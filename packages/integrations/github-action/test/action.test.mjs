@@ -322,22 +322,26 @@ test('on pull_request_target, workflow_run and issue_comment nothing is projecte
   assert.deepEqual(['true', 'yes', 'false', '', undefined].map(trustInputSet), [true, true, false, false, false])
 })
 
-test('a CLI from before 0.17 gets --trust; 0.17 and later, a development build or an unreadable version get none', () => {
-  // Both sides of the line.
+test('with trust: true, a CLI from before 0.17 gets --trust; without it, 0.17 and later, a development build or an unreadable version get none', () => {
+  // Both sides of the line, with trust: true.
   for (const version of ['projections 0.16.4', 'projections 0.9.0', 'projections 0.16.9-rc.1']) {
-    const {trust, note} = legacyTrust(version)
+    const {trust, note} = legacyTrust(version, true)
     assert.equal(trust, true, version)
-    assert.match(note, /predates 0\.17\.0, .*passes --trust to it/u)
+    assert.match(note, /predates 0\.17\.0, .*with trust: true the Action passes --trust to it/u)
+    // Without trust: true (false or unset), an old CLI gets no flag, and the version isn't looked at.
+    assert.deepEqual(legacyTrust(version, false), {trust: false}, version)
   }
   for (const version of ['projections 0.17.0', 'projections 0.17.0-rc.2', 'projections 0.18.3+build.5', 'projections 1.0.0\n']) {
-    assert.deepEqual(legacyTrust(version), {trust: false}, version)
+    assert.deepEqual(legacyTrust(version, true), {trust: false}, version)
+    assert.deepEqual(legacyTrust(version, false), {trust: false}, version)
   }
   // Built from a checkout (build-from-source, this repository's own CI): current, whatever its version says.
-  assert.equal(legacyTrust('projections 0.15.1-dev.615b45a').trust, false)
-  assert.match(legacyTrust('projections 0.15.1-dev.615b45a').note, /development build/u)
+  assert.equal(legacyTrust('projections 0.15.1-dev.615b45a', true).trust, false)
+  assert.match(legacyTrust('projections 0.15.1-dev.615b45a', true).note, /development build/u)
   // Unreadable: treated as current, and the log says why.
   for (const version of ['', undefined, 'unknown', 'projections v0.16.0', 'projections 0.16']) {
-    const {trust, note} = legacyTrust(version)
+    assert.deepEqual(legacyTrust(version, false), {trust: false})
+    const {trust, note} = legacyTrust(version, true)
     assert.equal(trust, false, String(version))
     assert.match(note, /Can't read the CLI's version .*passes no --trust/u)
   }
@@ -356,7 +360,7 @@ test('a CLI from before 0.17 gets --trust; 0.17 and later, a development build o
 })
 
 test(
-  'the collect script passes --trust only to a CLI from before 0.17, by the version the install read or its own probe',
+  'with trust: true, the collect script passes --trust only to a CLI from before 0.17, by the version the install read or its own probe',
   {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
   () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
@@ -365,7 +369,8 @@ test(
     const eventPath = path.join(directory, 'event.json')
     writeFileSync(eventPath, JSON.stringify({after: repeatedSha('d')}))
     /** Runs collect.mjs with a stand-in CLI whose --version prints `probed`, returning its output and each call's arguments. */
-    const run = (probed, installVersion) => {
+    const run = (probed, installVersion, trust = 'true') => {
+      // `unset` leaves INPUT_TRUST out, as a workflow that doesn't name the input.
       const calls = path.join(directory, 'calls.txt')
       writeFileSync(calls, '')
       const standIn = path.join(directory, 'projections')
@@ -382,6 +387,7 @@ test(
           RUNNER_TEMP: directory,
           PROJECTIONS_CLI: standIn,
           ...(installVersion === undefined ? {} : {PROJECTIONS_CLI_VERSION: installVersion}),
+          ...(trust === 'unset' ? {} : {INPUT_TRUST: trust}),
           INPUT_WORKING_DIRECTORY: directory,
           GITHUB_EVENT_NAME: 'push',
           GITHUB_EVENT_PATH: eventPath,
@@ -402,9 +408,16 @@ test(
     assert.deepEqual(probed.calls.length, 2, probed.calls.join('\n'))
     assert.equal(probed.calls[0], '--version')
     assert.match(probed.calls[1], / --trust --in-place$/u)
+    // An old CLI without trust: true, false or unset: no flag.
+    for (const trust of ['false', 'unset']) {
+      const untrusted = run('projections 0.16.2', 'projections 0.16.2', trust)
+      assert.equal(untrusted.calls.length, 1, untrusted.calls.join('\n'))
+      assert.doesNotMatch(untrusted.calls[0], /--trust/u)
+      assert.doesNotMatch(untrusted.stdout, /predates/u)
+    }
     const current = run('projections 0.17.0', 'projections 0.17.0')
     assert.doesNotMatch(current.calls.join('\n'), /--trust/u)
-    assert.doesNotMatch(current.stdout, /--trust/u)
+    assert.doesNotMatch(current.stdout, /^projections .*--trust/mu)
     const unreadable = run('something else', 'something else')
     assert.doesNotMatch(unreadable.calls.join('\n'), /--trust/u)
     assert.match(unreadable.stdout, /Can't read the CLI's version from "something else", .*passes no --trust/u)
@@ -2176,7 +2189,7 @@ test('snapshots: listed IDs, file names, what each projection renders, and where
 })
 
 test(
-  'the snapshot script passes --trust only to a CLI from before 0.17',
+  'with trust: true, the snapshot script passes --trust only to a CLI from before 0.17',
   {skip: process.platform === 'win32' && 'Stands in for the CLI with a /bin/sh script'},
   () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'projections-action-'))
@@ -2187,7 +2200,8 @@ test(
     const standIn = path.join(directory, 'projections')
     writeFileSync(standIn, '#!/bin/sh\necho "projections: no browser" >&2\nexit 1\n')
     chmodSync(standIn, 0o755)
-    const drawn = version => {
+    const drawn = (version, trust = 'true') => {
+      // `unset` leaves INPUT_TRUST out, as a workflow that doesn't name the input.
       const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/snapshot.mjs', import.meta.url))], {
         encoding: 'utf8',
         env: {
@@ -2195,6 +2209,7 @@ test(
           RUNNER_TEMP: directory,
           PROJECTIONS_CLI: standIn,
           PROJECTIONS_CLI_VERSION: version,
+          ...(trust === 'unset' ? {} : {INPUT_TRUST: trust}),
           PROJECTIONS_MANIFEST: manifestPath,
           INPUT_SNAPSHOTS: 'files',
           INPUT_WORKING_DIRECTORY: directory,
@@ -2206,8 +2221,13 @@ test(
     const old = drawn('projections 0.16.2')
     assert.ok(old.length > 0)
     for (const line of old) assert.match(line, / show --from .* --trust$/u)
-    for (const version of ['projections 0.17.0', 'unknown']) {
-      const lines = drawn(version)
+    for (const [version, trust] of [
+      ['projections 0.17.0', 'true'],
+      ['unknown', 'true'],
+      ['projections 0.16.2', 'false'],
+      ['projections 0.16.2', 'unset'],
+    ]) {
+      const lines = drawn(version, trust)
       assert.ok(lines.length > 0)
       for (const line of lines) assert.doesNotMatch(line, /--trust/u)
     }

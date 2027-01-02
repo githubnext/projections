@@ -23,8 +23,12 @@ const artifact = path.dirname(manifestPath)
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 const ids = snapshotIds(environment.INPUT_SNAPSHOTS)
 const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
-// A CLI from before 0.17 draws a custom renderer only with --trust; collect.mjs already logged why.
-const {trust} = legacyTrust(environment.PROJECTIONS_CLI_VERSION?.trim() || spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim())
+// With trust: true, a CLI from before 0.17 draws a custom renderer only with --trust; collect.mjs already logged why.
+const requested = environment.INPUT_TRUST === 'true'
+const {trust} = legacyTrust(
+  requested ? environment.PROJECTIONS_CLI_VERSION?.trim() || spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim() : undefined,
+  requested,
+)
 
 const directory = path.join(temporary, 'projections-snapshots')
 rmSync(directory, {recursive: true, force: true})

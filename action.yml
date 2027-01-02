@@ -9,9 +9,9 @@ branding:
 inputs:
   trust:
     description: >-
-      Deprecated and ignored (deprecations: action-trust-input): Projections runs your projections' code as a test
-      runner runs tests, so trust is no longer needed, and setting it only warns in the log. Run the step where you'd
-      run the commit's tests: on pull_request (never pull_request_target), with read-only permissions, no secrets and a
+      Deprecated (deprecations: action-trust-input): Projections runs your projections' code as a test runner runs
+      tests, so trust is no longer needed, and setting it warns in the log. Only a CLI from before 0.17 that version
+      or cli-path pins still gets --trust from trust: true. Run the step where you'd run the commit's tests: on pull_request (never pull_request_target), with read-only permissions, no secrets and a
       checkout with persist-credentials: false.
     default: 'false'
   version:
@@ -184,9 +184,10 @@ runs:
       shell: bash
       env:
         PROJECTIONS_CLI: ${{ steps.install.outputs.cli-path }}
-        # A CLI from before 0.17 gets --trust, so a pinned one runs what a current one does.
+        # With trust: true, a CLI from before 0.17 gets --trust, as it did before the input was deprecated.
         PROJECTIONS_CLI_VERSION: ${{ steps.install.outputs.cli-version }}
-        # Deprecated and ignored: collect only warns when it's set (deprecations: action-trust-input).
+        # Deprecated: collect warns when it's set, and passes it on only to a CLI from before 0.17
+        # (deprecations: action-trust-input).
         INPUT_TRUST: ${{ inputs.trust }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         INPUT_SARIF: ${{ inputs.sarif }}
@@ -228,6 +229,8 @@ runs:
         PROJECTIONS_CLI: ${{ steps.install.outputs.cli-path }}
         PROJECTIONS_MANIFEST: ${{ steps.collect.outputs.manifest }}
         PROJECTIONS_CLI_VERSION: ${{ steps.install.outputs.cli-version }}
+        # Deprecated: passed on only to a CLI from before 0.17 (deprecations: action-trust-input).
+        INPUT_TRUST: ${{ inputs.trust }}
         INPUT_SNAPSHOTS: ${{ inputs.snapshots }}
         INPUT_MAX_WIDTH: ${{ inputs.max-width }}
         INPUT_BROWSER: ${{ inputs.browser }}

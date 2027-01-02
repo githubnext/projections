@@ -1,8 +1,8 @@
 // Which workflow events the Action projects on, and the deprecated `trust` input. No dependencies; Node 20 or later.
 
 /**
- * Whether a workflow sets the `trust` input (`INPUT_TRUST`) to anything but its default, `false`: deprecated and
- * ignored (deprecations: action-trust-input).
+ * Whether a workflow sets the `trust` input (`INPUT_TRUST`) to anything but its default, `false`: deprecated, and
+ * ignored except by `legacyTrust` (deprecations: action-trust-input).
  * @param {string | undefined} value
  */
 export function trustInputSet(value) {
@@ -11,7 +11,8 @@ export function trustInputSet(value) {
 /** What the log says, once, when a workflow sets the deprecated `trust` input (deprecations: action-trust-input). */
 export const trustInputWarning =
   "::warning title=Deprecated input trust::Projections runs your projections' code as a test runner runs tests; " +
-  '`trust` is no longer needed. The Action ignores it: remove it from the step.'
+  '`trust` is no longer needed. The Action ignores it, except that trust: true still passes --trust to a CLI from ' +
+  'before 0.17 that version or cli-path pins: remove it from the step.'
 
 /**
  * Events whose job has the base repository's token and secrets while a pull request set it off, so it may check out
@@ -46,15 +47,18 @@ export const testRunnerRelease = '0.17.0'
 const versionLine = /^projections (\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u
 
 /**
- * Whether the CLI whose `--version` printed `text` needs `--trust` to run projections' code, as every CLI before
- * `testRunnerRelease` does: the Action passes it to such a CLI (one a `version` or `cli-path` pins) on the commands
- * that took it, so a pinned CLI runs what a current one does. A pre-release of `testRunnerRelease` counts as that
- * release, and a development build (`-dev.`, built from a checkout, such as `build-from-source`) as current. A version
- * it can't read counts as current too: no flag. `note` says why, for the log, whenever it isn't a plain current release.
+ * Whether to pass `--trust` to the CLI whose `--version` printed `text`, when the workflow set the deprecated `trust`
+ * input to `true` (`requested`): only then, and only to a CLI before `testRunnerRelease`, which runs projections' code
+ * only with it, such as one a `version` or `cli-path` pins. So a pinned CLI runs what it ran before the input was
+ * deprecated. A pre-release of `testRunnerRelease` counts as that release, and a development build (`-dev.`, built
+ * from a checkout, such as `build-from-source`) as current. A version it can't read counts as current too: no flag.
+ * Without `requested`, the version doesn't matter. `note` says why, for the log, when the version decided it.
  * @param {string | undefined} text
+ * @param {boolean} requested
  * @returns {{trust: boolean, note?: string}}
  */
-export function legacyTrust(text) {
+export function legacyTrust(text, requested) {
+  if (!requested) return {trust: false}
   const line = (text ?? '').trim()
   const match = versionLine.exec(line)
   if (!match) {
@@ -70,7 +74,7 @@ export function legacyTrust(text) {
   } else if (older) {
     return {
       trust: true,
-      note: `The CLI, ${line}, predates ${testRunnerRelease}, which runs projections' code without --trust, so the Action passes --trust to it.`,
+      note: `The CLI, ${line}, predates ${testRunnerRelease}, which runs projections' code without --trust, so with trust: true the Action passes --trust to it.`,
     }
   } else {
     return {trust: false}

@@ -253,7 +253,7 @@ installs the Action's version: `@v0.7.0` installs v0.7.0, and `@v0` the release
 <!-- prettier-ignore -->
 | Input | Default | Meaning |
 |---|---|---|
-| `trust` | `false` | Deprecated and ignored: Projections runs your projections' code without it. Remove it; while it's set, the log warns. See [Pull requests](#pull-requests). |
+| `trust` | `false` | Deprecated: Projections runs your projections' code without it. Remove it; while it's set, the log warns. Only a pinned CLI from before 0.17 still gets `--trust` from it. See [Pull requests](#pull-requests). |
 | `summary` | `true` | Write what was projected, each projection's status and its verification results to the job summary. |
 | `retention-days` | repository default | How long GitHub keeps the artifact. |
 | `artifact-profile` | none | A JSON file of the limits a destination of the artifact accepts (an [artifact profile](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#limits-and-profiles)). The artifact is checked against it before it's uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. |
@@ -586,8 +586,8 @@ Reading the resulting artifact runs no extractor: the job summary,
 The `trust` input is deprecated and ignored, and goes in 0.19.0: remove it from
 the step. While it's set, the log warns.
 
-A CLI from before 0.17 that `version` or `cli-path` pins still gets `--trust`,
-and the log says so; a version the Action can't read counts as 0.17 or later.
+With `trust: true`, a CLI from before 0.17 that `version` or `cli-path` pins
+still gets `--trust`; an unreadable version counts as 0.17 or later.
 
 ## Migrating from `compare: true`
 

@@ -23,7 +23,7 @@ const temporary = environment.RUNNER_TEMP
 const cli = environment.PROJECTIONS_CLI
 if (!temporary || !cli) throw new Error('RUNNER_TEMP and PROJECTIONS_CLI must be set')
 
-// Deprecated and ignored (deprecations: action-trust-input): said once, in the log.
+// Deprecated, and ignored except for a CLI from before 0.17 (deprecations: action-trust-input): said once, in the log.
 if (trustInputSet(environment.INPUT_TRUST)) console.log(trustInputWarning)
 // The workflow's own event says whether the job has the base repository's token and secrets, whatever event the
 // Action's own tests stand in below: on such an event nothing is projected.
@@ -49,9 +49,9 @@ const batchPath = path.join(work, 'batch.json')
 const sarifPath = uploadsSarif(environment.INPUT_SARIF === 'true', eventName, event, environment.GITHUB_REPOSITORY)
   ? path.join(work, 'projections.sarif')
   : undefined
-// The CLI's version, as the install step read it (or once here): a CLI from before 0.17 gets --trust.
+// The CLI's version, as the install step read it (or once here): with trust: true, a CLI from before 0.17 gets --trust.
 const version = environment.PROJECTIONS_CLI_VERSION?.trim() || spawnSync(cli, ['--version'], {encoding: 'utf8'}).stdout?.trim() || 'unknown'
-const legacy = legacyTrust(version)
+const legacy = legacyTrust(version, environment.INPUT_TRUST === 'true')
 if (legacy.note) console.log(legacy.note)
 const args = ['-C', repo, ...cliArguments(subject, {output: batchPath, sarif: sarifPath, trust: legacy.trust})]
 console.log(`projections ${args.join(' ')}`)

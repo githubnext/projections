@@ -91,5 +91,9 @@ final class FactoriesTest
             "inputs.dump isn't a file's path: set it to the schema dump to start from, such as database/schema/mysql-schema.sql. First: inputs.dump must be a nonempty string without NULs",
             Requests::failure($root, ['dump' => "a\0b"]),
         );
+        Assert::same(
+            "inputs.paths doesn't name directories: name the directories of more migrations, relative to the repository's root. First: Use / to separate the folders of a declared path, not \\: database\\more",
+            Requests::failure($root, ['paths' => ['database\\more']]),
+        );
     }
 }

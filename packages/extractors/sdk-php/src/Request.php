@@ -262,6 +262,22 @@ final class Request
     }
 
     /**
+     * `declared`, a path the definition declares (an input naming a file or folder to read), as a path in the project
+     * to read it by (`readText`, `readBytes`), with its `.` and `..` steps resolved by their text: it may leave the
+     * project, never the repository. Read a file the revision lists (`files()`) by its name as listed instead, which may
+     * hold a `\` where the system allows one.
+     *
+     * @throws ExtractorInputException it holds a `\`, is absolute, holds a NUL or climbs above the repository
+     */
+    public function declaredPath(string $declared): string
+    {
+        RepositoryPaths::checkDeclared($declared);
+        $this->repositoryPath($declared);
+
+        return RepositoryPaths::lexical($declared);
+    }
+
+    /**
      * Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories
      * alone, never a symbolic link, and existing unless `allowMissing`. Use it for a directory to run a tool in; read
      * files with `readBytes` or `readText`.
@@ -296,11 +312,7 @@ final class Request
         if (!$objects && $copy === null) {
             RepositoryPaths::resolve($this->repositoryRoot(), $normalized, false, $relative);
         }
-        $this->revisionFiles ??= array_fill_keys(
-            array_map(static fn (string $name): string => implode('/', RepositoryPaths::segments($name)), [...$this->own(), ...($this->repository()->buildOutputs ?? [])]),
-            true,
-        );
-        if (!isset($this->revisionFiles[$normalized])) {
+        if (!isset($this->revisionFiles()[$normalized])) {
             throw new ExtractorInputException(
                 "{$normalized} is not a file of the examined revision (it doesn't exist, or Git ignores it)",
                 $relative,
@@ -364,6 +376,19 @@ final class Request
     }
 
     /**
+     * The revision's own files and declared build outputs, repository-relative, listed once.
+     *
+     * @return array<string, true>
+     */
+    private function revisionFiles(): array
+    {
+        return $this->revisionFiles ??= array_fill_keys(
+            array_map(static fn (string $name): string => implode('/', RepositoryPaths::segments($name)), [...$this->own(), ...($this->repository()->buildOutputs ?? [])]),
+            true,
+        );
+    }
+
+    /**
      * Refuses `normalized` (`relative`, as the extractor gave it) outside a declared scope. A scope's globs can list
      * thousands of paths: indexed once, each read checks the path and its parents.
      */
@@ -393,23 +418,21 @@ final class Request
 
     /**
      * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
-     * is one of the project's `files()` or a folder holding some. One that isn't is a missing input when no anchor
-     * exists, and `finish` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must
-     * then have no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
+     * is one of the revision's files or a folder holding some. It is a path the definition declares, in the project:
+     * its `.` and `..` steps are resolved by their text, so it may leave the project but never the repository, and one
+     * holding a `\` is refused, saying to use `/`. One that isn't there is a missing input when no anchor exists, and
+     * `finish` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have
+     * no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
      *
-     * @throws \InvalidArgumentException the anchor is blank, outside the project, or outside the declared scope
+     * @throws \InvalidArgumentException the anchor is blank, holds a `\`, leaves the repository, or is outside the
+     *     declared scope
      */
     public function subjectExists(string $path): bool
     {
         $name = Subject::anchorName($path, false);
+        $repositoryPath = $this->anchorPath($path, $name);
         $this->requireInScope($name, false);
-        $exists = $name === '';
-        foreach ($exists ? [] : $this->listing() as $file) {
-            if ($file === $name || str_starts_with($file, "{$name}/")) {
-                $exists = true;
-                break;
-            }
-        }
+        $exists = $name === '' || $this->inRevision($repositoryPath);
         $this->subject->record($name, $exists);
 
         return $exists;
@@ -417,15 +440,17 @@ final class Request
 
     /**
      * `subjectExists` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character)
-     * matches one of the project's `files()`. One that matches none is a missing input when no anchor exists. Like a
-     * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-     * within the scope.
+     * matches one of the project's `files()`. Its `.` and `..` steps are resolved by their text, and one that climbs
+     * above the repository or holds a `\` is refused. One that matches none is a missing input when no anchor exists.
+     * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is
+     * matched within the scope.
      *
-     * @throws \InvalidArgumentException the anchor is blank, outside the project, or a literal outside the declared scope
+     * @throws \InvalidArgumentException the anchor is blank, holds a `\`, leaves the repository, or is a literal
+     *     outside the declared scope
      */
     public function subjectMatches(string $pattern): bool
     {
-        $name = Subject::anchorName($pattern, true);
+        $name = $this->globAnchor($pattern);
         $this->requireInScope($name, true);
         $matches = $this->matching($name);
         $this->subject->record($name, $matches);
@@ -446,17 +471,12 @@ final class Request
      */
     public function subjectMatchesAny(array $patterns): bool
     {
-        $alternatives = [];
-        foreach ($patterns as $pattern) {
-            while (is_string($pattern) && str_starts_with($pattern, './')) {
-                $pattern = substr($pattern, 2);
-            }
-            $alternatives[] = is_string($pattern) ? rtrim($pattern, '/') : $pattern;
-        }
+        // Each as written: `globAnchor` names it, resolving its `.` and `..` steps, as `subjectMatches` does.
+        $alternatives = array_values($patterns);
         $reachable = array_values(array_filter(
             $alternatives,
             fn (mixed $pattern): bool => Subject::outsideScope(
-                Subject::anchorName($pattern, true),
+                $this->globAnchor($pattern),
                 $this->project(),
                 $this->repository()->scope,
                 $this->repository()->declaredScope,
@@ -464,12 +484,72 @@ final class Request
             ) === null,
         ));
         $alternatives = $reachable === [] ? $alternatives : $reachable;
-        $matching = array_values(array_filter($alternatives, fn (string $pattern): bool => $this->matching($pattern)));
+        $matching = array_values(array_filter($alternatives, fn (string $pattern): bool => $this->matching($this->globAnchor($pattern))));
         foreach ($matching === [] ? $alternatives : $matching as $pattern) {
             $this->subjectMatches($pattern);
         }
 
         return $matching !== [];
+    }
+
+    /**
+     * The glob anchor `pattern` as the extraction names it (`Subject::anchorName`), with its `.` and `..` steps resolved
+     * by their text, so it names what it matches.
+     *
+     * @throws \InvalidArgumentException it isn't a glob anchor, or climbs above the repository
+     */
+    private function globAnchor(mixed $pattern): string
+    {
+        $name = Subject::anchorName($pattern, true);
+        $steps = explode('/', $pattern);
+        if (!in_array('.', $steps, true) && !in_array('..', $steps, true)) {
+            return $name;
+        }
+        // Checked as written, so a step that holds a NUL or (on Windows) a drive can't drop out before it is seen.
+        $this->anchorPath($pattern, $pattern);
+        $resolved = RepositoryPaths::lexical($pattern);
+        if ($resolved === '') {
+            throw new \InvalidArgumentException(Words::say(Messages::ANCHOR_INVALID, ['anchor' => Words::quoted($pattern)]));
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * The anchor `name`, as `anchor` gave it, as a repository-relative path.
+     *
+     * @throws \InvalidArgumentException it leaves the repository
+     */
+    private function anchorPath(mixed $anchor, string $name): string
+    {
+        try {
+            return $this->repositoryPath($name);
+        } catch (ExtractorInputException) {
+            throw new \InvalidArgumentException(Words::say(Messages::ANCHOR_OUTSIDE_PROJECT, ['anchor' => Words::quoted($anchor)]));
+        }
+    }
+
+    /**
+     * Whether the repository-relative `path` is the project, the repository's root, or one of the revision's files in
+     * the scope or a folder holding some.
+     */
+    private function inRevision(string $path): bool
+    {
+        if ($path === '' || $path === $this->project()) {
+            return true;
+        }
+        $scope = $this->repository()->scope;
+        $files = $this->revisionFiles();
+        if (isset($files[$path]) && Subject::inScope($scope, $path)) {
+            return true;
+        }
+        foreach ($files as $file => $_) {
+            if (str_starts_with((string) $file, "{$path}/") && Subject::inScope($scope, (string) $file)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Whether the anchor glob `name` matches one of the project's files. */

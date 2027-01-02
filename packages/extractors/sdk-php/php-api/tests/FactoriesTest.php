@@ -63,7 +63,7 @@ final class FactoriesTest
     public function testTheManifestStageRejectsWhatInputsRootRejects(): void
     {
         $root = self::package();
-        foreach (['', ' ', '../elsewhere', "apps/\0ledger"] as $written) {
+        foreach (['', ' ', '../elsewhere', "apps/\0ledger", 'packages\\shop'] as $written) {
             $byHand = new Pipeline(PublicApi::manifest($written), PublicApi::parse(), PublicApi::declarations([]));
             $failure = Requests::failure($root, [], static fn (): Pipeline => $byHand);
             Assert::same(self::inputFailure(['root' => $written]), $failure, json_encode($written));
@@ -86,6 +86,10 @@ final class FactoriesTest
         Assert::same(
             "inputs.root isn't a directory in the repository: set it to the package's directory, relative to the repository's root. First: inputs.root must be a directory relative to the project: Path must stay within the repository: ../v2",
             self::inputFailure(['root' => '../v2']),
+        );
+        Assert::same(
+            "inputs.root isn't a directory in the repository: set it to the package's directory, relative to the repository's root. First: inputs.root must be a directory relative to the project: Use / to separate the folders of a declared path, not \\: packages\\shop",
+            self::inputFailure(['root' => 'packages\\shop']),
         );
         Assert::same(
             "inputs.namespaces doesn't name PHP namespaces: set it to the namespaces to show, such as Acme\\Ledger. First: inputs.namespaces must be an array",

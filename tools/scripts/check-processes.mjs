@@ -54,7 +54,8 @@ function close(scan, character) {
   while (scan.open.at(-1) === '<') scan.open.pop()
   if (scan.open.length === 0) return 'outside'
   scan.open.pop()
-  return character === '}' && scan.open.length === 0 ? 'end' : undefined
+  if (character === '}' && scan.open.length === 0) return 'end'
+  return undefined
 }
 
 /** Reads `text[at]`, code alone, in the item `scan` reads: `end` when the item ends there, `outside` past it. */

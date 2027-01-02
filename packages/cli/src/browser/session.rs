@@ -157,9 +157,7 @@ impl Browser {
             .with_context(|| format!("Could not start the browser {}", options.executable.display()))?;
         if let Err(error) = group.adopt(&mut child) {
             let _ = child.kill();
-            if let Ok(status) = child.wait() {
-                recorded.ended(status);
-            }
+            let _ = child.wait().map(|status| recorded.ended(status));
             return Err(error);
         }
         let stderr = Output::read(child.stderr.take());
@@ -430,9 +428,7 @@ impl Browser {
         *self.writer.lock().unwrap_or_else(|error| error.into_inner()) = None;
         let stopped = self.group.stop(&mut self.child);
         let _ = self.child.kill();
-        if let Ok(status) = self.child.wait() {
-            self.recorded.settled(status, self.timed_out);
-        }
+        let _ = self.child.wait().map(|status| self.recorded.settled(status, self.timed_out));
         stopped.and(self.group.drain())
     }
 }

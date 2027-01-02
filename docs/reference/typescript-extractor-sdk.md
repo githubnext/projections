@@ -177,7 +177,7 @@ checks the rest. When the extractor checked its subject (`request.subjectExists(
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ correspondence?: Record<string, string[]>; entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ correspondence?: Record<string, string[]>; entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; unrecorded?: string[][]; }[]; fluency?: Record<string, number>; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; unrecorded?: string[][]; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; unrecorded?: string[][]; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -186,6 +186,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 |---|---|---|
 | `correspondence` | `correspondence?: Record<string, Array<string>>` |  |
 | `entities` | `entities: Array<Entity>` |  |
+| `fluency` | `fluency?: Record<string, number>` |  |
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
@@ -193,6 +194,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
+| `unrecorded` | `unrecorded?: Array<Array<string>>` |  |
 | `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
 | `volatile` | `volatile?: Array<{ basis?: string; collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }>` |  |
 
@@ -208,6 +210,7 @@ What an extraction holds, for `extraction()` and `result()`.
 |---|---|---|
 | `correspondence` | `correspondence?: Record<string, Array<string>>` |  |
 | `entities` | `readonly entities?: Items<Omit<Entity, "data"> & { readonly data?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined }> \| undefined` | The entities, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
+| `fluency` | `fluency?: Record<string, number>` |  |
 | `metadata` | `readonly metadata?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined` | Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
@@ -215,6 +218,7 @@ What an extraction holds, for `extraction()` and `result()`.
 | `protocolVersion` | `readonly protocolVersion?: Extraction["protocolVersion"] \| undefined` | The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. |
 | `relationships` | `readonly relationships?: Items<Omit<Relationship, "data"> & { readonly data?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined }> \| undefined` | The relationships, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
 | `schema` | `readonly schema?: Extraction["schema"] \| undefined` | The domain schema (default `graph/v0`). |
+| `unrecorded` | `unrecorded?: Array<Array<string>>` |  |
 | `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
 | `volatile` | `volatile?: Array<{ basis?: string; collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }>` |  |
 

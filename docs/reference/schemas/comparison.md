@@ -49,6 +49,18 @@ One volatile value that differs between a matched pair.
 
 No other properties are allowed.
 
+### `unrecorded`
+
+A fact only one side's extractor recorded, holding a value other than its default there; or a key of an open object, such as `contract.native`, that only one side has. The other side's extractor didn't record it, so whether the item changed in it is unknown.
+
+| Property | Type | Required | Description |
+|---|---|---|---|
+| `path` | array of [`text`](#text) or integer | Yes | The fact's concrete path under `data`. At least 1 item. |
+| `side` | `"before"` or `"after"` | Yes | The side that records it. |
+| `value` | [`json`](extraction.md#json) | Yes | Its value there. |
+
+No other properties are allowed.
+
 ### `contextIds`
 
 Item IDs of one revision, entities or relationships, in UTF-16 order; never the change's own.
@@ -78,6 +90,8 @@ No other properties are allowed.
 | `status` | `"added"` or `"removed"` or `"modified"` or `"unchanged"` | Yes |  |
 | `correspondence` | `"exact"` or `"declared"` or `"split"` or `"merge"` or `"none"` | Yes |  |
 | `varied` | array of [`varied`](#varied) |  | The volatile values that differ, sorted by path; present exactly when one does. Only on `exact` and `declared` changes. An `exact` change whose every difference is within is `unchanged` and belongs to no step. At least 1 item. At most 60000 items. |
+| `unrecorded` | array of [`unrecorded`](#unrecorded) |  | Facts only one side recorded, each with a value other than its default there, in path order; present exactly when there is one. Only on `exact` and `declared` changes, which they make `modified`. The Engine computes them from each side's `fluency` and `unrecorded`, and a comparison that lists others is invalid. At least 1 item. At most 60000 items. |
+| `unrecordedOnly` | `true` |  | The facts in `unrecorded` are the only difference: nothing else differs and the pair is `exact`. The item may not have changed at all. |
 | `summary` | [`text`](#text) |  |  |
 | `context` | [`context`](#context) |  |  |
 

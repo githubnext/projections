@@ -4,7 +4,8 @@
 // request. No dependencies; Node 20 or later.
 import {artifactContract} from '../artifact-contract.generated.mjs'
 import {pageSize} from '../github.mjs'
-import {artifactManifest, commitSha, markdownText, noticeTexts, snapshotNotes} from '../lib.mjs'
+import {artifactManifest, commitSha, markdownText, snapshotNotes} from '../lib.mjs'
+import {noticeTexts} from '../notice-texts.mjs'
 import {compareTags} from '../release.mjs'
 import {shortened} from '../shortened.mjs'
 

@@ -68,7 +68,6 @@ fn answer(input: &str) -> Result<Value> {
         "result" => result::answer(case, CASE),
         "composition" => composition(case),
         "preservation" => harness::preservation(case),
-        "well-formed" => harness::well_formed(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
         "tokens" => tokens(case),
         family => bail!("this driver has no family {family}"),

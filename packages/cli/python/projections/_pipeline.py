@@ -24,8 +24,8 @@ Step = TypeVar("Step")
 #: A namespace or a stage's own name: lowercase words joined by hyphens, starting with a letter (`soft-delete`).
 _NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
 # The fields an item may have besides the ones its kind needs, as the extraction's schema names them.
-_ENTITY_FIELDS = ("id", "kind", "label", "data", "evidence", "confidence", "previousIds")
-_RELATIONSHIP_FIELDS = ("id", "kind", "from", "to", "label", "data", "evidence", "confidence", "previousIds")
+_ENTITY_FIELDS = ("id", "kind", "label", "labelFormat", "labelParts", "data", "evidence", "confidence", "previousIds")
+_RELATIONSHIP_FIELDS = ("id", "kind", "from", "to", "label", "labelFormat", "labelParts", "data", "evidence", "confidence", "previousIds")
 
 
 def stage_names(namespace: str, **keys: str) -> Any:

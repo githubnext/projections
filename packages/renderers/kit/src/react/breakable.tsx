@@ -5,6 +5,7 @@ import {isOpaqueHash, textBreaks, textSegments} from '../wrap.js'
 import {hashLead} from '../hash.js'
 import {longSegment} from '../constants/react.js'
 import {useTokenFit} from './token-fit.js'
+import {useInChangedValue} from './changed-text.js'
 
 /**
  * Where a line may break: a zero-width space the stylesheet draws (`pk-wbr`). Unlike `<wbr>`, which Chromium breaks at
@@ -15,14 +16,16 @@ function Break() {
 }
 
 /**
- * A segment as it is, with each run of separators in it (`--`, `::`) set whole (`pk-joined`, `joinedRuns`): the
- * browser's own line breaking would otherwise break inside some, between the hyphens of `--body-file`.
+ * A segment as it is, with each run of separators in it that holds a hyphen (`--`) set whole (`pk-joined`,
+ * `joinedRuns`): the browser's own line breaking would otherwise break between the hyphens of `--body-file`. Other runs
+ * (`::`, `://`) it never breaks inside, so they stay plain text, which can still break as the last resort where a line
+ * is too narrow for the word they're in.
  */
 function Segment({segment}: {segment: string}) {
   const parts = joinedRuns(segment)
   if (!parts.some(part => part.joined)) return segment
   return keyed(parts, part => part.text).map(([key, part]) =>
-    part.joined ? (
+    part.joined && part.text.includes('-') ? (
       <span key={key} className="pk-joined">
         {part.text}
       </span>
@@ -71,6 +74,30 @@ function Unbreakable({
   )
 }
 
+/**
+ * A segment too long for a narrow line in a changed value (`useInChangedValue`): set whole on its line where one holds
+ * it, moving to the next line whole, and where none does, broken anywhere inside rather than cut (`pk-anywhere`), so
+ * no change in it is hidden. It has no preferred place to break: a regular expression's `|` or `(` is no word
+ * boundary, so it breaks wherever its line ends. A suffix (a list's separator) stays after its last character, on its
+ * last line. Its spaces and line breaks stay outside it, as `Unbreakable` keeps them.
+ */
+function Anywhere({segment, title, suffix}: {segment: string; title: string; suffix?: ReactNode}) {
+  const word = segment.trim()
+  const start = segment.indexOf(word)
+  return (
+    <>
+      {segment.slice(0, start)}
+      <span className="pk-anywhere" data-projections-breaks="anywhere" data-run={word} title={title}>
+        <span className="pk-anywhere-text">
+          {word}
+          {suffix}
+        </span>
+      </span>
+      {segment.slice(start + word.length)}
+    </>
+  )
+}
+
 /** Text ending where a line may break after it: in a space or one of `, . _ / - :`. */
 const endsInBreak = /[_./\-,:\s]$/u
 
@@ -109,7 +136,10 @@ function breaksAfter(text: string, next: string | undefined): boolean {
  * break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
  * collapses white space and still ends the line where text keeps it.
  * A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
- * segment's title has it rather than the text, so hovering it says what hovering what holds it says.
+ * segment's title has it rather than the text, so hovering it says what hovering what holds it says. Inside a changed
+ * value the kit draws (`ValueChange`, `ValueText`, a changed `Chip`, a prose diff, an added or removed card), a long
+ * segment is never cut: it moves to a line of its own whole, and breaks anywhere inside only where no line holds it
+ * (`Anywhere`), so no change in it is hidden. A hash keeps the hash rule.
  */
 export function BreakableText({
   text,
@@ -126,18 +156,24 @@ export function BreakableText({
   /** The whole text a long segment's tooltip shows: `text` itself, or the value it was cut from. */
   title?: string | undefined
 }) {
+  // In a changed value, a long segment breaks anywhere rather than being cut (`Anywhere`).
+  const cut = !useInChangedValue()
   const segments = textSegments(text)
   const tokens = tokensOf(segments)
-  // Its tokens longer than their line are marked so, and break inside (`useTokenFit`).
-  const fit = useTokenFit(tokens.some(token => token.segments.length > 1))
-  const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
-  if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
   // What follows the text and stays on its last line, such as a list's separator: inside its last segment, set whole
   // whatever its length, so that segment, cut short where the line is too narrow for both, leaves it room (a short
   // word and its comma in a narrow column would otherwise run past its edge); else straight after the text.
   const last = segments.at(-1) ?? ''
   const inside = suffix !== undefined && last.trim() !== '' && last.trimEnd() === last
   const whole = (segment: string, index: number) => segment.trim().length >= longSegment || (inside && index === segments.length - 1)
+  // A long segment in a changed value, or its last one holding a suffix (a list's separator), which breaks where its
+  // line ends where the line is too narrow for it, rather than being cut (`Anywhere`).
+  const anywhere = (segment: string, index: number) =>
+    !cut && !isOpaqueHash(segment) && (segment.trim().length >= longSegment || (inside && index === segments.length - 1))
+  // Its tokens longer than their line are marked so, and break inside (`useTokenFit`).
+  const fit = useTokenFit(tokens.some(token => token.segments.length > 1))
+  const trailing = breaksAfter(text, next) && !endsInLineBreak(text) ? <Break /> : null
+  if (!text) return suffix === undefined ? text : <span className="pk-breakable">{suffix}</span>
   if (segments.length <= 1 && !whole(text, 0)) {
     // Still in its element: the text around it may allow breaking anywhere (`overflow-wrap: anywhere`).
     return (
@@ -148,12 +184,12 @@ export function BreakableText({
       </span>
     )
   }
-  const draw = (segment: string, index: number) =>
-    whole(segment, index) ? (
-      <Unbreakable segment={segment} title={title} {...(inside && index === segments.length - 1 ? {suffix, suffixLength} : {})} />
-    ) : (
-      <Segment segment={segment} />
-    )
+  const draw = (segment: string, index: number) => {
+    const suffixed = inside && index === segments.length - 1
+    if (anywhere(segment, index)) return <Anywhere segment={segment} title={title} {...(suffixed ? {suffix} : {})} />
+    if (whole(segment, index)) return <Unbreakable segment={segment} title={title} {...(suffixed ? {suffix, suffixLength} : {})} />
+    return <Segment segment={segment} />
+  }
   const breakBefore = (index: number) => index > 0 && !endsInLineBreak(segments[index - 1] ?? '') && <Break />
   return (
     <span className="pk-breakable" ref={fit}>

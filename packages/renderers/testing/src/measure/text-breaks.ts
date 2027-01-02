@@ -4,6 +4,7 @@ import type {KindLineCut, WordBreak} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
 import {loneSeparators} from './separators.js'
 import {breakContext, listedFindings} from '../constants.js'
+import {lastResort, lineRoom} from './last-resort.js'
 
 // The SDK's `identifierAttribute`, `wrapAttribute`, `kindAttribute` and `kindNoteAttribute`, spelled out: the probe
 // imports nothing from the SDK.
@@ -11,6 +12,9 @@ const identifierAttribute = 'data-projections-identifier'
 const wrapAttribute = 'data-projections-wrap'
 const kindAttribute = 'data-projections-kind'
 const kindNoteAttribute = 'data-projections-kind-note'
+// The kit's mark on text that has no preferred place to break (a changed value's long segment, `Anywhere`): spelled
+// out too.
+const anywhereSelector = '[data-projections-breaks="anywhere"]'
 
 const word = /[\p{L}\p{N}]/u
 const separator = /[_./\-,:]/u
@@ -148,7 +152,8 @@ function readAlone(element: Element): boolean {
 /**
  * Identifiers in HTML (`data-projections-identifier`) and the kit's `ValueList` items, separator included (the
  * outermost of nested ones, each item of a list on its own), that the browser wraps onto more lines, each line break
- * between two characters found from where the characters are drawn. A separator alone on its line is reported too
+ * between two characters found from where the characters are drawn, unless it is the last resort (`lastResort`): a
+ * word wider than its whole line breaks rather than leaving its box. A separator alone on its line is reported too
  * (`loneSeparators`).
  */
 function htmlBreaks(root: Element): WordBreak[] {
@@ -160,9 +165,17 @@ function htmlBreaks(root: Element): WordBreak[] {
     const tops = new Set([...range.getClientRects()].filter(box => box.width > 0).map(box => Math.round(box.top)))
     if (tops.size < 2) continue
     const boxes: (DOMRect | undefined)[] = []
+    const anywhere: (Element | undefined)[] = []
+    // Each character's line room: that of the box that lays out its own text node's lines (an inline block inside the
+    // element may be narrower than the element).
+    const rooms: number[] = []
     let text = ''
     for (const node of textNodes(element)) {
+      const free = node.parentElement?.closest(anywhereSelector) ?? undefined
+      const room = lineRoom(node.parentElement ?? element)
       for (let offset = 0; offset < node.data.length; offset++) {
+        anywhere.push(free)
+        rooms.push(room)
         const character = node.data.charAt(offset)
         text += character
         boxes.push(space.test(character) ? undefined : characterBox(range, node, offset))
@@ -175,7 +188,17 @@ function htmlBreaks(root: Element): WordBreak[] {
       // A new line: this character's top is below the middle of the last one drawn.
       const broken = last !== undefined && box.top > last.top + last.height / 2
       const spaced = /\s/u.test(text.slice(previous + 1, index))
-      if (broken && !spaced && breaksWord(text.charAt(previous), text.charAt(index), text.charAt(index + 1), text.charAt(previous - 1))) {
+      const inside = breaksWord(text.charAt(previous), text.charAt(index), text.charAt(index + 1), text.charAt(previous - 1))
+      if (
+        broken &&
+        !spaced &&
+        inside &&
+        !lastResort(text, boxes, anywhere, {
+          index,
+          room: rooms[index] ?? Number.POSITIVE_INFINITY,
+          inWord: at => breaksWord(text.charAt(at - 1), text.charAt(at), text.charAt(at + 1), text.charAt(at - 2)),
+        })
+      ) {
         found.push({element: describe(element), text: quote(text.slice(0, previous + 1), text.slice(index))})
       }
       previous = index

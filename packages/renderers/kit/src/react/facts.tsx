@@ -1,6 +1,6 @@
 // Quiet text for a card's facts: a key-value list with human labels (`Facts`, `Fact`). Lists of values marked inline
 // (`ValueList`) are in value-list.tsx, exported from here too.
-import {use, type ReactNode} from 'react'
+import {use, useRef, type ReactNode} from 'react'
 import {paneChange, statusMessageIds, type ChangeClassification} from '../emphasis.js'
 import {useKitMessages} from './messages.js'
 import {memberMark} from './changed-value.js'
@@ -9,7 +9,9 @@ import {emphasisStyle, markTags, ValueMark} from './value-mark.js'
 import type {TextFont} from './type.js'
 import {codeValue, DeclaredValueFontContext, LabelFontContext, labelIn, ValueFontContext} from './value-font.js'
 import {declaredFont} from '@githubnext/projections-renderer-sdk/presentation'
+import {ChangedValueScope, marksChangedValue} from './changed-text.js'
 import {shownValue, type ValueNode} from './shown-value.js'
+import {useStacked} from './stacked.js'
 
 export {ValueList, type ValueItem} from './value-list.js'
 
@@ -19,7 +21,9 @@ const hasContent = (value: ReactNode) => value !== undefined && value !== null &
  * A key-value list: each row a label in the UI font, muted, and its value, the labels in one column so every value
  * starts at the same place. Use it for an item's facts and settings, rather than pills; `labelFont="code"` is for
  * labels that are data keys (`Fields` is that). `valueFont="code"` sets every value as code (paths, versions,
- * expressions), and a row's own `font` sets one.
+ * expressions), and a row's own `font` sets one. Where a label doesn't fit its column on one line, or leaves its
+ * values too narrow a column to read beside it (a card a hundred pixels wide), the whole list stacks, each value on
+ * its own line under its label, whatever the value is (`useStacked`, as `Fields` does).
  */
 export function Facts({
   children,
@@ -40,8 +44,17 @@ export function Facts({
   label?: string
   className?: string
 }) {
+  const list = useRef<HTMLDListElement>(null)
+  const stacked = useStacked(list)
   return (
-    <dl className={className ? `pk-facts ${className}` : 'pk-facts'} data-label-font={labelFont} aria-label={label}>
+    <dl
+      ref={list}
+      className={className ? `pk-facts ${className}` : 'pk-facts'}
+      data-label-font={labelFont}
+      data-value-font={valueFont ?? 'text'}
+      aria-label={label}
+      {...(stacked ? {'data-stacked': ''} : {})}
+    >
       <LabelFontContext value={labelFont}>
         <ValueFontContext value={valueFont ?? 'text'}>
           <DeclaredValueFontContext value={valueFont}>{children}</DeclaredValueFontContext>
@@ -88,13 +101,15 @@ export function Fact({
   const changed = shown !== 'unchanged'
   // A held pane shows one revision: its changes in their hue, never struck through (`del`) or underlined (`ins`).
   const Label = markTags[pane ? 'unchanged' : shown] ?? 'span'
+  // A row that arrives or leaves is a changed value throughout, its name and its value: neither is cut.
+  const member = memberMark(shown, pane)
   return (
     <div className="pk-fact" style={emphasisStyle(emphasis)}>
       <dt className="pk-type-label">
         {changed ? (
-          <Label className="pk-value-mark" data-change={shown} {...memberMark(shown, pane)}>
+          <Label className="pk-value-mark" data-change={shown} {...member}>
             <span className="sr-only">{messages[statusMessageIds[shown]]}: </span>
-            {name}
+            <ChangedValueScope marked={marksChangedValue(member)}>{name}</ChangedValueScope>
           </Label>
         ) : (
           name
@@ -102,8 +117,8 @@ export function Fact({
       </dt>
       <dd {...declaredFont(declared)}>
         {changed ? (
-          <Label className="pk-value-mark" data-change={shown}>
-            {value}
+          <Label className="pk-value-mark" data-change={shown} {...member}>
+            <ChangedValueScope marked={marksChangedValue(member)}>{value}</ChangedValueScope>
           </Label>
         ) : (
           value

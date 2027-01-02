@@ -1196,6 +1196,41 @@ test('centered-pixels fails a box centred off whole pixels, once per kind, namin
   ])
 })
 
+test('text-breaks passes a break inside a word as the last resort only where the word, no more, is wider than its line', async () => {
+  const {lastResort} = await import('../dist/src/measure/last-resort.js')
+  const {breaksWord} = await import('../dist/src/measure/text-breaks.js')
+  const boxes = text => [...text].map(() => ({width: 10}))
+  const inWord = text => at => breaksWord(text.charAt(at - 1), text.charAt(at), text.charAt(at + 1), text.charAt(at - 2))
+  // Two runs marked to break anywhere, side by side, are two words: each 140 px fits a 150 px line.
+  const path = 'abcdefghijklm/nopqrstuvwxyz/'
+  const first = {}
+  const second = {}
+  const owners = [...path].map((_, index) => (index < 14 ? first : second))
+  assert.equal(lastResort(path, boxes(path), owners, {index: 5, room: 150, inWord: inWord(path)}), false)
+  assert.equal(lastResort(path, boxes(path), owners, {index: 20, room: 150, inWord: inWord(path)}), false)
+  // One run marked as a whole, 280 px, is wider than the line: its break is the last resort.
+  assert.equal(
+    lastResort(
+      path,
+      boxes(path),
+      [...path].map(() => first),
+      {index: 5, room: 150, inWord: inWord(path)},
+    ),
+    true,
+  )
+  // A hash breaks nowhere, however much wider than its line.
+  const hash = '9151dddd1a5c6d0e'.repeat(4)
+  assert.equal(
+    lastResort(
+      hash,
+      boxes(hash),
+      [...hash].map(() => undefined),
+      {index: 20, room: 100, inWord: () => true},
+    ),
+    false,
+  )
+})
+
 test('text-breaks allows a break before an opening bracket, never inside one or a name', async () => {
   const {breaksWord} = await import('../dist/src/measure/text-breaks.js')
   // categorize|(transactions): before the bracket that opens the arguments.

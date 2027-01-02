@@ -11,6 +11,7 @@ import {useSelectControl} from './select-control.js'
 import type {TextFont} from './type.js'
 import {BreakableText} from './breakable.js'
 import {LineLimitedText} from './line-limit.js'
+import {ChangedValueScope, marksChangedValue} from './changed-text.js'
 import {declaredFontOf} from './value-font.js'
 import {tableHeadingLines} from '../constants/react.js'
 
@@ -149,19 +150,21 @@ function Heading({
       {...change(shown)}
       {...memberMark(shown, pane)}
     >
-      {lines !== undefined && typeof label === 'string' ? (
-        <span className="pk-matrix-heading" {...marks}>
-          {status}
-          <LineLimitedText className="pk-diff-text" label text={label} lines={lines}>
-            {code ? <BreakableText text={label} /> : label}
-          </LineLimitedText>
-        </span>
-      ) : (
-        <span className="pk-label pk-diff-text" {...marks}>
-          {status}
-          {label}
-        </span>
-      )}
+      <ChangedValueScope marked={marksChangedValue(memberMark(shown, pane))}>
+        {lines !== undefined && typeof label === 'string' ? (
+          <span className="pk-matrix-heading" {...marks}>
+            {status}
+            <LineLimitedText className="pk-diff-text" label text={label} lines={lines}>
+              {code ? <BreakableText text={label} /> : label}
+            </LineLimitedText>
+          </span>
+        ) : (
+          <span className="pk-label pk-diff-text" {...marks}>
+            {status}
+            {label}
+          </span>
+        )}
+      </ChangedValueScope>
     </Value>
   )
 }
@@ -274,7 +277,7 @@ export function MatrixGrid({
         >
           {content && (
             <span className="pk-matrix-content pk-diff-text" data-label-only={labelOnly(found.content) ? '' : undefined}>
-              {found.content}
+              <ChangedValueScope marked={marksChangedValue(memberMark(found.change, pane))}>{found.content}</ChangedValueScope>
             </span>
           )}
           <span className="sr-only">

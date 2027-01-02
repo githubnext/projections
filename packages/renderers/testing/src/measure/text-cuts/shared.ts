@@ -11,6 +11,8 @@ const densityCutAttribute = 'data-projections-cut'
 
 // The kit's `excerptAttribute`, spelled out.
 const excerptAttribute = 'data-projections-excerpt'
+// The SDK's `changedValueAttribute`, spelled out.
+export const changedValueAttribute = 'data-projections-changed-value'
 
 /**
  * Text held to one line by design, which the rule passes by: change status in its reserved band or cell (a status
@@ -83,7 +85,7 @@ const wordCharacter = /[\p{L}\p{N}]/u
  * `hashMinLength` or more hexadecimal digits with no letter or digit either side, which breaks nowhere inside, so a
  * hash in mixed case (`aAbB…`) is not a camelCase name.
  */
-function hashRuns(text: string): [number, number][] {
+export function hashRuns(text: string): [number, number][] {
   const runs: [number, number][] = []
   let index = 0
   while (index < text.length) {
@@ -132,6 +134,13 @@ export const cutMark = /[\p{L}\p{N}_./\-,:]…|…[\p{L}\p{N}_./\-,:]/u
 
 /** A hash too long for a line, as the kit's hash rule cuts it: any bracket or quote it opens with, its first digits, `…`. */
 const hashCutLine = new RegExp(`^[^\\p{L}\\p{N}]*[0-9a-f]{${hashShownLength}}…$`, 'iu')
+
+/** Whether `text` is one opaque hash (`hashRuns`), with nothing but brackets or quotes around it: whole, as CSS cuts it. */
+export function opaqueHash(text: string): boolean {
+  const word = text.trim()
+  const [run] = hashRuns(word)
+  return run !== undefined && !wordCharacter.test(word.slice(0, run[0]) + word.slice(run[1]))
+}
 
 /**
  * Whether a line is a hash cut at its stable start (the kit's hash rule): never broken inside, it could not have wrapped,

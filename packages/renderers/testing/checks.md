@@ -235,8 +235,10 @@ run them and the rest of the helpers.
   full and phone width, and at both ends of a progress mode.
 - `wrap-before-cut`: Text wraps between its words before it is cut: fails HTML
   text cut on one line and SVG text cut on fewer than 3 lines (the kit's
-  `titleLines`) though it could break. Status bands, a card's kind line and a
-  `densityCut` with its title pass. Checked where `text-breaks` is.
+  `titleLines`) though it could break, and a changed value cut with CSS even
+  where it is one word, which could break anywhere instead. Status bands, a
+  card's kind line, an excerpt of a long change, a hash cut at its stable start
+  and a `densityCut` with its title pass. Checked where `text-breaks` is.
 - `kind-lines`: A card's kind label (`data-projections-kind`) outranks its note
   (`data-projections-kind-note`): the note gives way first, and a kind still too
   long is cut at its end, never at its start. Checked where `text-breaks` is.

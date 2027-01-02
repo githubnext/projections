@@ -6,6 +6,7 @@ import {BreakableText} from './breakable.js'
 import {Prose} from './components.js'
 import {useHeldPane} from './shell/frame.js'
 import {ValueMark} from './value-mark.js'
+import {ChangedValueScope} from './changed-text.js'
 
 /** The runs a held pane draws: its own revision's words, the other side's left out. */
 const paneRuns: Record<'before' | 'after', (run: ProseRun) => boolean> = {
@@ -93,18 +94,20 @@ export function DrawnProseDiff({diff, emphasis, paint = true}: {diff: ProseDiffR
   // Outside a held pane, the passage shows what changed in it (`changedValue`, the changes-shown check).
   return (
     <span className="pk-prose-diff" {...changedValue}>
-      {diff.kind === 'rewrite' ? (
-        <>
-          {mark('removed', diff.before)} {mark('added', diff.after)}
-        </>
-      ) : (
-        diff.runs.map(run => (
-          <Fragment key={run.key}>
-            {run.spaced && ' '}
-            <Run run={run} mark={mark} />
-          </Fragment>
-        ))
-      )}
+      <ChangedValueScope>
+        {diff.kind === 'rewrite' ? (
+          <>
+            {mark('removed', diff.before)} {mark('added', diff.after)}
+          </>
+        ) : (
+          diff.runs.map(run => (
+            <Fragment key={run.key}>
+              {run.spaced && ' '}
+              <Run run={run} mark={mark} />
+            </Fragment>
+          ))
+        )}
+      </ChangedValueScope>
     </span>
   )
 }

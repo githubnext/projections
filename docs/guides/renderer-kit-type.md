@@ -77,9 +77,32 @@ item apart.
   a `NameLine` name or `<Identifier truncate>` cut where its row could take
   another line breaks the rule.
 
+A changed value is never cut where it could break. In every changed value the
+kit draws (`ValueChange`, `ValueText`, a changed `Chip` or `ValueList` item, a
+`ProseDiff` or `PassageDiff`, an added or removed card), and in your own
+`BreakableText` inside one, a word longer than its line, such as a run of a
+regular expression (`www|mobile)\.)?(?:`), moves to a line of its own whole, and
+breaks where that line ends only where no line holds it, rather than being cut,
+so no change in it is hidden. It has no preferred place to break: a regular
+expression's `|` or `?` is no word boundary, so each of its lines fills to its
+end, and it still sets a table column's narrowest width by its longest piece, as
+a word would. A hash keeps the hash rule, and a `limit` you pass cuts the values
+to it, for a dense row.
+
+No text the kit draws runs past its box, at any width: a word wider than its
+whole line breaks inside as a last resort (`overflow-wrap: break-word`), and the
+`text-breaks` check passes such a break by: the word, up to the breaks either
+side, is wider than the line of the box that lays it out. A hash is never such a
+word: the check reports any break inside one. A key-value list (`Facts`,
+`Fields`) stacks each value under its key, the whole list at once, where its
+longest key or its values' column wouldn't fit side by side, whatever the values
+are.
+
 The `wrap-before-cut` check reports text cut with an ellipsis where it could
 have wrapped: HTML text cut on one line, with CSS or in script, and SVG text cut
-on fewer than three lines, unless it is a density cut with its title
+on fewer than three lines, unless it is a density cut with its title. In a
+changed value (`data-projections-changed-value`) it reports a CSS cut of any
+text that could break, even one word, since the cut part may be what changed
 ([renderer checks](../../packages/renderers/testing/checks.md)).
 
 ## Subject icons

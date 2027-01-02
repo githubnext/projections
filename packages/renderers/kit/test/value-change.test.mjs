@@ -14,7 +14,7 @@ import {
   relationshipFieldLines,
   relationshipLines,
 } from '../dist/index.js'
-import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
+import {BreakableText, Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
 import {plain} from './markup.mjs'
 import {entityFieldLines} from '../dist/graph-canvas/presented-lines.js'
 
@@ -523,6 +523,36 @@ test('a value change shows its values whole by default, and cuts them only to a 
   const dense = html(createElement(ValueChange, {font: 'code', before, after, limit: valueChangeLimit}))
   assert.match(plain(dense), /…/u)
   assert.ok(dense.includes(`title="${after.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}"`), 'the whole value in its tooltip')
+})
+
+// forem trial F-4aa6cb580260: a run with no break opportunity (`www|mobile)\.)?(?:`) was set whole and cut.
+test('a value change sets a long run whole to break where its line ends, never to cut it', async () => {
+  const before = String.raw`https://(?:twitter\.com|x\.com)/\w{1,15}/status/(?<id>\d{10,20})`
+  const after = String.raw`\Ahttps://(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com)/(?:i/web|\w{1,15})/status/(?<id>\d{10,20})`
+  const whole = html(createElement(ValueChange, {variant: 'text', font: 'code', before, after}))
+  assert.doesNotMatch(whole, /pk-unbreakable/u, 'nothing set to be cut')
+  // The run whole, marked to break anywhere where no line holds it: no preferred place, its `|` no word boundary.
+  assert.ok(whole.includes(String.raw`<span class="pk-anywhere-text">www|mobile)\.)?(?:</span>`), whole)
+  assert.match(whole, /data-projections-breaks="anywhere"/u)
+  // A digest keeps the hash rule, and a changed run of letters breaks where its line ends too, never cut.
+  const digest = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  assert.match(html(createElement(ValueChange, {font: 'code', before: `a ${digest}`, after: `b ${digest}`})), /pk-hash/u)
+  assert.doesNotMatch(html(createElement(ValueChange, {before: 'documentation', after: 'internationalization'})), /pk-unbreakable/u)
+  // Unchanged text set whole is still cut at a line too narrow for it.
+  assert.match(html(createElement(BreakableText, {text: after})), /pk-unbreakable/u)
+  // A changed chip's own content after its label is part of the changed value too (Copilot review of #1741).
+  const trailing = html(createElement(Chip, {label: 'host', change: 'added', children: createElement(BreakableText, {text: after})}))
+  assert.match(trailing, /pk-chip-trailing.*pk-anywhere/su)
+  assert.match(html(createElement(Chip, {label: 'host', children: createElement(BreakableText, {text: after})})), /pk-unbreakable/u)
+  // In a changed value, a suffix stays after the run's last character, long or short (Copilot review of #1741).
+  const {ChangedValueScope} = await import('../dist/react/changed-text.js')
+  for (const [text, last] of [
+    ['a|internationalization', '<span class="pk-anywhere-text">a|internationalization,</span>'],
+    ['internationalization ab', '<span class="pk-anywhere-text">ab,</span>'],
+  ]) {
+    const suffixed = html(createElement(ChangedValueScope, null, createElement(BreakableText, {text, suffix: ',', suffixLength: 1})))
+    assert.ok(suffixed.includes(last), suffixed)
+  }
 })
 
 test('two values differing at the end of one long word are excerpted where they differ, not shown whole', () => {

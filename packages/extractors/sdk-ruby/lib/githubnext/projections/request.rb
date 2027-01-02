@@ -204,6 +204,8 @@ module GitHubNext
         @subject.require_in_scope(path, name)
         exists = name.empty? || target.empty? || target == project ||
                  repository_listing.any? { |file| file == target || file.start_with?("#{target}/") }
+        # One the revision lists is still never found through a link, as `exists?` finds none.
+        refuse_anchor_links(target, path) if exists && !target.empty? && target != project
         @subject.record(name, exists)
         exists
       end
@@ -491,6 +493,16 @@ module GitHubNext
         @revision_folders ||= revision_files.each_key.with_object({}) do |name, folders|
           parts = name.split("/")
           (1...parts.length).each { |count| folders[parts.first(count).join("/")] = true }
+        end
+      end
+
+      # Fails when a component of `target`, the repository-relative path an anchor `given` names, is a symbolic link (on
+      # Windows, a junction either), on disk or in the examined commit's Git objects, as `exists?` refuses one.
+      def refuse_anchor_links(target, given)
+        if repository["mode"] == GIT_OBJECTS
+          refuse_listed_links(target, given)
+        else
+          Paths.reachable?(repository_root, target, given:)
         end
       end
 

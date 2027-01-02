@@ -169,6 +169,15 @@ class ExistsTest < Minitest::Test
     assert_equal({"presence" => "present"}, subject(scoped))
   end
 
+  def test_an_anchor_is_never_found_through_a_link
+    skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
+    File.symlink(File.join(@root, "shared"), File.join(@root, "linked"))
+    nested = request
+    error = assert_raises(Projections::ExtractorInputError) { nested.subject_exists?("../linked") }
+    assert_equal "Extractor input may not traverse symlinks: linked", error.message
+    assert nested.subject_exists?("../shared/config/routes.rb")
+  end
+
   def test_a_dot_dot_never_drops_a_drive_on_windows
     nested = request
     if Gem.win_platform?

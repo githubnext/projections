@@ -472,6 +472,24 @@ fn test_runs_only_the_kinds_it_names() {
     }
     let render = &report["projections"][0]["steps"].as_array().unwrap().last().unwrap().clone();
     assert_eq!((&render["status"], &render["message"]), (&json!("skip"), &json!("--no-browser")));
+    // Renderer tests without a browser only build the renderer: nothing is extracted, so the broken extractor passes.
+    let (report, text, ok) = test_command(root, &["renderers", "-p", "deps", "--no-browser", "--json"], false);
+    assert!(ok, "{text}");
+    assert!(!step_ids(&report).iter().any(|id| id == "extract" || id == "compare"), "{text}");
+    // Naming only a renderer package's scenario narrows the renderer tests alone: the other kinds asked for still run.
+    let (report, text, _) = test_command(
+        root,
+        &["comparators", "renderers", "-p", "deps", "--scenario", "cards", "--json"],
+        false,
+    );
+    let tests = report["projections"][0]["steps"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{text}"))
+        .iter()
+        .find(|step| step["id"] == "comparator-tests")
+        .cloned()
+        .unwrap();
+    assert_eq!(tests["status"], "pass", "{tests}");
     // --update writes snapshots only when the comparators kind is named.
     let (_, text, ok) = test_command(root, &["-p", "deps", "--update"], false);
     assert!(!ok);

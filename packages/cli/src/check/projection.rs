@@ -47,17 +47,20 @@ impl Checker<'_> {
         let id = definition["id"].as_str().unwrap_or_default().to_owned();
         let options = self.options;
         let mut steps = vec![step("definition", "Definition", "pass", "Valid")];
-        // Only renderer scenarios are checked: nothing is extracted, compared or tested.
+        // Only renderer scenarios are checked: nothing is extracted for the renderer tests. `check` then tests nothing
+        // else either; `test` still runs the other kinds it was asked for.
         let narrowed = options.renderer_only();
-        // Renderer tests draw the working tree and HEAD, so they extract them too.
-        let extracts = options.runs(Kind::Extractors) || options.runs(Kind::Renderers);
-        let extraction = if !extracts {
-            None
-        } else if narrowed {
+        let narrowed_all = narrowed && !matches!(options.mode, super::Mode::Test(_));
+        // Renderer tests draw the working tree and HEAD, so they extract them too, unless they run without a browser.
+        let for_extractors = options.runs(Kind::Extractors) && !narrowed_all;
+        let for_renderers = options.runs(Kind::Renderers) && self.executable.is_some() && !narrowed;
+        let extraction = if for_extractors || for_renderers {
+            self.extract(&id, &mut steps)?
+        } else if narrowed && (options.runs(Kind::Extractors) || options.runs(Kind::Renderers)) {
             steps.push(step("extract", self.source(), "skip", NARROWED));
             None
         } else {
-            self.extract(&id, &mut steps)?
+            None
         };
         if options.runs(Kind::Extractors) {
             if let (Some(document), None) = (&extraction, &options.from) {
@@ -88,7 +91,7 @@ impl Checker<'_> {
         }
         // Tests use their own fixtures, so they run even when extraction failed.
         if options.runs(Kind::Comparators) {
-            steps.push(if narrowed {
+            steps.push(if narrowed_all {
                 step(crate::comparator_tests::STEP, "Comparator tests", "skip", NARROWED)
             } else {
                 crate::comparator_tests::check_step(
@@ -111,7 +114,7 @@ impl Checker<'_> {
                 tests: options.runs(Kind::Rules),
                 enforce: options.runs(Kind::Extractors),
             },
-            narrowed.then_some(NARROWED),
+            narrowed_all.then_some(NARROWED),
         ));
         if options.runs(Kind::Renderers) {
             self.renderer(&id, definition, extraction.as_ref(), comparison.as_ref(), narrowed, &mut steps)

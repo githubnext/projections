@@ -1,9 +1,8 @@
-//! Reading an extraction's `fluency` and its `unrecorded` lists.
+//! Reading an extraction's `fluency` and its `unrecorded` lists (docs/contracts/fluency.md).
 
-use super::{FactPath, MAX_FACT_PATH, MAX_UNRECORDED, level, owner};
+use super::fields::{array, object, text};
 use crate::canonical::{canonical_order, word};
-use crate::data_rules::{DATA_RULES, Fact, Field, FieldType};
-use crate::parse::fields::{array, object, text};
+use crate::facts::{FactPath, MAX_FACT_PATH, MAX_UNRECORDED, declared_all, level};
 use crate::{Failure, fail, pointer, utf16_cmp};
 use serde_json::Value;
 use std::cmp::Ordering;
@@ -26,11 +25,14 @@ pub(crate) fn fluency(
                 "Fluency names only the schema and the vocabularies the extraction follows",
             ));
         };
-        let Some(stated) = stated.as_u64().filter(|stated| *stated >= 1) else {
+        let Some(stated) = stated
+            .as_f64()
+            .filter(|level| level.fract() == 0.0 && (1.0..=f64::from(u32::MAX)).contains(level))
+        else {
             return Err(fail("invalid-fluency", &at, "Expected a fluency level: a positive integer"));
         };
         let known = level(owner_name);
-        if stated > u64::from(known) {
+        if stated > f64::from(known) {
             let knows = if known == 0 {
                 "no fluency levels of it".to_owned()
             } else {
@@ -63,22 +65,6 @@ pub(crate) fn unrecorded(value: &Value, schema: &str, vocabularies: &[&'static s
     let paths = paths(value, path)?;
     declared_all(&paths, schema, vocabularies, path)?;
     Ok(paths)
-}
-
-/// Fails unless each of `paths` names a fact the schema or the vocabularies
-/// declare; `path` is the list's.
-pub(super) fn declared_all(paths: &[FactPath], schema: &str, vocabularies: &[&'static str], path: &str) -> Result<(), Failure> {
-    match paths
-        .iter()
-        .position(|fact_path| declared(fact_path, schema, vocabularies).is_none())
-    {
-        Some(index) => Err(fail(
-            "unknown-fact",
-            &pointer(path, &index.to_string()),
-            &format!("Names no fact of {schema} or the vocabularies the extraction follows"),
-        )),
-        None => Ok(()),
-    }
 }
 
 /// A list of fact paths, read as written: 1 to `MAX_UNRECORDED` distinct
@@ -126,29 +112,4 @@ fn path_cmp(a: &[String], b: &[String]) -> Ordering {
         .map(|(x, y)| utf16_cmp(x, y))
         .find(|order| *order != Ordering::Equal)
         .unwrap_or_else(|| a.len().cmp(&b.len()))
-}
-
-/// The fact a path names in the rules of `schema` and `vocabularies`, with
-/// its owner; `None` when it names none. Lists of values are passed through.
-fn declared(path: &[String], schema: &str, vocabularies: &[&'static str]) -> Option<(&'static str, Fact)> {
-    DATA_RULES
-        .iter()
-        .filter(|rule| rule.schema == schema && rule.vocabulary.is_none_or(|vocabulary| vocabularies.contains(&vocabulary)))
-        .find_map(|rule| fact_in(rule.fields, path).map(|fact| (owner(rule), fact)))
-}
-
-fn fact_in(fields: &[Field], path: &[String]) -> Option<Fact> {
-    let (name, rest) = path.split_first()?;
-    let field = fields.iter().find(|field| field.name == name)?;
-    if rest.is_empty() {
-        return field.fact;
-    }
-    let mut field_type = field.field_type;
-    while let FieldType::Array(items) = field_type {
-        field_type = *items;
-    }
-    match field_type {
-        FieldType::Record(record) => fact_in(record.fields, rest),
-        _ => None,
-    }
 }

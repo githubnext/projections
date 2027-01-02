@@ -1,7 +1,6 @@
 //! Checking that an extraction writes no value for a fact it doesn't know.
 
-use super::read::declared_all;
-use super::{FactPath, Knowledge, has_facts, owner, rules};
+use super::{FactPath, Knowledge, declared_all, has_facts, owner, rules};
 use crate::data_rules::{Fact, Field, FieldType};
 use crate::model::{Collection, Datum, Extraction, Fields};
 use crate::{Failure, fail, pointer};

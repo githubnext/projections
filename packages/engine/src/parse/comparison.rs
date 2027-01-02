@@ -160,6 +160,13 @@ fn claim(integrity: &mut Integrity, change: &Value, path: String) -> Result<(), 
             ));
         }
     };
+    if unrecorded_only && (correspondence != Correspondence::Exact || unrecorded.is_empty()) {
+        return Err(fail(
+            "unexpected-unrecorded",
+            &pointer(&path, "unrecordedOnly"),
+            "Only an exact change with unrecorded facts is unrecordedOnly",
+        ));
+    }
     let before = references(integrity, change, &path, collection, Side::Before)?;
     let after = references(integrity, change, &path, collection, Side::After)?;
     let mut claimed = Change {

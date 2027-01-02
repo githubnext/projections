@@ -16,14 +16,12 @@
 //! only when both sides have a value.
 
 mod check;
-mod read;
 
 pub(crate) use check::check;
-pub(crate) use read::{fluency, paths, unrecorded};
 
 use crate::data_rules::{DATA_RULES, DataRule, Fact, Field, FieldType};
 use crate::model::{Collection, Datum, Extraction, Fields, ItemRef, Side};
-use crate::utf16_cmp;
+use crate::{Failure, fail, pointer, utf16_cmp};
 use std::cmp::Ordering;
 
 /// At most this many facts are listed as `unrecorded`, by the run or one item.
@@ -231,7 +229,6 @@ impl Facts {
         }
         let applicable: Vec<&DataRule> = rules(self.schema, &self.vocabularies, before.collection, before.kind)
             .filter(|rule| rule.kinds.is_none_or(|kinds| kinds.contains(&after.kind)))
-            .filter(|rule| highest(rule.fields) > 0)
             .collect();
         if applicable.is_empty() {
             return None;
@@ -324,15 +321,15 @@ impl Walk<'_> {
         }
     }
 
-    /// The facts inside a value both sides hold: a record's, and, in lists of
-    /// values of the same length, each member's by position.
+    /// The facts inside a value both sides hold: a record's, and in a list of
+    /// values each member's, by position.
     fn nested(&mut self, field_type: FieldType, before: &mut Datum, after: &mut Datum) {
         if !has_facts(field_type) {
             return;
         }
         match (field_type, before, after) {
             (FieldType::Record(record), Datum::Object(old), Datum::Object(new)) => self.fields(record.fields, old, new),
-            (FieldType::Array(items), Datum::Array(olds), Datum::Array(news)) if olds.len() == news.len() => {
+            (FieldType::Array(items), Datum::Array(olds), Datum::Array(news)) => {
                 for (index, (old, new)) in olds.iter_mut().zip(news.iter_mut()).enumerate() {
                     self.steps.push(PathStep::Index(index));
                     self.nested(*items, old, new);
@@ -360,3 +357,47 @@ pub fn steps_cmp(a: &[PathStep], b: &[PathStep]) -> Ordering {
     }
     a.len().cmp(&b.len())
 }
+
+/// Fails unless each of `paths` names a fact the schema or the vocabularies
+/// declare; `path` is the list's.
+pub(crate) fn declared_all(paths: &[FactPath], schema: &str, vocabularies: &[&'static str], path: &str) -> Result<(), Failure> {
+    match paths
+        .iter()
+        .position(|fact_path| declared(fact_path, schema, vocabularies).is_none())
+    {
+        Some(index) => Err(fail(
+            "unknown-fact",
+            &pointer(path, &index.to_string()),
+            &format!("Names no fact of {schema} or the vocabularies the extraction follows"),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The fact a path names in the rules of `schema` and `vocabularies`, with
+/// its owner; `None` when it names none. Lists of values are passed through.
+fn declared(path: &[String], schema: &str, vocabularies: &[&'static str]) -> Option<(&'static str, Fact)> {
+    DATA_RULES
+        .iter()
+        .filter(|rule| rule.schema == schema && rule.vocabulary.is_none_or(|vocabulary| vocabularies.contains(&vocabulary)))
+        .find_map(|rule| fact_in(rule.fields, path).map(|fact| (owner(rule), fact)))
+}
+
+fn fact_in(fields: &[Field], path: &[String]) -> Option<Fact> {
+    let (name, rest) = path.split_first()?;
+    let field = fields.iter().find(|field| field.name == name)?;
+    if rest.is_empty() {
+        return field.fact;
+    }
+    let mut field_type = field.field_type;
+    while let FieldType::Array(items) = field_type {
+        field_type = *items;
+    }
+    match field_type {
+        FieldType::Record(record) => fact_in(record.fields, rest),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

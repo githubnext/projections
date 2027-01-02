@@ -236,3 +236,238 @@ fn a_comparison_lists_exactly_the_unrecorded_facts_the_engine_finds() {
     let not_only = validate_comparison(&before, &after, &change(json!({"unrecorded": unrecorded}))).unwrap_err();
     assert_eq!(not_only[0].path, "/comparison/changes/0/unrecordedOnly");
 }
+
+#[test]
+fn a_fact_a_side_knows_at_level_one_compares_as_a_change_not_as_unrecorded() {
+    // An extraction without fluency knows a level 1 fact even where it leaves it out.
+    let before = api(class(json!({})), json!({}));
+    let after = api(class(json!({"sealed": true})), stamped());
+    assert_eq!(compared(&before, &after), (false, json!([]), false));
+}
+
+#[test]
+fn a_fact_without_a_default_on_one_side_of_two_that_know_it_is_no_change() {
+    let before = api(class(json!({})), stamped());
+    let after = api(class(json!({"underlying": "System.Int32"})), stamped());
+    assert_eq!(compared(&before, &after), (true, json!([]), false));
+}
+
+#[test]
+fn a_volatile_fact_is_judged_as_volatile_and_never_reported_unrecorded() {
+    let volatile = json!({"volatile": [{"path": "/data/contract/typeParameters"}]});
+    let before = api(class(json!({})), volatile.clone());
+    let mut envelope = stamped();
+    envelope["volatile"] = volatile["volatile"].clone();
+    let after = api(class(json!({"typeParameters": [{"name": "T", "constraints": []}]})), envelope);
+    let (old, new) = (
+        Extraction::from_json(&before, "").unwrap(),
+        Extraction::from_json(&after, "").unwrap(),
+    );
+    let assessment = Declarations::of(&old, &new).assess(old.entities()[0].view(), new.entities()[0].view(), None);
+    assert!(assessment.unrecorded.is_empty());
+    assert!(assessment.residual.is_empty());
+    assert_eq!(assessment.varied.len(), 1);
+}
+
+#[test]
+fn facts_compare_only_within_one_schema_that_declares_them() {
+    let graph = |data: Value| {
+        json!({"protocolVersion": 0, "schema": "graph/v0", "relationships": [],
+            "entities": [{"id": "C", "kind": "class", "label": "C", "data": {"contract": data}}]})
+    };
+    // graph/v0 declares no facts, so an explicit default is a change there.
+    assert!(!compared(&graph(json!({"sealed": false})), &graph(json!({}))).0);
+    // Two schemas never compare their facts either.
+    let before = api(class(json!({"sealed": false})), json!({}));
+    let after = graph(class(json!({})));
+    let (old, new) = (
+        Extraction::from_json(&before, "").unwrap(),
+        Extraction::from_json(&after, "").unwrap(),
+    );
+    let assessment = Declarations::of(&old, &new).assess(old.entities()[0].view(), new.entities()[0].view(), None);
+    assert!(!assessment.unchanged());
+}
+
+#[test]
+fn a_relationship_has_no_api_facts() {
+    let with = |data: Value| {
+        json!({"protocolVersion": 0, "schema": "api/v0",
+            "entities": [{"id": "A", "kind": "module", "label": "A"}, {"id": "B", "kind": "module", "label": "B"}],
+            "relationships": [{"id": "uses", "kind": "uses", "from": "A", "to": "B", "data": data}]})
+    };
+    let (old, new) = (
+        Extraction::from_json(&with(json!({"contract": {"sealed": false}})), "").unwrap(),
+        Extraction::from_json(&with(json!({})), "").unwrap(),
+    );
+    let assessment = Declarations::of(&old, &new).assess(old.relationships()[0].view(), new.relationships()[0].view(), None);
+    assert!(!assessment.unchanged());
+}
+
+#[test]
+fn nested_facts_compare_by_position_in_lists_of_any_length() {
+    let union = |constituents: Value| json!({"type": {"text": "a | b", "union": constituents}});
+    let before = api(class(union(json!([{"text": "a"}]))), json!({}));
+    let after = api(class(union(json!([{"text": "a", "array": "mutable"}, {"text": "b"}]))), stamped());
+    assert!(!compared(&before, &after).0);
+}
+
+#[test]
+fn a_nested_fact_above_the_stated_fluency_is_refused_where_it_is() {
+    let signature = json!({"signatures": [{"parameters": [{"name": "x", "optional": false, "variadic": false, "passing": "value",
+        "type": {"text": "string[]", "union": [{"text": "string[]", "array": "mutable"}]}}], "returns": {"text": "void"}}]});
+    let (code, path, _) = failure(&api(class(signature), json!({"fluency": {"api/v0": 2}})));
+    assert_eq!(
+        (code.as_str(), path.as_str()),
+        (
+            "fact-beyond-fluency",
+            "/entities/0/data/contract/signatures/0/parameters/0/type/union/0/array"
+        )
+    );
+}
+
+#[test]
+fn a_fluency_level_is_a_positive_integer_in_any_spelling() {
+    let extraction = |level: Value| api(class(json!({})), json!({"fluency": {"api/v0": level}}));
+    assert_eq!(normalize(&extraction(json!(3.0)), "").unwrap()["fluency"], json!({"api/v0": 3}));
+    for level in [json!(2.5), json!(-1), json!("3"), json!(5_000_000_000u64)] {
+        assert_eq!(failure(&extraction(level)).0, "invalid-fluency");
+    }
+}
+
+#[test]
+fn the_extraction_reports_the_fluency_and_facts_it_states() {
+    let mut envelope = stamped();
+    envelope["unrecorded"] = json!([["contract", "printed"]]);
+    let extraction = Extraction::from_json(&api(class(json!({})), envelope), "").unwrap();
+    assert_eq!(extraction.fluency(), Some(&[("api/v0", 3)][..]));
+    assert_eq!(extraction.unrecorded(), &[vec!["contract".to_owned(), "printed".to_owned()]]);
+    let unstated = Extraction::from_json(&api(class(json!({})), json!({})), "").unwrap();
+    assert_eq!(unstated.fluency(), None);
+    assert!(unstated.unrecorded().is_empty());
+}
+
+#[test]
+fn unrecorded_lists_and_paths_are_bounded() {
+    let listed = |paths: Value| api(class(json!({})), json!({"unrecorded": paths}));
+    let many: Vec<Value> = (0..256).map(|index| json!(["contract", format!("f{index}")])).collect();
+    assert_eq!(failure(&listed(json!(many))).0, "unknown-fact");
+    let mut over = many.clone();
+    over.push(json!(["contract", "sealed"]));
+    assert_eq!(failure(&listed(json!(over))).0, "invalid-unrecorded");
+    assert_eq!(failure(&listed(json!([[]]))).0, "invalid-fact-path");
+    let deep: Vec<String> = (0..32).map(|index| format!("k{index}")).collect();
+    assert_eq!(failure(&listed(json!([deep]))).0, "unknown-fact");
+    let deeper: Vec<String> = (0..33).map(|index| format!("k{index}")).collect();
+    assert_eq!(failure(&listed(json!([deeper]))).0, "invalid-fact-path");
+    assert_eq!(failure(&listed(json!([["contract", ""]]))).0, "invalid-type");
+}
+
+#[test]
+fn a_change_lists_unrecorded_facts_in_the_form_the_engine_reads() {
+    let before = normalize(&api(class(json!({})), json!({})), "").unwrap();
+    let parameters = json!([{"name": "T", "constraints": []}]);
+    let after = normalize(&api(class(json!({"typeParameters": parameters})), stamped()), "").unwrap();
+    let with = |unrecorded: Value| validate_comparison(&before, &after, &change(json!({"unrecorded": unrecorded, "unrecordedOnly": true})));
+    let fact = |path: Value, side: &str| json!({"path": path, "side": side, "value": parameters});
+    let code = |result: Result<Value, projections_engine::Failure>| result.unwrap_err()[0].code.clone();
+    assert_eq!(code(with(json!([]))), "invalid-type");
+    assert_eq!(code(with(json!([fact(json!([]), "after")]))), "invalid-type");
+    assert_eq!(code(with(json!([fact(json!(["contract", -1]), "after")]))), "invalid-type");
+    assert_eq!(
+        code(with(json!([fact(json!(["contract", "typeParameters"]), "beside")]))),
+        "invalid-type"
+    );
+    assert_eq!(
+        code(with(json!([{"path": ["contract", "typeParameters"], "side": "after"}]))),
+        "invalid-type"
+    );
+    let twice = json!([
+        fact(json!(["contract", "typeParameters"]), "after"),
+        fact(json!(["contract", "typeParameters"]), "after")
+    ]);
+    assert_eq!(code(with(twice)), "invalid-unrecorded");
+    let positioned = json!([fact(json!(["contract", "typeParameters", 0]), "after")]);
+    assert_eq!(code(with(positioned)), "inconsistent-unrecorded");
+    let flag = |value: Value| {
+        validate_comparison(
+            &before,
+            &after,
+            &change(json!({"unrecorded": [fact(json!(["contract", "typeParameters"]), "after")], "unrecordedOnly": value})),
+        )
+    };
+    assert_eq!(code(flag(json!(false))), "invalid-type");
+}
+
+#[test]
+fn only_an_exact_change_with_unrecorded_facts_is_unrecorded_only() {
+    let extraction = |id: &str, contract: Value, envelope: Value| {
+        let mut extraction = api(contract, envelope);
+        extraction["entities"][0]["id"] = json!(id);
+        if id != "C" {
+            extraction["entities"][0]["previousIds"] = json!(["C"]);
+        }
+        normalize(&extraction, "").unwrap()
+    };
+    let parameters = json!([{"name": "T", "constraints": []}]);
+    let before = extraction("C", class(json!({})), json!({}));
+    let renamed = extraction("D", class(json!({"typeParameters": parameters})), stamped());
+    let unrecorded = json!([{"path": ["contract", "typeParameters"], "side": "after", "value": parameters}]);
+    let declared = |extra: Value| {
+        let mut change = json!({"id": "D", "collection": "entities", "before": ["C"], "after": ["D"], "status": "modified",
+            "correspondence": "declared", "unrecorded": unrecorded});
+        for (key, value) in extra.as_object().unwrap() {
+            change[key] = value.clone();
+        }
+        json!({"protocolVersion": 0, "changes": [change], "steps": [{"changes": ["D"]}]})
+    };
+    assert!(validate_comparison(&before, &renamed, &declared(json!({}))).is_ok());
+    let only = validate_comparison(&before, &renamed, &declared(json!({"unrecordedOnly": true}))).unwrap_err();
+    assert_eq!(only[0].code, "unexpected-unrecorded");
+    let added = json!({"protocolVersion": 0, "steps": [{"changes": ["C"]}], "changes": [
+        {"id": "C", "collection": "entities", "before": [], "after": ["C"], "status": "added", "correspondence": "none", "unrecordedOnly": true}]});
+    let empty = normalize(
+        &json!({"protocolVersion": 0, "schema": "api/v0", "entities": [], "relationships": []}),
+        "",
+    )
+    .unwrap();
+    assert_eq!(
+        validate_comparison(&empty, &before, &added).unwrap_err()[0].code,
+        "unexpected-unrecorded"
+    );
+}
+
+#[test]
+fn a_comparison_cannot_hide_a_pair_that_differs_only_in_unrecorded_facts() {
+    let before = normalize(&api(class(json!({})), json!({})), "").unwrap();
+    let after = normalize(
+        &api(class(json!({"typeParameters": [{"name": "T", "constraints": []}]})), stamped()),
+        "",
+    )
+    .unwrap();
+    let nothing = json!({"protocolVersion": 0, "changes": [], "steps": []});
+    assert_eq!(validate_comparison(&before, &after, &nothing).unwrap_err()[0].code, "hidden-change");
+}
+
+#[test]
+fn a_split_never_carries_unrecorded_facts() {
+    let before = normalize(&api(class(json!({})), json!({})), "").unwrap();
+    let mut after = api(class(json!({})), json!({}));
+    let second = {
+        let mut entity = after["entities"][0].clone();
+        entity["id"] = json!("D");
+        entity
+    };
+    after["entities"][0]["previousIds"] = json!(["C"]);
+    after["entities"][0]["id"] = json!("E");
+    let mut second = second;
+    second["previousIds"] = json!(["C"]);
+    after["entities"].as_array_mut().unwrap().push(second);
+    let after = normalize(&after, "").unwrap();
+    let split = json!({"protocolVersion": 0, "steps": [{"changes": ["D"]}], "changes": [
+        {"id": "D", "collection": "entities", "before": ["C"], "after": ["D", "E"], "status": "modified", "correspondence": "split",
+         "unrecorded": [{"path": ["contract"], "side": "after", "value": {}}]}]});
+    assert_eq!(
+        validate_comparison(&before, &after, &split).unwrap_err()[0].code,
+        "unexpected-unrecorded"
+    );
+}
